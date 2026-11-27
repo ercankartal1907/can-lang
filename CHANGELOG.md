@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.63.0 — Prime check example
+- `examples/uygulamalar/asal_mi.can`: says whether a number is prime, using `%` and a loop that stops early with `kır`. Tested with the number 9 (a composite) and listed in the guide.
+- Tests: 379 → 378. A loop bound changed to `<` fails the test.
+
 ## 0.62.0 — Sum-until-zero example
 - `examples/uygulamalar/sayi_toplam.can`: reads numbers with `istem` until 0, then prints the total. Uses `kır` to leave the loop. Tested and listed in the guide.
 - Tests: 379 → 378. Removing the stop check fails the test.

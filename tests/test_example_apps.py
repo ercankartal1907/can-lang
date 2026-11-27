@@ -29,6 +29,7 @@ GRANTS = {
     "sicaklik_donustur": frozenset({"console.write", "console.read"}),
     "palindrom": frozenset({"console.write", "console.read"}),
     "sayi_toplam": frozenset({"console.write", "console.read"}),
+    "asal_mi": frozenset({"console.write", "console.read"}),
 }
 
 

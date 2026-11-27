@@ -1,0 +1,19 @@
+# Girdiğin sayının asal olup olmadığını söyler. (izin: console.read, console.write)
+let n = tam_sayı(istem("Sayı: "))
+let asal = doğru
+if n < 2
+    asal = yanlış
+end
+let d = 2
+while d * d <= n
+    if n % d == 0
+        asal = yanlış
+        kır
+    end
+    d = d + 1
+end
+if asal
+    yazdır("Asal")
+else
+    yazdır("Asal değil")
+end

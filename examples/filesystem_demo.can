@@ -1,6 +1,6 @@
 # Run with:
 # python -m can examples/filesystem_demo.can --allow filesystem.write,filesystem.read,filesystem.list
 
-dosya_yaz("hello.txt", "Merhaba CAN 0.62.0")
+dosya_yaz("hello.txt", "Merhaba CAN 0.63.0")
 yazdır(dosya_oku("hello.txt"))
 yazdır(dizin_listele())
