@@ -149,7 +149,7 @@ class _Compiler:
         elif op == "len":
             self.push(ops[0])
             self.code.append(("LEN",))
-        elif op in ("to_text", "to_int", "to_float"):
+        elif op in ("to_text", "to_int", "to_float", "text_upper", "text_lower"):
             self.push(ops[0])
             self.code.append(("CONV", op))
         elif op == "syscall":

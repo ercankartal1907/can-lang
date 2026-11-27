@@ -37,8 +37,10 @@ _CONVERT_FROM = {
     "to_text": _ELEMENT_KINDS | {TypeKind.ARRAY},
     "to_int": frozenset({TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING}),
     "to_float": frozenset({TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING}),
+    "text_upper": frozenset({TypeKind.STRING}),
+    "text_lower": frozenset({TypeKind.STRING}),
 }
-_CONVERT_TO = {"to_text": _TEXT, "to_int": _INT, "to_float": _FLOAT}
+_CONVERT_TO = {"to_text": _TEXT, "to_int": _INT, "to_float": _FLOAT, "text_upper": _TEXT, "text_lower": _TEXT}
 _ARITH = frozenset({"add", "sub", "mul", "div"})
 _ORDER = frozenset({"lt", "le", "gt", "ge"})
 _EQUALITY = frozenset({"eq", "ne"})

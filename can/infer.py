@@ -22,6 +22,7 @@ _ARRAY_TEXT = CANType(TypeKind.ARRAY, element=TEXT)
 _BUILTIN_RESULTS = {
     "uzunluk": INT, "len": INT,
     "metin_yap": TEXT, "to_string": TEXT,
+    "büyük_harf": TEXT, "upper": TEXT, "küçük_harf": TEXT, "lower": TEXT,
     "tam_sayı": INT, "to_int": INT,
     "ondalık_sayı": FLOAT, "to_float": FLOAT,
     "tür": TEXT, "type_of": TEXT,

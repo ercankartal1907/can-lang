@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.64.0 — Upper and lower case for text
+- `büyük_harf(metin)` / `upper(text)` and `küçük_harf(metin)` / `lower(text)`. Decided in `docs/decisions/0014-text-case.md`. No capability needed.
+- Two IR operations (`text_upper`, `text_lower`) follow the pattern of the conversion operations; the evaluator, the VM and bytecode use them the same way.
+- Known limit, recorded: Python's Unicode case mapping is used, so Turkish `i`/`ı` rules are not applied (`i` becomes `I`).
+- Tests: 379 → 381. An operation that returns upper case for lower fails the test.
+
 ## 0.63.0 — Prime check example
 - `examples/uygulamalar/asal_mi.can`: says whether a number is prime, using `%` and a loop that stops early with `kır`. Tested with the number 9 (a composite) and listed in the guide.
 - Tests: 379 → 378. A loop bound changed to `<` fails the test.

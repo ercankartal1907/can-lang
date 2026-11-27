@@ -190,11 +190,14 @@
 ## 0.63.0 — done
 - Done: prime check example app
 
-## 0.64.0 — next
-- Locate the Windows SyntaxWarning (open; see 0.61.0 notes)
-- A language step for text (uppercase/lowercase), with a decision record first, since it needs new built-ins in all engines
+## 0.64.0 — done
+- Done: upper and lower case built-ins (decision 0014), with the Turkish-case limit recorded
 
-## 0.65.0 — planned
+## 0.65.0 — next
+- Locale-aware case mapping for Turkish `i`/`ı`/`İ` (decision record first)
+- Locate the Windows SyntaxWarning (open; see 0.61.0 notes)
+
+## 0.66.0 — planned
 - Modules and package manifests (`.canmod`)
 - Memory operations in IR (needs a pointer type model)
 - Native backend prototype (LLVM evaluated; CAN IR and ABI must not depend on LLVM)

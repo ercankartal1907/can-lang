@@ -167,6 +167,16 @@ class Interpreter:
             raise CANError(f"ondalık_oku: '{line}' sonlu bir ondalık sayı değil.")
         return value
 
+    def text_upper(self, value):
+        if not isinstance(value, str):
+            raise CANError("büyük_harf: argüman metin olmalı.")
+        return value.upper()
+
+    def text_lower(self, value):
+        if not isinstance(value, str):
+            raise CANError("küçük_harf: argüman metin olmalı.")
+        return value.lower()
+
     def read_int(self):
         line = self.read_line()
         try:
@@ -382,6 +392,8 @@ class Interpreter:
             builtins = {
                 "uzunluk": len, "len": len,
                 "metin_yap": str, "to_string": str,
+                "büyük_harf": self.text_upper, "upper": self.text_upper,
+                "küçük_harf": self.text_lower, "lower": self.text_lower,
                 "tam_sayı": int, "to_int": int,
                 "ondalık_sayı": float, "to_float": float,
                 "tür": self.type_name, "type_of": self.type_name,

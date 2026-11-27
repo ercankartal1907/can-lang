@@ -124,7 +124,7 @@ class IREvaluator:
                                                 self._value(ins.operands[2], env))
                 elif op == "len":
                     env[ins.result] = len(self._value(ins.operands[0], env))
-                elif op in ("to_text", "to_int", "to_float"):
+                elif op in ("to_text", "to_int", "to_float", "text_upper", "text_lower"):
                     env[ins.result] = convert(op, self._value(ins.operands[0], env))
                 elif op == "syscall":
                     self._syscall(ins, env)
@@ -210,6 +210,13 @@ MAX_CONVERT_TEXT = 128  # same bound as the interpreter for numeric conversions
 
 def convert(op, value):
     """Shared by the evaluator and the VM. Mirrors the interpreter's builtins."""
+    if op in ("text_upper", "text_lower"):
+        if not isinstance(value, str):
+            raise IRRuntimeError("Büyük/küçük harf dönüşümü metin ister.")
+        text = value.upper() if op == "text_upper" else value.lower()
+        if len(text) > MAX_STRING_CHARS:
+            raise IRRuntimeError("Metin dönüşümü sınırı aşıldı.")
+        return text
     if op == "to_text":
         text = str(value)
         if len(text) > MAX_STRING_CHARS:
