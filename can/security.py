@@ -13,7 +13,7 @@ import math
 
 KNOWN_CAPABILITIES: FrozenSet[str] = frozenset({
     "filesystem.read", "filesystem.write", "filesystem.list", "network.connect",
-    "process.spawn", "console.write", "device.camera", "device.microphone",
+    "process.spawn", "console.write", "console.read", "device.camera", "device.microphone",
     "device.location", "device.notifications", "device.bluetooth",
 })
 

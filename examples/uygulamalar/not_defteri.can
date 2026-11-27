@@ -1,0 +1,3 @@
+# Bir notu dosyaya yazar, sonra geri okur. (izin: filesystem.read, filesystem.write)
+let kayit = dosya_yaz("notlar.txt", "süt")
+yazdır(dosya_oku("notlar.txt"))

@@ -637,10 +637,24 @@ class _FunctionLowerer:
             return Literal(TEXT, _TYPE_NAMES_OUT[args[0][1].kind]), TEXT
         if canonical == "uzunluk":
             return self.temp("len", values, INT)
+        if canonical == "istem":  # prompt (console.write), then one line (console.read)
+            self.used_caps.update({"console.write", "console.read"})
+            self.emit("syscall", [SysRef("console.prompt"), values[0]])
+            line = self.fresh("sys")
+            self.emit("syscall", [SysRef("console.read")], line)
+            return VarRef(line), TEXT
+        if canonical in ("tam_oku", "ondalık_oku"):  # read a line (console.read), then convert it
+            self.used_caps.add("console.read")
+            line = self.fresh("sys")
+            self.emit("syscall", [SysRef("console.read")], line)
+            if canonical == "tam_oku":
+                return self.temp("to_int", [VarRef(line)], INT)
+            return self.temp("to_float", [VarRef(line)], FLOAT)
         if canonical in ("metin_yap", "tam_sayı", "ondalık_sayı"):
             opcode = {"metin_yap": "to_text", "tam_sayı": "to_int", "ondalık_sayı": "to_float"}[canonical]
             return self.temp(opcode, values, result)
-        syscall = {"dosya_oku": "fs.read", "dosya_yaz": "fs.write", "dizin_listele": "fs.list"}[canonical]
+        syscall = {"dosya_oku": "fs.read", "dosya_yaz": "fs.write", "dizin_listele": "fs.list",
+                   "satır_oku": "console.read"}[canonical]
         spec = SYSCALLS[syscall]
         self.used_caps.add(spec.capability)
         name = self.fresh("sys")

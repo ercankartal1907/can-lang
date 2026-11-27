@@ -1,0 +1,9 @@
+# Faktöriyel: kendini çağıran bir fonksiyon.
+fn faktoriyel(n: tam): tam
+    if n <= 1
+        return 1
+    end
+    return n * faktoriyel(n - 1)
+end
+
+yazdır(faktoriyel(5))

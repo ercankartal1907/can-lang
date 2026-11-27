@@ -220,10 +220,11 @@ class _Compiler:
 class VM:
     """Runs CompiledModule functions. Same budgets and traps as the IR evaluator."""
 
-    def __init__(self, compiled: CompiledModule, granted=frozenset(), output=None, sandbox=None):
+    def __init__(self, compiled: CompiledModule, granted=frozenset(), output=None, sandbox=None, reader=None,
+                 prompt_sink=None):
         self.compiled = compiled
         self.steps = 0
-        self.host = Host(granted, output, sandbox)
+        self.host = Host(granted, output, sandbox, reader, prompt_sink)
         self.granted = self.host.granted
         self.printed = self.host.printed
 

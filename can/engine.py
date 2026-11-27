@@ -41,7 +41,7 @@ def try_lower(source: str, root=None) -> CANModule | None:
 
 
 def run_program(source: str, grants=frozenset(), sandbox=".can_sandbox",
-                output=print, engine: str = "auto", root=None) -> str:
+                output=print, engine: str = "auto", root=None, reader=None, prompt_sink=None) -> str:
     """Run a whole program. Returns the engine that ran it: 'interp' or 'vm'.
 
     root: the project directory; imports are resolved inside it."""
@@ -50,11 +50,14 @@ def run_program(source: str, grants=frozenset(), sandbox=".can_sandbox",
     if engine != "interp":
         module = try_lower(source, root) if engine == "auto" else lower_statements(load_program(source, root))
         if module is not None:
-            vm = VM(compile_module(module), granted=frozenset(grants), output=output, sandbox=sandbox)
+            vm = VM(compile_module(module), granted=frozenset(grants), output=output, sandbox=sandbox, reader=reader,
+                    prompt_sink=prompt_sink)
             vm.call(TOPLEVEL, [])
             return "vm"
         if engine == "vm":
             raise LowerError("Bu program VM alt kümesinin dışında; --engine interp kullanın.")
     policy = SecurityPolicy(granted_capabilities=frozenset(grants))
-    Interpreter(output=output, policy=policy, filesystem_root=sandbox).run_statements(load_program(source, root))
+    Interpreter(output=output, policy=policy, filesystem_root=sandbox, reader=reader,
+                prompt_sink=prompt_sink).run_statements(
+        load_program(source, root))
     return "interp"

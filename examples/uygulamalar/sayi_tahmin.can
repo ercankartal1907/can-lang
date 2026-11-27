@@ -1,0 +1,14 @@
+# Gizli sayıyı bulmaya çalışırsın: sayı büyükse "Daha küçük", küçükse "Daha büyük" der. (izin: console.read, console.write)
+let gizli = 7
+while doğru
+    let tahmin = tam_sayı(istem("Tahminin: "))
+    eğer tahmin == gizli
+        yazdır("Bildin!")
+        kır
+    son
+    eğer tahmin < gizli
+        yazdır("Daha büyük")
+    değilse
+        yazdır("Daha küçük")
+    son
+end

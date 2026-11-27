@@ -1,0 +1,9 @@
+# Bir satırdaki boşlukları sayar: kelime sayısı = boşluk + 1. (izin: console.read)
+let satir = satır_oku()
+let bosluk = 0
+for c içinde satir
+    if c == " "
+        bosluk = bosluk + 1
+    end
+end
+yazdır(bosluk + 1)

@@ -1,0 +1,13 @@
+# Kullanıcının istediği sayı kadar Fibonacci sayısı yazar. (izin: console.read, console.write)
+let n = istem("Kaç sayı istersin? ")
+let sayi = tam_sayı(n)
+let a = 0
+let b = 1
+let i = 0
+while i < sayi
+    yazdır(a)
+    let gecici = a + b
+    a = b
+    b = gecici
+    i = i + 1
+end

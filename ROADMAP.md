@@ -142,11 +142,47 @@
 ## 0.47.0 — done
 - Done: calls on call results (decision 0008); a fix for named function values
 
-## 0.48.0 — next
-- Run the CI once the repository is on GitHub, and fix what breaks on Windows
-- Decide whether a new line that starts with `(` can end a statement (a statement terminator)
+## 0.48.0 — done
+- Done: a new line starting with `(` is a syntax error, not a call (decision 0009)
 
-## 0.49.0 — planned
+## 0.49.0 — done
+- Done: `satır_oku` (read a line), capability `console.read`, decision 0010
+
+## 0.50.0 — done
+- Done: beginner's guide (docs/baslangic.md) with examples that run in the test suite
+
+## 0.51.0 — done
+- Done: `tam_oku` (read a whole number), decision 0011
+
+## 0.52.0 — done
+- Done: `ondalık_oku` (decision 0012); prompt text proposed (0013)
+
+## 0.53.0 — done
+- Done: `istem` (prompt text, decision 0013 accepted)
+
+## 0.54.0 — done
+- Done: input section of the guide, with examples run by the test suite
+
+## 0.55.0 — done
+- Done: debugging section in the guide, with the real error messages checked by the test suite
+
+## 0.56.0 — done
+- Done: four example apps in `examples/uygulamalar/`, run by the test suite, listed in the guide
+
+## 0.57.0 — done
+- Done: Fibonacci example app; example test checks prompts and output in order
+
+## 0.58.0 — done
+- Done: guessing game example app (sayi_tahmin.can), tested
+
+## 0.59.0 — done
+- Done: grade average example app, tested
+
+## 0.60.0 — next
+- Commit 0.48.0–0.59.0 to the local repository and push to burakcinar1908/can-lang (Desktop Commander is available again; needs the 0.59.0 zip extracted into C:\Users\karta\can-lang)
+- Run the CI on GitHub and fix what breaks on Windows; 0.47.0–0.59.0 have not run on Windows yet
+
+## 0.61.0 — planned
 - Modules and package manifests (`.canmod`)
 - Memory operations in IR (needs a pointer type model)
 - Native backend prototype (LLVM evaluated; CAN IR and ABI must not depend on LLVM)

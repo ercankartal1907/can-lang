@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.59.0 — Grade average example
+- `examples/uygulamalar/not_ortalamasi.can`: asks how many grades, reads them with `istem`, prints the average as a decimal. Tested with its input and listed in the guide.
+- Tests: 379 → 378. A wrong divisor in the average fails the test.
+
+## 0.58.0 — Guessing game example
+- `examples/uygulamalar/sayi_tahmin.can`: a guessing game that prompts for a guess (`istem`), answers "Daha büyük" or "Daha küçük", and stops with `kır` on the right number. Tested with its input and listed in the guide.
+- Tests: 379 → 378. A flipped comparison in the game fails the test.
+
+## 0.57.0 — Fibonacci app; example tests now check prompts
+- `examples/uygulamalar/fibonacci_say.can`: asks how many Fibonacci numbers to print (`istem`), then prints them. Listed in the guide.
+- The example-app test now records prompts and output in one stream, so a prompt that gets a line break fails the test.
+- Tests: 379 → 378.
+
+## 0.56.0 — Example apps, tested
+- `examples/uygulamalar/`: four small programs that do real work: factorial (recursion), a calculator (`--allow console.read`), a word counter (`--allow console.read`), and a note file (`--allow filesystem.read,filesystem.write`). Each has its expected output; the test suite runs them with the input and grants they need, on the interpreter and, where they lower, on the VM.
+- The guide (`docs/baslangic.md`) lists them.
+- Tests: 378 → 378. A mutant that changes the factorial's recursive step fails the test.
+
+## 0.55.0 — Debugging section in the guide, tested
+- `docs/baslangic.md` has a debugging section with a type error and an undefined name. The error text in the guide is compared with the message CAN really raises, including the line and column.
+- Tests: 377 → 377. A changed column number in the guide fails the test.
+
+## 0.54.0 — Input in the guide, tested
+- `docs/baslangic.md` has an input section: `satır_oku`, `tam_oku`, `ondalık_oku`, `istem`. Each example shows the typed input and the printed text.
+- `tests/test_tutorial_input.py` runs those examples with the typed input and checks the printed text, including the prompt on the same line.
+- The guide's code-block parser no longer runs from one block into the next.
+- Tests: 376 → 376. A changed expected output in the guide fails the test.
+
+## 0.53.0 — Prompts: `istem`
+- `istem(metin)` / `prompt(text)`: writes the text without a line break, flushes, then reads one line and returns it as text. It needs `console.write` and `console.read`. Decision 0013 accepted.
+- All four engines share one prompt sink, so tests can capture the prompt; the command line writes it to standard output.
+- Tests: 372 → 375. A mutant that adds a line break after the prompt fails the tests, including a command-line test that checks the exact output.
+
+## 0.52.0 — Reading a decimal; prompt text decided
+- `ondalık_oku()` / `read_float()`: reads a line as a decimal number, with the same `console.read` capability. Text that is not a decimal, and values that are not finite (`inf`, `nan`, `1e999`), stop the program. Decided in `docs/decisions/0012-decimal-input.md`.
+- Prompt text (`istem`) is only a proposal: `docs/decisions/0013-prompt-text.md` (status proposed). It needs output without a line break, which changes the console sink; not implemented.
+- Tests: 367 → 371. A mutant that accepts non-finite decimals fails the tests.
+
+## 0.51.0 — Reading a whole number
+- `tam_oku()` / `read_int()`: reads a line and returns it as a whole number, using the same `console.read` capability as `satır_oku()`. Text that is not a number stops the program with the text it read. Decided in `docs/decisions/0011-integer-input.md`.
+- Built from the existing parts: a console read, then the `tam_sayı` conversion.
+- Prompt text and decimal input are still open.
+- Tests: 364 → 366. A mutant that skips the conversion fails the tests.
+
+## 0.50.0 — Tutorial that is tested
+- `docs/baslangic.md`: a beginner's guide in Turkish. Every example that needs no extra permission runs in the test suite, and its printed output is compared with the text shown in the guide.
+- The examples that need `--allow` (files, input) are shown but not run by the test; their own tests cover them.
+- Input helpers (numbers, prompts) were planned for this step; they are deferred to a later decision record.
+- Tests: 363 → 363. A changed expected output in the guide fails the test.
+
+## 0.49.0 — Reading a line from the user
+- `satır_oku()` / `read_line()` returns one line of input as text. It needs the new capability `console.read`, which the command line does not grant by default (pass `--allow console.read`). Decided in `docs/decisions/0010-console-input.md`.
+- All four engines share one input source (`reader`), so tests can feed fixed lines. End of input is a runtime error.
+- Tests: 358 → 361. A mutant that reads without the grant fails the denial test.
+
+## 0.48.0 — A new line that starts with `(` is a syntax error
+- A call continues only on the same line. A `(` at the start of a new line after a finished statement is no longer read as a call on the previous result; it is a syntax error that says so. Decided in `docs/decisions/0009-line-breaks-and-calls.md`.
+- Calls with arguments spread over several lines are unchanged.
+- Tests: 355 → 357. A mutant without the line rule fails the test.
+
 ## 0.47.0 — Calling the result of a call
 - `ver()(3)` and `ver()(3)(4)`: a call can be followed by another call when the result is a function value. Decided in `docs/decisions/0008-calls-on-call-results.md`.
 - Fixed: a named function used as a value had no body attached, so it could not be called after being returned (0005 gap). It now carries its body.

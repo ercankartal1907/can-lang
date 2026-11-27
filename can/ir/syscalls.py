@@ -30,6 +30,10 @@ class SyscallSpec:
 SYSCALLS = {
     # yazdır / print
     "console.print": SyscallSpec("console.print", "console.write", (PRINTABLE,), frozenset({1}), None),
+    # satır_oku / read_line: one line from the user (0.49.0, decision 0010)
+    "console.read": SyscallSpec("console.read", "console.read", (), frozenset({0}), TEXT),
+    # istem / prompt: text without a line break, flushed before the program reads (0.53.0, decision 0013)
+    "console.prompt": SyscallSpec("console.prompt", "console.write", (TEXT_ONLY,), frozenset({1}), None),
     # dosya_oku / read_text
     "fs.read": SyscallSpec("fs.read", "filesystem.read", (TEXT_ONLY,), frozenset({1}), TEXT),
     # dosya_yaz / write_text

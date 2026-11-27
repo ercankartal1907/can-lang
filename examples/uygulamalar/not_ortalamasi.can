@@ -1,0 +1,9 @@
+# Girdiğin notların ortalamasını hesaplar. (izin: console.read, console.write)
+let adet = tam_sayı(istem("Kaç not gireceksin? "))
+let toplam = 0
+let i = 0
+while i < adet
+    toplam = toplam + tam_sayı(istem("Not " + metin_yap(i + 1) + ": "))
+    i = i + 1
+end
+yazdır("Ortalama: " + metin_yap(ondalık_sayı(toplam) / ondalık_sayı(adet)))

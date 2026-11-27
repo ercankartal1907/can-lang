@@ -137,10 +137,15 @@ _DEFINITIONS = [
             "dosya_yaz: argümanlar metin olmalı."),
     Builtin("dizin_listele", frozenset({0, 1}), (_TEXT_ONLY,), TEXT_LIST,
             "dizin_listele: argüman metin olmalı."),
+    Builtin("satır_oku", frozenset({0}), (), TEXT),
+    Builtin("tam_oku", frozenset({0}), (), INT),
+    Builtin("ondalık_oku", frozenset({0}), (), FLOAT),
+    Builtin("istem", frozenset({1}), (_TEXT_ONLY,), TEXT, "istem: argüman metin olmalı."),
 ]
 _ALIASES = {"len": "uzunluk", "to_string": "metin_yap", "to_int": "tam_sayı",
             "to_float": "ondalık_sayı", "type_of": "tür", "read_text": "dosya_oku",
-            "write_text": "dosya_yaz", "list_directory": "dizin_listele"}
+            "write_text": "dosya_yaz", "list_directory": "dizin_listele", "read_line": "satır_oku",
+            "read_int": "tam_oku", "read_float": "ondalık_oku", "prompt": "istem"}
 
 BUILTINS: dict[str, Builtin] = {b.canonical: b for b in _DEFINITIONS}
 for _alias, _canonical in _ALIASES.items():

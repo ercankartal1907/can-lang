@@ -1,6 +1,7 @@
 """CAN runtime: bilingual interpreter with CAN Shield limits."""
 from dataclasses import dataclass, field
 from typing import Any, List, Optional
+import math
 import re
 from .errors import CANError, located
 from .security import SecurityPolicy, SecurityContext, SecurityError
@@ -55,6 +56,16 @@ def signature_of(stmt):
     if stmt.return_type is None or any(t is None for t in stmt.param_types):
         return None
     return f"işlev({','.join(stmt.param_types)}):{stmt.return_type}"
+
+
+def _stdout_prompt(text):
+    from .ir.host import stdout_prompt
+    stdout_prompt(text)
+
+
+def _stdin_line():
+    from .ir.host import stdin_line
+    return stdin_line()
 
 
 class LoopBreak(Exception):
@@ -127,7 +138,10 @@ class Environment:
         raise CANError(f"Tanımsız değişkene atama: {name}")
 
 class Interpreter:
-    def __init__(self, output=print, max_steps=100000, policy=None, filesystem_root=".can_sandbox", max_file_bytes=None):
+    def __init__(self, output=print, max_steps=100000, policy=None, filesystem_root=".can_sandbox", max_file_bytes=None,
+                 reader=None, prompt_sink=None):
+        self.reader = reader or _stdin_line
+        self.prompt_sink = prompt_sink or _stdout_prompt
         self.output = output
         self.policy = policy or SecurityPolicy(max_steps=max_steps)
         self.filesystem = SandboxFileSystem(self.policy, filesystem_root, max_file_bytes=max_file_bytes)
@@ -136,6 +150,33 @@ class Interpreter:
         self.functions = {}
         self.steps = 0
         self.max_steps = self.policy.max_steps
+
+    def prompt(self, text):
+        self.policy.require("console.write")
+        self.policy.require("console.read")
+        self.prompt_sink(text)
+        return self.read_line()
+
+    def read_float(self):
+        line = self.read_line()
+        try:
+            value = float(line)
+        except ValueError:
+            raise CANError(f"ondalık_oku: '{line}' bir ondalık sayı değil.")
+        if not math.isfinite(value):
+            raise CANError(f"ondalık_oku: '{line}' sonlu bir ondalık sayı değil.")
+        return value
+
+    def read_int(self):
+        line = self.read_line()
+        try:
+            return int(line)
+        except ValueError:
+            raise CANError(f"tam_oku: '{line}' bir tam sayı değil.")
+
+    def read_line(self):
+        self.policy.require("console.read")  # the program may only read input when granted
+        return self.reader()
 
     def run(self, source):
         program = Parser(lex(source, self.policy), self.policy.max_parse_depth).parse()
@@ -347,9 +388,13 @@ class Interpreter:
                 "dosya_oku": self.filesystem.read_text, "read_text": self.filesystem.read_text,
                 "dosya_yaz": self.filesystem.write_text, "write_text": self.filesystem.write_text,
                 "dizin_listele": self.filesystem.list_directory, "list_directory": self.filesystem.list_directory,
+                "satır_oku": self.read_line, "read_line": self.read_line,
+                "tam_oku": self.read_int, "read_int": self.read_int,
+                "ondalık_oku": self.read_float, "read_float": self.read_float,
+                "istem": self.prompt, "prompt": self.prompt,
             }
             if e.value in builtins:
-                expected_args = 2 if e.value in ("dosya_yaz", "write_text") else (0 if e.value in ("dizin_listele", "list_directory") and len(args) == 0 else 1)
+                expected_args = 2 if e.value in ("dosya_yaz", "write_text") else (0 if e.value in ("dizin_listele", "list_directory", "satır_oku", "read_line", "tam_oku", "read_int", "ondalık_oku", "read_float") and len(args) == 0 else 1)
                 if len(args) != expected_args: raise CANError(f"{e.value}: {expected_args} parametre bekleniyor.")
                 try:
                     if e.value in ("dizin_listele", "list_directory") and not args:

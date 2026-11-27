@@ -20,12 +20,13 @@ MAX_DEPTH = 256
 
 
 class IREvaluator:
-    def __init__(self, module: CANModule, granted=frozenset(), output=None, sandbox=None):
+    def __init__(self, module: CANModule, granted=frozenset(), output=None, sandbox=None, reader=None,
+                 prompt_sink=None):
         validate_module(module)
         self.module = module
         self.functions = {fn.name: fn for fn in module.functions}
         self.steps = 0
-        self.host = Host(granted, output, sandbox)
+        self.host = Host(granted, output, sandbox, reader, prompt_sink)
         self.granted = self.host.granted
         self.printed = self.host.printed
 

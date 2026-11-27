@@ -1,0 +1,17 @@
+# İki sayı ve bir işlem okur; sonucu yazar. (izin: console.read)
+let a = tam_oku()
+let islem = satır_oku()
+let b = tam_oku()
+if islem == "+"
+    yazdır(a + b)
+else
+    if islem == "-"
+        yazdır(a - b)
+    else
+        if islem == "*"
+            yazdır(a * b)
+        else
+            yazdır("bilinmeyen işlem: " + islem)
+        end
+    end
+end

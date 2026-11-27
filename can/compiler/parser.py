@@ -37,6 +37,11 @@ class Parser:
 
     _lambda_counter = 0
 
+    def _call_follows(self):
+        """A `(` continues a call only on the same line; on a new line it starts a new statement (0.48.0)."""
+        return self.check("(") and self.i > 0 and self.t[self.i].line == self.t[self.i - 1].line
+
+
     def _anonymous_function(self):
         """`fn(params): type ... end` used as a value (0.45.0, decision 0007)."""
         tok = self.take()
@@ -121,6 +126,10 @@ class Parser:
             self.parse_depth -= 1
 
     def _statement(self):
+        if self.check("("):  # no statement starts with `(`: a new-line `(` never continues a call (0.48.0)
+            tok = self.peek()
+            raise CANError(located("bir deyim '(' ile başlayamaz; önceki satırdaki çağrıyı kontrol edin.",
+                                   tok.line, tok.col))
         if self.match("IMPORT"):
             return Stmt("import", name=self.expect("STRING", "İçe aktarılacak dosya adı (metin) bekleniyordu").value)
         if self.match("LET"):
@@ -247,7 +256,7 @@ class Parser:
         elif self.match("NULL"): left = Expr("literal", None)
         elif self.check("FN"):
             left = self._anonymous_function()
-            if self.match("("):  # called in place: (fn(x: tam): tam ... end)(3)  (0.46.0)
+            if self._call_follows() and self.match("("):  # called in place: (fn(x: tam): tam ... end)(3)  (0.46.0)
                 args = []
                 if not self.check(")"):
                     args.append(self.expression())
@@ -265,7 +274,7 @@ class Parser:
             left = Expr("list", args=items)
         elif self.match("("):
             left = self.expression(); self.expect(")")
-            if left.kind == "lambda" and self.match("("):  # (fn ... end)(3)  (0.46.0)
+            if left.kind == "lambda" and self._call_follows() and self.match("("):  # (fn ... end)(3)  (0.46.0)
                 args = []
                 if not self.check(")"):
                     args.append(self.expression())
@@ -285,7 +294,7 @@ class Parser:
         else:
             raise CANError(f"{self.peek().line}. satır: Değer bekleniyordu.")
         # a call on the result of a call: ver()(3) (0.47.0, decision 0008)
-        while left.kind in ("call", "apply") and self.check("("):
+        while left.kind in ("call", "apply") and self._call_follows():
             self.take()
             args = []
             if not self.check(")"):

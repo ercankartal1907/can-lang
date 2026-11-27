@@ -1,11 +1,11 @@
-# CAN 0.47.0 build status
+# CAN 0.59.0 build status
 
-**Version:** 0.47.0
+**Version:** 0.59.0
 **Base:** OMNIX 0.4.0 source (`OMNIX_0_4_2_.zip`), renamed to CAN in 0.1.0
 **Status:** prototype. Not a native compiler, not an OS.
 
 ## Verified in this build (Linux, Python 3.12.3)
-- `python -m unittest discover -s tests -v`: 354/354 passed, 0 skipped. Details in `TEST_RESULTS.md`.
+- `python -m unittest discover -s tests -v`: 378/378 passed, 0 skipped. Details in `TEST_RESULTS.md`.
 - `python -m compileall`: passed.
 - Examples under `python -m can`: four programs exit 0. `filesystem_demo.can` exits 0 with its three grants.
 - `can migrate` on the original OMNIX 0.4 tree: 21 files copied, 6 renamed, manifest converted, source untouched.

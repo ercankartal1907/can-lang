@@ -28,6 +28,10 @@ _BUILTIN_RESULTS = {
     "dosya_oku": TEXT, "read_text": TEXT,
     "dosya_yaz": BOOL, "write_text": BOOL,
     "dizin_listele": _ARRAY_TEXT, "list_directory": _ARRAY_TEXT,
+    "satır_oku": TEXT, "read_line": TEXT,
+    "tam_oku": INT, "read_int": INT,
+    "ondalık_oku": FLOAT, "read_float": FLOAT,
+    "istem": TEXT, "prompt": TEXT,
 }
 
 
