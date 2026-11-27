@@ -181,10 +181,14 @@
 ## 0.60.0 — done
 - Done: temperature converter example app; Windows test encoding fix carried into the source tree
 
-## 0.61.0 — next
-- Continue with the next example app or language step, decided with a record first if it changes the language
+## 0.61.0 — done
+- Done: palindrome example app; SyntaxWarning recorded as open (source not located)
 
-## 0.62.0 — planned
+## 0.62.0 — next
+- Locate the SyntaxWarning seen on Windows (`"\." invalid escape`): run the tests on a Windows machine with legacy code page and `-W error`, then fix the source
+- Continue with the next example app or language step
+
+## 0.63.0 — planned
 - Modules and package manifests (`.canmod`)
 - Memory operations in IR (needs a pointer type model)
 - Native backend prototype (LLVM evaluated; CAN IR and ABI must not depend on LLVM)

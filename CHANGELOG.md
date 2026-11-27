@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.61.0 — Palindrome example
+- `examples/uygulamalar/palindrom.can`: reads a word with `istem` and says whether it reads the same backwards. Tested and listed in the guide.
+- Tests: 379 → 378. An inverted comparison fails the test.
+- Open: a SyntaxWarning about an invalid escape sequence shows in some Windows runs; its source was not located. CI is green.
+
 ## 0.60.0 — Temperature converter example; Windows test fix carried forward
 - `examples/uygulamalar/sicaklik_donustur.can`: converts Celsius to Fahrenheit, reading the value with `istem`. Tested and listed in the guide.
 - Test files: child processes and expected files use UTF-8 explicitly (the Windows CI fix from commit b1f3ca6, now in the source tree).

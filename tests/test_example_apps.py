@@ -27,6 +27,7 @@ GRANTS = {
     "sayi_tahmin": frozenset({"console.write", "console.read"}),
     "not_ortalamasi": frozenset({"console.write", "console.read"}),
     "sicaklik_donustur": frozenset({"console.write", "console.read"}),
+    "palindrom": frozenset({"console.write", "console.read"}),
 }
 
 

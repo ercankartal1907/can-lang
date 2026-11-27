@@ -1,0 +1,16 @@
+# Girdiğin kelime ters okunduğunda aynı mı? (izin: console.read, console.write)
+let kelime = istem("Kelime: ")
+let sonuncu = uzunluk(kelime) - 1
+let i = 0
+let ayni = doğru
+while i < uzunluk(kelime)
+    if kelime[i] != kelime[sonuncu - i]
+        ayni = yanlış
+    end
+    i = i + 1
+end
+if ayni
+    yazdır("Evet, palindrom")
+else
+    yazdır("Hayır")
+end
