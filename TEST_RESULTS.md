@@ -1,7 +1,7 @@
-# CAN 0.59.0 test results
+# CAN 0.60.0 test results
 
 Command: `python3 -m unittest discover -s tests -v`
-Environment: Linux, Python 3.12.3. Windows: 0.47.0 ran 355 tests there (one skipped); 0.59.0 has not been run on Windows yet.
+Environment: Linux, Python 3.12.3. Windows: CI passed on 0.59.0 (commit b1f3ca6) for Python 3.10 and 3.12; 0.60.0 has not run on CI yet.
 
 Result: **378 run, 378 passed, 0 failed, 0 skipped**
 
@@ -59,6 +59,6 @@ Result: **378 run, 378 passed, 0 failed, 0 skipped**
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
 
-Mutant checked by hand: the average divided by the wrong count (the example-app test fails).
+Mutant checked by hand: the Fahrenheit offset changed (the example-app test fails).
 
-Not tested: Windows for 0.59.0 (CI not yet run on GitHub), CAN Studio GUI, native binaries (not implemented).
+Not tested: CAN Studio GUI, native binaries (not implemented).

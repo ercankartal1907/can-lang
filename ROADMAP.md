@@ -178,11 +178,13 @@
 ## 0.59.0 — done
 - Done: grade average example app, tested
 
-## 0.60.0 — next
-- Commit 0.48.0–0.59.0 to the local repository and push to burakcinar1908/can-lang (Desktop Commander is available again; needs the 0.59.0 zip extracted into C:\Users\karta\can-lang)
-- Run the CI on GitHub and fix what breaks on Windows; 0.47.0–0.59.0 have not run on Windows yet
+## 0.60.0 — done
+- Done: temperature converter example app; Windows test encoding fix carried into the source tree
 
-## 0.61.0 — planned
+## 0.61.0 — next
+- Continue with the next example app or language step, decided with a record first if it changes the language
+
+## 0.62.0 — planned
 - Modules and package manifests (`.canmod`)
 - Memory operations in IR (needs a pointer type model)
 - Native backend prototype (LLVM evaluated; CAN IR and ABI must not depend on LLVM)

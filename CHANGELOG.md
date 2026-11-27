@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.60.0 — Temperature converter example; Windows test fix carried forward
+- `examples/uygulamalar/sicaklik_donustur.can`: converts Celsius to Fahrenheit, reading the value with `istem`. Tested and listed in the guide.
+- Test files: child processes and expected files use UTF-8 explicitly (the Windows CI fix from commit b1f3ca6, now in the source tree).
+- Tests: 379 → 378. A changed formula fails the test.
+
 ## 0.59.0 — Grade average example
 - `examples/uygulamalar/not_ortalamasi.can`: asks how many grades, reads them with `istem`, prints the average as a decimal. Tested with its input and listed in the guide.
 - Tests: 379 → 378. A wrong divisor in the average fails the test.

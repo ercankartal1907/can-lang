@@ -1,0 +1,4 @@
+# Celsius derecesini Fahrenheit'a çevirir. (izin: console.read, console.write)
+let celsius = ondalık_sayı(istem("Sıcaklık (C): "))
+let fahrenheit = celsius * 9.0 / 5.0 + 32.0
+yazdır("Fahrenheit: " + metin_yap(fahrenheit))
