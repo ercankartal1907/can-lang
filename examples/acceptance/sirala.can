@@ -1,0 +1,21 @@
+# Bubble sort on a list of numbers. Lists are values: xs[j] = ... rebinds xs.
+fn sirala(xs: liste[tam]): liste[tam]
+    let n: tam = uzunluk(xs)
+    let i: tam = 0
+    while i < n
+        let j: tam = 0
+        while j < n - i - 1
+            if xs[j] > xs[j + 1]
+                let t: tam = xs[j]
+                xs[j] = xs[j + 1]
+                xs[j + 1] = t
+            end
+            j = j + 1
+        end
+        i = i + 1
+    end
+    return xs
+end
+
+yazdır(sirala([5, 2, 9, 1, 7]))
+yazdır(sirala([3, 3, 1]))

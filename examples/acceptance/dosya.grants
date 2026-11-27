@@ -1,0 +1,1 @@
+grants: filesystem.read filesystem.write filesystem.list

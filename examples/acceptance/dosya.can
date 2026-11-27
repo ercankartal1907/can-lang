@@ -1,0 +1,4 @@
+# Writes and reads a file inside the sandbox; needs the filesystem grants.
+dosya_yaz("not.txt", "CAN çalışıyor")
+yazdır(dosya_oku("not.txt"))
+yazdır(uzunluk(dizin_listele()))

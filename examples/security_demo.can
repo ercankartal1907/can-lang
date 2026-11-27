@@ -1,0 +1,7 @@
+# CAN Shield demonstration: programs run with no OS permissions by default.
+# This example only uses safe, built-in language features.
+let message: text = "CAN Shield active"
+let numbers: list = [10, 20, 30]
+print(message)
+print(len(numbers))
+print(numbers[0])

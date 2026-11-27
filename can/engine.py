@@ -1,0 +1,60 @@
+"""Engine selection for running a .can file (0.15.0).
+
+- auto (default): lower the program to CAN IR and run it on the bytecode VM when it
+  is inside the lowered subset. Otherwise run it on the interpreter.
+- interp: always the interpreter (the reference engine).
+- vm: the VM only. A program outside the lowered subset is an error.
+
+Syntax and IR verification errors are not hidden by the fallback: they are CANError
+and propagate. Only LowerError ("valid CAN, not in the lowered subset") falls back.
+"""
+from __future__ import annotations
+
+from .bytecode import VM, compile_module
+from .ir.core import CANModule
+from pathlib import Path
+
+from .imports import expand_imports
+from .lower import TOPLEVEL, LowerError, lower_statements
+from .compiler.lexer import lex
+from .compiler.parser import Parser
+from .runtime import Interpreter
+from .security import SecurityPolicy
+
+ENGINES = ("auto", "interp", "vm")
+
+
+def load_program(source: str, root=None) -> list:
+    """Parse a program and expand its imports (imports need a project root)."""
+    program = Parser(lex(source)).parse()
+    if root is not None:
+        program = expand_imports(program, Path(root))
+    return program
+
+
+def try_lower(source: str, root=None) -> CANModule | None:
+    """The verified IR module, or None when the program is outside the lowered subset."""
+    try:
+        return lower_statements(load_program(source, root))
+    except LowerError:
+        return None
+
+
+def run_program(source: str, grants=frozenset(), sandbox=".can_sandbox",
+                output=print, engine: str = "auto", root=None) -> str:
+    """Run a whole program. Returns the engine that ran it: 'interp' or 'vm'.
+
+    root: the project directory; imports are resolved inside it."""
+    if engine not in ENGINES:
+        raise ValueError(f"Bilinmeyen motor: {engine}")
+    if engine != "interp":
+        module = try_lower(source, root) if engine == "auto" else lower_statements(load_program(source, root))
+        if module is not None:
+            vm = VM(compile_module(module), granted=frozenset(grants), output=output, sandbox=sandbox)
+            vm.call(TOPLEVEL, [])
+            return "vm"
+        if engine == "vm":
+            raise LowerError("Bu program VM alt kümesinin dışında; --engine interp kullanın.")
+    policy = SecurityPolicy(granted_capabilities=frozenset(grants))
+    Interpreter(output=output, policy=policy, filesystem_root=sandbox).run_statements(load_program(source, root))
+    return "interp"

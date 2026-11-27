@@ -1,0 +1,4 @@
+# A program with a type error on line 4. The error must point at that line.
+let a: tam = 1
+let b: tam = 2
+yazdır(a + "iki")

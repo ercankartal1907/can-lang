@@ -1,0 +1,15 @@
+# Untyped functions: parameter and return types come from the call sites.
+fn kare(x)
+    return x * x
+end
+fn toplam_kare(xs: liste[tam])
+    let t = 0
+    let i = 0
+    while i < uzunluk(xs)
+        t = t + kare(xs[i])
+        i = i + 1
+    end
+    return t
+end
+yazdır(toplam_kare([1, 2, 3]))
+yazdır(kare(4))

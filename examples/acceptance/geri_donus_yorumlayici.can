@@ -1,0 +1,6 @@
+# A variable without a declared type may change type. The interpreter allows it;
+# the lowered subset does not, so this program runs on the interpreter (auto falls back).
+let durum = 5
+yazdır(durum)
+durum = "kapalı"
+yazdır(durum)

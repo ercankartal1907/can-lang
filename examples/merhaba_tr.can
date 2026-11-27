@@ -1,0 +1,21 @@
+# CAN Türkçe örnek
+değişken isim = "Merhaba Dünya"
+yazdır(isim)
+
+değişken sayac = 1
+iken sayac <= 3
+    yazdır(sayac)
+    sayac = sayac + 1
+son
+
+eğer sayac == 4
+    yazdır("Döngü tamamlandı")
+değilse
+    yazdır("Beklenmeyen sonuç")
+son
+
+fonksiyon topla(a, b)
+    döndür a + b
+son
+
+yazdır(topla(10, 25))

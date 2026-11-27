@@ -1,0 +1,6 @@
+fn kaydet(ad: metin, veri: metin): bool
+    return dosya_yaz(ad, veri)
+end
+fn getir(ad: metin): metin
+    return dosya_oku(ad)
+end

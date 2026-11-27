@@ -1,0 +1,2 @@
+{"format": "canproj-v1", "name": "demo2", "version": "1.0.0", "entry": "main.can",
+ "permissions": ["filesystem.read", "filesystem.write"]}

@@ -1,0 +1,13 @@
+# for-each over lists (docs/decisions/0001-for-each.md).
+fn ortalama(xs: liste[tam]): ondalık
+    let toplam: tam = 0
+    for x in xs
+        toplam = toplam + x
+    end
+    return ondalık_sayı(toplam) / ondalık_sayı(uzunluk(xs))
+end
+
+yazdır(ortalama([2, 4, 9]))
+for k içinde [10, 20]
+    yazdır(k)
+end

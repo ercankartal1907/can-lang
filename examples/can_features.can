@@ -1,0 +1,18 @@
+# CAN 0.3 - yeni özellikler / new features
+
+değişken yaş: tam = 25
+değişken sıcaklık: ondalık = 21.5
+değişken şehir: metin = "Gebze"
+değişken aktif: mantıksal = doğru
+
+yazdır(şehir)
+yazdır(yaş + 5)
+yazdır(tür(sıcaklık))
+
+değişken puanlar = [90, 85, 100]
+yazdır(puanlar[0])
+yazdır(uzunluk(puanlar))
+
+let message: text = "CAN is growing"
+print(message)
+print(to_string(2026))

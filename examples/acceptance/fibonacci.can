@@ -1,0 +1,19 @@
+# Iterative Fibonacci: the first ten numbers.
+fn fib_sayisi(n: tam): tam
+    let a: tam = 0
+    let b: tam = 1
+    let i: tam = 0
+    while i < n
+        let t: tam = a + b
+        a = b
+        b = t
+        i = i + 1
+    end
+    return a
+end
+
+let i: tam = 0
+while i < 10
+    yazdır(fib_sayisi(i))
+    i = i + 1
+end

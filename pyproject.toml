@@ -1,0 +1,13 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "can-language"
+version = "0.47.0"
+description = "Bilingual capability-secured experimental programming language"
+requires-python = ">=3.10"
+
+[project.scripts]
+can = "can.cli:main"
+can-studio = "can.studio:main"

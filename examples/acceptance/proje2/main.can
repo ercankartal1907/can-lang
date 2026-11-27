@@ -1,0 +1,3 @@
+içe_aktar "depo.can"
+kaydet("veri.txt", "dört satır\nile birlikte")
+yazdır(getir("veri.txt"))

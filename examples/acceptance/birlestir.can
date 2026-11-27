@@ -1,0 +1,16 @@
+# Joining a list of texts with a separator.
+fn birlestir(parcalar: liste[metin], ayrac: metin): metin
+    let s: metin = ""
+    let i: tam = 0
+    while i < uzunluk(parcalar)
+        if i > 0
+            s = s + ayrac
+        end
+        s = s + parcalar[i]
+        i = i + 1
+    end
+    return s
+end
+
+yazdır(birlestir(["elma", "armut", "kiraz"], ", "))
+yazdır(uzunluk(birlestir(["a", "b"], "-")))

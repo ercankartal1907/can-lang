@@ -1,0 +1,3 @@
+fn karesi(x: tam): tam
+    return x * x
+end
