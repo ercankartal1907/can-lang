@@ -252,6 +252,7 @@ Hatayı düzeltmek için: satırı oku, ad yazımını ve türleri kontrol et, g
 - `bosluk_say.can`: bir satırdaki kelimeleri sayar (`--allow console.read`)
 - `not_defteri.can`: bir notu dosyaya yazar ve geri okur (`--allow filesystem.read,filesystem.write`)
 - `fibonacci_say.can`: istenen sayıda Fibonacci sayısı yazar (`--allow console.read,console.write`, girdi: `8`)
+- `sayi_toplam.can`: 0 girene kadar sayıları okur, toplamı yazar (`--allow console.read,console.write`, girdi: `5`, `3`, `0`)
 - `palindrom.can`: girdiğin kelimenin ters okunuşunun aynı olup olmadığını söyler (`--allow console.read,console.write`, girdi: `kayak`)
 - `sicaklik_donustur.can`: Celsius derecesini Fahrenheit'a çevirir (`--allow console.read,console.write`, girdi: `100`)
 - `not_ortalamasi.can`: girilen notların ortalamasını hesaplar (`--allow console.read,console.write`, girdi: `2`, `80`, `90`)

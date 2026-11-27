@@ -1,0 +1,10 @@
+# 0 girene kadar sayıları okur ve toplamını yazar. (izin: console.read, console.write)
+let toplam = 0
+while doğru
+    let sayi = tam_sayı(istem("Sayı (bitirmek için 0): "))
+    if sayi == 0
+        kır
+    end
+    toplam = toplam + sayi
+end
+yazdır("Toplam: " + metin_yap(toplam))

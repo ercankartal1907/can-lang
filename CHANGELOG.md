@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.62.0 — Sum-until-zero example
+- `examples/uygulamalar/sayi_toplam.can`: reads numbers with `istem` until 0, then prints the total. Uses `kır` to leave the loop. Tested and listed in the guide.
+- Tests: 379 → 378. Removing the stop check fails the test.
+
 ## 0.61.0 — Palindrome example
 - `examples/uygulamalar/palindrom.can`: reads a word with `istem` and says whether it reads the same backwards. Tested and listed in the guide.
 - Tests: 379 → 378. An inverted comparison fails the test.

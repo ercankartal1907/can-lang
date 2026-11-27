@@ -184,11 +184,14 @@
 ## 0.61.0 — done
 - Done: palindrome example app; SyntaxWarning recorded as open (source not located)
 
-## 0.62.0 — next
-- Locate the SyntaxWarning seen on Windows (`"\." invalid escape`): run the tests on a Windows machine with legacy code page and `-W error`, then fix the source
+## 0.62.0 — done
+- Done: sum-until-zero example app (loop with kır)
+
+## 0.63.0 — next
+- Locate the Windows SyntaxWarning (open; see 0.61.0 notes)
 - Continue with the next example app or language step
 
-## 0.63.0 — planned
+## 0.64.0 — planned
 - Modules and package manifests (`.canmod`)
 - Memory operations in IR (needs a pointer type model)
 - Native backend prototype (LLVM evaluated; CAN IR and ABI must not depend on LLVM)
