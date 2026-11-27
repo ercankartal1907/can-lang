@@ -1,3 +1,5 @@
+import os as _os
+UTF8_ENV = dict(_os.environ, PYTHONIOENCODING="utf-8")  # child processes print UTF-8 on every platform
 """Acceptance tests (0.28.0): whole programs, run by every path the user can take.
 
 For each program in examples/acceptance: the interpreter, the engine chosen by
@@ -94,16 +96,16 @@ class AcceptanceTests(unittest.TestCase):
         shutil.copytree(ACCEPTANCE / "proje2", copy)
         result = subprocess.run(
             [sys.executable, "-m", "can", str(copy / "demo.canproj"), "--allow", "filesystem.read,filesystem.write"],
-            cwd=ROOT, capture_output=True, text=True, timeout=60)
+            cwd=ROOT, capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout.splitlines(), (ACCEPTANCE / "proje2" / "expected.txt").read_text().splitlines())
+        self.assertEqual(result.stdout.splitlines(), (ACCEPTANCE / "proje2" / "expected.txt").read_text(encoding="utf-8").splitlines())
 
     def test_project_runs_through_the_cli(self):
         project = ACCEPTANCE / "proje" / "demo.canproj"
         result = subprocess.run([sys.executable, "-m", "can", str(project)], cwd=ROOT,
-                                capture_output=True, text=True, timeout=60)
+                                capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-        self.assertEqual(result.stdout.splitlines(), (ACCEPTANCE / "proje" / "expected.txt").read_text().splitlines())
+        self.assertEqual(result.stdout.splitlines(), (ACCEPTANCE / "proje" / "expected.txt").read_text(encoding="utf-8").splitlines())
 
 
 if __name__ == "__main__":

@@ -1,3 +1,5 @@
+import os as _os
+UTF8_ENV = dict(_os.environ, PYTHONIOENCODING="utf-8")  # child processes print UTF-8 on every platform
 import json
 import shutil
 import subprocess
@@ -62,7 +64,7 @@ class ProjectTests(unittest.TestCase):
     def test_run_warns_about_requested_but_ungranted_permissions(self):
         path = self.write(permissions=["filesystem.read"])
         result = subprocess.run([sys.executable, "-m", "can", str(path)], cwd=ROOT,
-                                capture_output=True, text=True, timeout=60)
+                                capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("merhaba", result.stdout)
         self.assertIn("'filesystem.read' istiyor", result.stderr)
@@ -71,7 +73,7 @@ class ProjectTests(unittest.TestCase):
         path = self.write()
         out = self.dir / "demo.canbc"
         result = subprocess.run([sys.executable, "-m", "can", "compile", str(path), "-o", str(out)],
-                                cwd=ROOT, capture_output=True, text=True, timeout=60)
+                                cwd=ROOT, capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(out.read_bytes()[:4], b"CANB")
 

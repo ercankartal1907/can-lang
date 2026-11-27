@@ -1,3 +1,5 @@
+import os as _os
+UTF8_ENV = dict(_os.environ, PYTHONIOENCODING="utf-8")  # child processes print UTF-8 on every platform
 import unittest
 
 from can.bytecode import VM, compile_module
@@ -59,7 +61,7 @@ class PromptTests(unittest.TestCase):
         program = temp / "istem.can"
         program.write_text(PROGRAM, encoding="utf-8")
         result = subprocess.run([sys.executable, "-m", "can", str(program), "--allow", "console.read"],
-                                cwd=root, input="Ada\n", capture_output=True, text=True, timeout=60)
+                                cwd=root, input="Ada\n", capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "Adın: Merhaba Ada\n")
 

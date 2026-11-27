@@ -1,3 +1,5 @@
+import os as _os
+UTF8_ENV = dict(_os.environ, PYTHONIOENCODING="utf-8")  # child processes print UTF-8 on every platform
 import shutil
 import subprocess
 import sys
@@ -76,7 +78,7 @@ class ImportTests(unittest.TestCase):
         project.write_text('{"format": "canproj-v1", "name": "demo", "version": "1", "entry": "main.can"}',
                            encoding="utf-8")
         result = subprocess.run([sys.executable, "-m", "can", str(project), "--allow", ""], cwd=ROOT,
-                                capture_output=True, text=True, timeout=60)
+                                capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(result.stdout.strip(), "5")
 

@@ -1,3 +1,5 @@
+import os as _os
+UTF8_ENV = dict(_os.environ, PYTHONIOENCODING="utf-8")  # child processes print UTF-8 on every platform
 import shutil
 import subprocess
 import sys
@@ -11,7 +13,7 @@ EXAMPLE = ROOT / "examples" / "can_features.can"
 
 def can(*args):
     return subprocess.run([sys.executable, "-m", "can", *args], cwd=ROOT,
-                          capture_output=True, text=True, timeout=60)
+                          capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
 
 
 class CliBytecodeTests(unittest.TestCase):

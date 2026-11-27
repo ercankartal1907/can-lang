@@ -1,3 +1,5 @@
+import os as _os
+UTF8_ENV = dict(_os.environ, PYTHONIOENCODING="utf-8")  # child processes print UTF-8 on every platform
 import shutil
 import subprocess
 import sys
@@ -81,7 +83,7 @@ class EngineSelectionTests(unittest.TestCase):
             result = subprocess.run(
                 [sys.executable, "-m", "can", str(example), "--engine", engine,
                  "--sandbox", str(self.sandbox)],
-                cwd=ROOT, capture_output=True, text=True, timeout=60,
+                cwd=ROOT, capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60,
             )
             self.assertEqual(result.returncode, 0, result.stderr)
             outputs.append(result.stdout)

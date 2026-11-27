@@ -1,3 +1,5 @@
+import os as _os
+UTF8_ENV = dict(_os.environ, PYTHONIOENCODING="utf-8")  # child processes print UTF-8 on every platform
 import subprocess
 import sys
 import tempfile
@@ -69,10 +71,10 @@ class ConsoleInputTests(unittest.TestCase):
         program = temp / "ad.can"
         program.write_text(PROGRAM, encoding="utf-8")
         denied = subprocess.run([sys.executable, "-m", "can", str(program)], cwd=ROOT,
-                                input="Ada\n21\n", capture_output=True, text=True, timeout=60)
+                                input="Ada\n21\n", capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertNotEqual(denied.returncode, 0)
         allowed = subprocess.run([sys.executable, "-m", "can", str(program), "--allow", "console.read"],
-                                 cwd=ROOT, input="Ada\n21\n", capture_output=True, text=True, timeout=60)
+                                 cwd=ROOT, input="Ada\n21\n", capture_output=True, encoding="utf-8", env=UTF8_ENV, timeout=60)
         self.assertEqual(allowed.returncode, 0, allowed.stderr)
         self.assertEqual(allowed.stdout.splitlines(), ["Merhaba Ada", "42"])
 
