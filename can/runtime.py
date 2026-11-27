@@ -168,14 +168,16 @@ class Interpreter:
         return value
 
     def text_upper(self, value):
+        from .ir.eval import turkish_upper
         if not isinstance(value, str):
             raise CANError("büyük_harf: argüman metin olmalı.")
-        return value.upper()
+        return turkish_upper(value)
 
     def text_lower(self, value):
+        from .ir.eval import turkish_lower
         if not isinstance(value, str):
             raise CANError("küçük_harf: argüman metin olmalı.")
-        return value.lower()
+        return turkish_lower(value)
 
     def read_int(self):
         line = self.read_line()

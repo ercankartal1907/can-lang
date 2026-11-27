@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.65.0 — Turkish case rules
+- `büyük_harf`/`upper` and `küçük_harf`/`lower` follow Turkish rules: `i` → `İ`, `ı` → `I`, `I` → `ı`, `İ` → `i`. Decided in `docs/decisions/0015-turkish-case.md`; it closes the limit recorded in 0014.
+- One shared mapping for the interpreter and the IR, so the four engines agree.
+- Behaviour change: `büyük_harf("i")` is now `İ` (it was `I`).
+- Tests: 382 → 381. Removing the Turkish mapping fails the test.
+
 ## 0.64.0 — Upper and lower case for text
 - `büyük_harf(metin)` / `upper(text)` and `küçük_harf(metin)` / `lower(text)`. Decided in `docs/decisions/0014-text-case.md`. No capability needed.
 - Two IR operations (`text_upper`, `text_lower`) follow the pattern of the conversion operations; the evaluator, the VM and bytecode use them the same way.

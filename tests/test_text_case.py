@@ -41,10 +41,16 @@ class TextCaseTests(unittest.TestCase):
         with self.assertRaises(LowerError):
             lower_statements(load_program('yazdır(küçük_harf(5))\n'))
 
-    def test_turkish_rules_are_not_applied(self):
-        # documented limit in docs/decisions/0014-text-case.md
-        self.assertEqual(interp('yazdır(büyük_harf("i"))\n'), ["I"])
-        self.assertEqual(interp('yazdır(küçük_harf("I"))\n'), ["i"])
+    def test_turkish_rules_apply(self):
+        # decision 0015: i -> İ, ı -> I, I -> ı, İ -> i
+        self.assertEqual(interp('yazdır(büyük_harf("i"))\n'), ["İ"])
+        self.assertEqual(interp('yazdır(büyük_harf("ıslak"))\n'), ["ISLAK"])
+        self.assertEqual(interp('yazdır(küçük_harf("I"))\n'), ["ı"])
+        self.assertEqual(interp('yazdır(küçük_harf("İSTANBUL"))\n'), ["istanbul"])
+        module = lower_statements(load_program('yazdır(büyük_harf("i"))\nyazdır(küçük_harf("I"))\n'))
+        ev = IREvaluator(module, granted=frozenset({"console.write"}))
+        ev.call(TOPLEVEL, [])
+        self.assertEqual(ev.printed, ["İ", "ı"])
 
 
 if __name__ == "__main__":

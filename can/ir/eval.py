@@ -208,12 +208,22 @@ MAX_COLLECTION_ITEMS = 10_000
 MAX_CONVERT_TEXT = 128  # same bound as the interpreter for numeric conversions
 
 
+def turkish_upper(text: str) -> str:
+    """Upper case with Turkish rules: i -> İ, ı -> I (0015)."""
+    return text.replace("i", "İ").replace("ı", "I").upper()
+
+
+def turkish_lower(text: str) -> str:
+    """Lower case with Turkish rules: I -> ı, İ -> i (0015)."""
+    return text.replace("I", "ı").replace("İ", "i").lower()
+
+
 def convert(op, value):
     """Shared by the evaluator and the VM. Mirrors the interpreter's builtins."""
     if op in ("text_upper", "text_lower"):
         if not isinstance(value, str):
             raise IRRuntimeError("Büyük/küçük harf dönüşümü metin ister.")
-        text = value.upper() if op == "text_upper" else value.lower()
+        text = turkish_upper(value) if op == "text_upper" else turkish_lower(value)
         if len(text) > MAX_STRING_CHARS:
             raise IRRuntimeError("Metin dönüşümü sınırı aşıldı.")
         return text
