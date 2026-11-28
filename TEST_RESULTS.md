@@ -1,7 +1,7 @@
-# CAN 0.74.0 test results
+# CAN 0.75.0 test results
 
 Command: `python -m unittest discover -s tests -v`
-Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (f4d0aee).
+Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (4410b88).
 
 Result: **388 run, 388 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
 
@@ -63,6 +63,6 @@ Result: **388 run, 388 passed, 0 failed, 1 skipped (symlink, needs privileges on
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
 
-Mutant checked: the IR evaluator swaps starts and ends (the starts/ends tests fail).
+Mutant checked: the B threshold moved from 80 to 86 (the grade example test fails).
 
 Not tested: CAN Studio GUI, native binaries (not implemented).

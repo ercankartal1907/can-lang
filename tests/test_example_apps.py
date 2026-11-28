@@ -36,6 +36,7 @@ GRANTS = {
     "sifre_kontrol": frozenset({"console.write", "console.read"}),
     "harf_say": frozenset({"console.write", "console.read"}),
     "eposta_kontrol": frozenset({"console.write", "console.read"}),
+    "not_derecesi": frozenset({"console.write", "console.read"}),
 }
 
 

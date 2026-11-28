@@ -1,0 +1,15 @@
+# Puanı harf notuna çevirir: 90+ A, 80+ B, 70+ C, altı D. (izin: console.read, console.write)
+let puan = tam_sayı(istem("Puan: "))
+let harf = "D"
+if puan >= 90
+    harf = "A"
+else
+    if puan >= 80
+        harf = "B"
+    else
+        if puan >= 70
+            harf = "C"
+        end
+    end
+end
+yazdır("Harf notu: " + harf)

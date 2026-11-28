@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.75.0 — Letter grade example
+- `examples/uygulamalar/not_derecesi.can`: turns a score into a letter grade (A 90+, B 80+, C 70+, otherwise D). Tested and listed in the guide.
+- Tests: 388 run, all passing. A mutant that moves a threshold fails.
+
 ## 0.74.0 — Starts and ends (`başlar`, `biter`)
 - `başlar(metin, önek)` / `starts(text, prefix)` and `biter(metin, sonek)` / `ends(text, suffix)`. Case-sensitive; an empty part always matches. Decided in `docs/decisions/0018-text-starts-ends.md`.
 - Two binary IR operations; bytecode runs them as the comparisons `starts` and `ends`. All four engines agree.
