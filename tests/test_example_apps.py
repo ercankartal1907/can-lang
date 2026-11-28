@@ -33,6 +33,7 @@ GRANTS = {
     "kelime_ters": frozenset({"console.write", "console.read"}),
     "bolusum": frozenset({"console.write", "console.read"}),
     "yas_hesapla": frozenset({"console.write", "console.read"}),
+    "sifre_kontrol": frozenset({"console.write", "console.read"}),
 }
 
 

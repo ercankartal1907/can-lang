@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.69.0 — Password length check example
+- `examples/uygulamalar/sifre_kontrol.can`: says whether a password has at least 8 characters, read with `istem`. Tested and listed in the guide.
+
 ## 0.68.0 — Age example
 - `examples/uygulamalar/yas_hesapla.can`: computes an age from a birth year and the current year, read with `istem`. Tested and listed in the guide.
 

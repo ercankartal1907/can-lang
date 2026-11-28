@@ -205,7 +205,10 @@
 ## 0.68.0 — done
 - Done: age example app (yas_hesapla), tested and listed in the guide
 
-## 0.69.0 — next
+## 0.69.0 — done
+- Done: password length check example (sifre_kontrol), tested and listed in the guide
+
+## 0.70.0 — next
 - New example app or language step (decision record first if the language changes)
 - Keep the Windows CI green on every push
 

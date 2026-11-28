@@ -1,0 +1,7 @@
+# Parolanın en az 8 karakter olup olmadığını söyler. (izin: console.read, console.write)
+let parola = istem("Parola: ")
+if uzunluk(parola) >= 8
+    yazdır("Güçlü")
+else
+    yazdır("Zayıf")
+end
