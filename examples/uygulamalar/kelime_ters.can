@@ -1,0 +1,9 @@
+# Girdiğin kelimeyi tersten yazar. (izin: console.read, console.write)
+let kelime = istem("Kelime: ")
+let ters = ""
+let i = uzunluk(kelime) - 1
+while i >= 0
+    ters = ters + kelime[i]
+    i = i - 1
+end
+yazdır("Ters: " + ters)
