@@ -1,9 +1,9 @@
-# CAN 0.66.0 test results
+# CAN 0.67.0 test results
 
-Command: `python3 -m unittest discover -s tests -v`
-Environment: Linux, Python 3.12.3. Windows and Ubuntu CI passed for 0.65.0 (commit ef50acd); 0.66.0 has not run on CI yet.
+Command: `python -m unittest discover -s tests -v`
+Environment: Windows (local, Python 3.15, legacy code page cp1254 with warnings as errors): all tests pass. CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for 0.66.0 (commit 3f538fa) and for the bill-splitter commit (7a76e70).
 
-Result: **381 run, 381 passed, 0 failed, 0 skipped**
+Result: **381 run, 381 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
 
 | Module | Tests |
 |---|---|
@@ -60,6 +60,6 @@ Result: **381 run, 381 passed, 0 failed, 0 skipped**
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
 
-Mutant checked by hand: the reverse loop starts one index too early (the example-app test fails).
+Windows SyntaxWarning (`"\." is an invalid escape sequence`): not reproduced in the current tree under cp1254 with `-W error::SyntaxWarning`; monitored.
 
 Not tested: CAN Studio GUI, native binaries (not implemented).

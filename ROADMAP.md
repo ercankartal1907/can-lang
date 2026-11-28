@@ -199,9 +199,12 @@
 ## 0.66.0 — done
 - Done: word reverser example app
 
-## 0.67.0 — next
-- Locate the Windows SyntaxWarning (open; see 0.61.0 notes)
-- Choose the next language or example step, with a decision record first when the language changes
+## 0.67.0 — done
+- Done: bill splitter example; release records brought up to date; SyntaxWarning not reproduced (monitored)
+
+## 0.68.0 — next
+- New example app or language step (decision record first if the language changes)
+- Keep the Windows CI green on every push; check the Actions result after each release
 
 ## 0.68.0 — planned
 - Modules and package manifests (`.canmod`)

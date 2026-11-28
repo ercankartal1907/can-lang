@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.67.0 — Bill splitter example; release records caught up
+- `examples/uygulamalar/bolusum.can`: splits an amount among people. Reads the amount with `istem` as a decimal and the count as a whole number, prints the share. Tested and listed in the guide.
+- Version strings, changelog, roadmap, build status and test results brought up to 0.67.0 in the repository.
+- Windows SyntaxWarning: not reproduced in the current tree under cp1254 with warnings as errors; monitored.
+- Tests: 381 run, all passing.
+
 ## 0.66.0 — Word reverser example
 - `examples/uygulamalar/kelime_ters.can`: reverses a word read with `istem`, using a loop that counts down and text indexing. Tested and listed in the guide.
 - Tests: 382 → 381. A wrong starting index fails the test.
