@@ -208,7 +208,10 @@
 ## 0.69.0 — done
 - Done: password length check example (sifre_kontrol), tested and listed in the guide
 
-## 0.70.0 — next
-- New example app or language step (decision record first if the language changes)
+## 0.70.0 — done
+- Done: letter count example (harf_say); version numbers at 0.70.0
+
+## 0.71.0 — next
+- A language step (decision record first): candidates are a text-contains built-in or a list append
 - Keep the Windows CI green on every push
 

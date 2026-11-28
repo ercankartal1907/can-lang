@@ -34,6 +34,7 @@ GRANTS = {
     "bolusum": frozenset({"console.write", "console.read"}),
     "yas_hesapla": frozenset({"console.write", "console.read"}),
     "sifre_kontrol": frozenset({"console.write", "console.read"}),
+    "harf_say": frozenset({"console.write", "console.read"}),
 }
 
 

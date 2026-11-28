@@ -1,0 +1,10 @@
+# Bir kelimede belirli bir harfin kaç kez geçtiğini sayar. (izin: console.read, console.write)
+let harf = istem("Harf: ")
+let kelime = istem("Kelime: ")
+let sayi = 0
+for c içinde kelime
+    if c == harf
+        sayi = sayi + 1
+    end
+end
+yazdır("Sayı: " + metin_yap(sayi))

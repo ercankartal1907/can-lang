@@ -1,7 +1,7 @@
-# CAN 0.67.0 test results
+# CAN 0.70.0 test results
 
 Command: `python -m unittest discover -s tests -v`
-Environment: Windows (local, Python 3.15, legacy code page cp1254 with warnings as errors): all tests pass. CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for 0.66.0 (commit 3f538fa) and for the bill-splitter commit (7a76e70).
+Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (367cd77).
 
 Result: **381 run, 381 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
 
@@ -59,7 +59,5 @@ Result: **381 run, 381 passed, 0 failed, 1 skipped (symlink, needs privileges on
 | test_tutorial_input | 1 |
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
-
-Windows SyntaxWarning (`"\." is an invalid escape sequence`): not reproduced in the current tree under cp1254 with `-W error::SyntaxWarning`; monitored.
 
 Not tested: CAN Studio GUI, native binaries (not implemented).

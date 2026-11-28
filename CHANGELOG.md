@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.70.0 — Letter count example; version 0.70.0
+- `examples/uygulamalar/harf_say.can`: counts how often a letter occurs in a word, read with `istem`, using a for-each loop. Tested and listed in the guide.
+- Version numbers in the code and metadata brought to 0.70.0.
+- Tests: 381 run, all passing.
+
 ## 0.69.0 — Password length check example
 - `examples/uygulamalar/sifre_kontrol.can`: says whether a password has at least 8 characters, read with `istem`. Tested and listed in the guide.
 
