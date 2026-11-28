@@ -482,6 +482,13 @@ def _validate_instruction(ins: CANInstruction, function: CANFunction, module: CA
             _fail(f"{where}: uzunluk yalnızca liste ve metin üzerinde.")
         produce(_INT)
 
+    elif op in ("text_starts", "text_ends"):
+        if len(ops) != 2:
+            _fail(f"{where}: başlar/biter iki argüman ister.")
+        if value_type(0) != CANType(TypeKind.STRING) or value_type(1) != CANType(TypeKind.STRING):
+            _fail(f"{where}: başlar/biter yalnızca metin üzerinde.")
+        produce(CANType(TypeKind.BOOL))
+
     elif op == "text_contains":
         if len(ops) != 2:
             _fail(f"{where}: içerir iki argüman ister.")

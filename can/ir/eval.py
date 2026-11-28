@@ -88,6 +88,12 @@ class IREvaluator:
                     env[ins.result] = self._value(ins.operands[0], env) or self._value(ins.operands[1], env)
                 elif op == "not":
                     env[ins.result] = not self._value(ins.operands[0], env)
+                elif op in ("text_starts", "text_ends"):
+                    text = self._value(ins.operands[0], env)
+                    part = self._value(ins.operands[1], env)
+                    if not isinstance(text, str) or not isinstance(part, str):
+                        raise IRRuntimeError("başlar/biter: argümanlar metin olmalı.")
+                    env[ins.result] = text.startswith(part) if op == "text_starts" else text.endswith(part)
                 elif op == "text_contains":
                     haystack = self._value(ins.operands[0], env)
                     needle = self._value(ins.operands[1], env)

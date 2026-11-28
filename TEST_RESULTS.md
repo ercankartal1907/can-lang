@@ -1,9 +1,9 @@
-# CAN 0.73.0 test results
+# CAN 0.74.0 test results
 
 Command: `python -m unittest discover -s tests -v`
-Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (bf526f2).
+Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (f4d0aee).
 
-Result: **386 run, 386 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
+Result: **388 run, 388 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
 
 | Module | Tests |
 |---|---|
@@ -48,6 +48,7 @@ Result: **386 run, 386 passed, 0 failed, 1 skipped (symlink, needs privileges on
 | test_prompt | 4 |
 | test_rules | 4 |
 | test_runtime | 22 |
+| test_starts_ends | 2 |
 | test_statement_lines | 3 |
 | test_structure | 2 |
 | test_syscall | 8 |
@@ -62,6 +63,6 @@ Result: **386 run, 386 passed, 0 failed, 1 skipped (symlink, needs privileges on
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
 
-Mutant checked: the e-mail example looks for the wrong character (the example test fails).
+Mutant checked: the IR evaluator swaps starts and ends (the starts/ends tests fail).
 
 Not tested: CAN Studio GUI, native binaries (not implemented).

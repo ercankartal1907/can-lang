@@ -34,7 +34,7 @@ class BytecodeError(CANError):
     """Raised when bytecode is compiled from something it cannot represent."""
 
 
-_CMP = {"contains": lambda a, b: b in a, "eq": operator.eq, "ne": operator.ne, "lt": operator.lt,
+_CMP = {"contains": lambda a, b: b in a, "starts": lambda a, b: a.startswith(b), "ends": lambda a, b: a.endswith(b), "eq": operator.eq, "ne": operator.ne, "lt": operator.lt,
         "le": operator.le, "gt": operator.gt, "ge": operator.ge}
 _ARITH_OPS = frozenset({"add", "sub", "mul", "div", "mod"})
 
@@ -126,9 +126,9 @@ class _Compiler:
         elif op in _ARITH_OPS:
             self.push(ops[0]); self.push(ops[1])
             self.code.append(("ARITH", op))
-        elif op == "text_contains":
+        elif op in ("text_contains", "text_starts", "text_ends"):
             self.push(ops[0]); self.push(ops[1])
-            self.code.append(("CMP", "contains"))
+            self.code.append(("CMP", {"text_contains": "contains", "text_starts": "starts", "text_ends": "ends"}[op]))
         elif op in _CMP:
             self.push(ops[0]); self.push(ops[1])
             self.code.append(("CMP", op))

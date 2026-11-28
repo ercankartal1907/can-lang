@@ -167,6 +167,16 @@ class Interpreter:
             raise CANError(f"ondalık_oku: '{line}' sonlu bir ondalık sayı değil.")
         return value
 
+    def text_starts(self, text, part):
+        if not isinstance(text, str) or not isinstance(part, str):
+            raise CANError("başlar: argümanlar metin olmalı.")
+        return text.startswith(part)
+
+    def text_ends(self, text, part):
+        if not isinstance(text, str) or not isinstance(part, str):
+            raise CANError("biter: argümanlar metin olmalı.")
+        return text.endswith(part)
+
     def text_trim(self, value):
         if not isinstance(value, str):
             raise CANError("kırp: argüman metin olmalı.")
@@ -408,6 +418,8 @@ class Interpreter:
                 "küçük_harf": self.text_lower, "lower": self.text_lower,
                 "içerir": self.text_contains, "contains": self.text_contains,
                 "kırp": self.text_trim, "trim": self.text_trim,
+                "başlar": self.text_starts, "starts": self.text_starts,
+                "biter": self.text_ends, "ends": self.text_ends,
                 "tam_sayı": int, "to_int": int,
                 "ondalık_sayı": float, "to_float": float,
                 "tür": self.type_name, "type_of": self.type_name,
@@ -420,7 +432,7 @@ class Interpreter:
                 "istem": self.prompt, "prompt": self.prompt,
             }
             if e.value in builtins:
-                expected_args = 2 if e.value in ("dosya_yaz", "write_text", "içerir", "contains") else (0 if e.value in ("dizin_listele", "list_directory", "satır_oku", "read_line", "tam_oku", "read_int", "ondalık_oku", "read_float") and len(args) == 0 else 1)
+                expected_args = 2 if e.value in ("dosya_yaz", "write_text", "içerir", "contains", "başlar", "starts", "biter", "ends") else (0 if e.value in ("dizin_listele", "list_directory", "satır_oku", "read_line", "tam_oku", "read_int", "ondalık_oku", "read_float") and len(args) == 0 else 1)
                 if len(args) != expected_args: raise CANError(f"{e.value}: {expected_args} parametre bekleniyor.")
                 try:
                     if e.value in ("dizin_listele", "list_directory") and not args:

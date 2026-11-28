@@ -32,7 +32,7 @@ _OPCODES = {  # opcode -> number of operands after the name
     "CONV": 1, "SYS": 2, "CALLV": 1, "MKCL": 1,
 }
 _ARITH_OPS = {"add", "sub", "mul", "div", "mod"}
-_CMP_OPS = {"eq", "ne", "lt", "le", "gt", "ge", "contains"}
+_CMP_OPS = {"eq", "ne", "lt", "le", "gt", "ge", "contains", "starts", "ends"}
 _CONV_OPS = {"to_text", "to_int", "to_float", "text_upper", "text_lower", "text_trim"}
 _MAX_TOTAL = 16 * 1024 * 1024
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.74.0 — Starts and ends (`başlar`, `biter`)
+- `başlar(metin, önek)` / `starts(text, prefix)` and `biter(metin, sonek)` / `ends(text, suffix)`. Case-sensitive; an empty part always matches. Decided in `docs/decisions/0018-text-starts-ends.md`.
+- Two binary IR operations; bytecode runs them as the comparisons `starts` and `ends`. All four engines agree.
+- Tests: 388 run, all passing. A mutant that swaps the two fails.
+
 ## 0.73.0 — E-mail shape check example
 - `examples/uygulamalar/eposta_kontrol.can`: trims the input with `kırp` and checks for `@` with `içerir`. A rough shape check, not a validation. Tested and listed in the guide.
 - Tests: 386 run, all passing. A mutant that checks for the wrong character fails.

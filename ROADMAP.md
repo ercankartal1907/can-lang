@@ -220,7 +220,10 @@
 ## 0.73.0 — done
 - Done: e-mail shape check example (uses kırp and içerir)
 
-## 0.74.0 — next
+## 0.74.0 — done
+- Done: `başlar` and `biter`, decision 0018
+
+## 0.75.0 — next
 - Next language or example step (decision record first when the language changes)
 - Keep the Windows CI green on every push
 
