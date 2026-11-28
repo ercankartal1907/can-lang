@@ -196,11 +196,14 @@
 ## 0.65.0 — done
 - Done: Turkish case rules for büyük_harf/küçük_harf (decision 0015), closing the 0014 limit
 
-## 0.66.0 — next
+## 0.66.0 — done
+- Done: word reverser example app
+
+## 0.67.0 — next
 - Locate the Windows SyntaxWarning (open; see 0.61.0 notes)
 - Choose the next language or example step, with a decision record first when the language changes
 
-## 0.67.0 — planned
+## 0.68.0 — planned
 - Modules and package manifests (`.canmod`)
 - Memory operations in IR (needs a pointer type model)
 - Native backend prototype (LLVM evaluated; CAN IR and ABI must not depend on LLVM)

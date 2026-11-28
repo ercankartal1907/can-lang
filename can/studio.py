@@ -10,7 +10,7 @@ from .security import SecurityPolicy
 class Studio:
     def __init__(self, root):
         self.root = root
-        root.title("CAN Studio 0.65.0")
+        root.title("CAN Studio 0.66.0")
         root.geometry("1000x700")
         self.path = None
         self.granted_capabilities = frozenset()

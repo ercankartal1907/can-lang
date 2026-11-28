@@ -1,4 +1,4 @@
-# CAN 0.65.0
+# CAN 0.66.0
 
 **One language, every platform.** CAN is an experimental bilingual (Turkish/English) programming language. It began as the OMNIX 0.4 prototype, renamed to CAN. 0.2.0 added lowering from source to a typed intermediate representation (CAN IR), with type checking, and a reference evaluator for that IR. 0.3.0 added a bytecode compiler and a stack VM for lowered programs. 0.4.0 added printing from lowered programs through a capability-checked system call. 0.5.0 added text. 0.6.0 added lists and `uzunluk`/`len`. 0.7.0 added list types in signatures: `liste[tam]`. 0.8.0 added the conversion builtins. 0.9.0 added the filesystem builtins to lowered programs, as capability-gated system calls. 0.10.0 added list element assignment (`xs[i] = v`) with value semantics. 0.11.0 lowers top-level code. 0.12.0 made the interpreter and IR agree on 64-bit integers and function scope. 0.13.0 made them agree on operator types: no implicit int/float conversion. 0.14.0 made conditions and `ve`/`veya`/`değil` take bool only. 0.15.0 lets `can <file>` run on the VM when the program lowers. 0.16.0 infers untyped parameter and return types from call sites. 0.17.0 reports error lines. 0.18.0 adds columns. 0.19.0 added an AST type checker that runs before lowering. 0.20.0 keeps the operator rules in one table. 0.21.0 does the same for the built-in functions. 0.22.0 added dominance analysis to the IR verifier. 0.23.0 added a binary bytecode format whose decoder verifies the bytecode. 0.24.0 added `can compile` and running `.canbc` files. 0.25.0 added `.canproj` project files. 0.26.0 added imports between the files of a project. 0.27.0 split the front end into `compiler/`. 0.28.0 added acceptance programs run on every engine path. 0.29.0 added seeded fuzzing of every input surface. 0.30.0 added acceptance programs for inference and project file I/O. 0.31.0 added a deep fuzzing switch and a fallback acceptance program. 0.32.0 added a CI workflow and `docs/typing.md`. 0.33.0 made the sandbox lazy and hardened the console for Windows pipes. 0.34.0 ran the examples in `docs/typing.md` in the test suite. 0.35.0 added for-each loops over lists (`her x içinde liste ... son`). 0.36.0 added `kır`/`devam` (break/continue) on the interpreter. 0.37.0 lowers them to IR, so they run on the VM too. 0.38.0 tests the examples in the decision records. 0.39.0 added indexing text (`metin[i]`). 0.40.0 decided how functions become values (decision record 0005). 0.41.0 implements it: `işlev(T): R` types, functions passed, stored and returned.
 
@@ -54,7 +54,7 @@ print(dumps(module))                            # verified JSON IR
 ```
 Type rules at lowering time: parameters and return types are required for IR. `/` is for floats only. Variables declared inside an `if` or `while` cannot shadow outer ones. Expressions are evaluated eagerly, so `ve`/`veya` do not short-circuit. This is safe because IR functions have no side effects.
 
-## CAN Shield 0.65.0
+## CAN Shield 0.66.0
 - Default-deny capabilities: `filesystem.read`, `filesystem.write`, `filesystem.list`, `network.connect`, `process.spawn`, `device.*`
 - Printing needs `console.write`. Lowered modules declare it. A run needs a separate grant.
 - `can.permissions.json` declares requests only. It never grants anything. Grants come from `--allow` or the Studio **İzinler** button.
@@ -96,4 +96,4 @@ python -m unittest discover -s tests -v
 ```
 
 ## Important limitation
-CAN 0.65.0 is a Python-hosted prototype. It is not a kernel sandbox, antivirus, native compiler or bootable OS. Path checks reduce common escapes but do not remove every host-level race. Do not run untrusted code on the assumption that it is isolated from the host. See `SECURITY_ARCHITECTURE.md`.
+CAN 0.66.0 is a Python-hosted prototype. It is not a kernel sandbox, antivirus, native compiler or bootable OS. Path checks reduce common escapes but do not remove every host-level race. Do not run untrusted code on the assumption that it is isolated from the host. See `SECURITY_ARCHITECTURE.md`.

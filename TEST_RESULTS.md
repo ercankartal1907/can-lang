@@ -1,7 +1,7 @@
-# CAN 0.65.0 test results
+# CAN 0.66.0 test results
 
 Command: `python3 -m unittest discover -s tests -v`
-Environment: Linux, Python 3.12.3. Windows CI passed for 0.64.0 (commit df531b3) on Python 3.10 and 3.12; 0.65.0 has not run on CI yet.
+Environment: Linux, Python 3.12.3. Windows and Ubuntu CI passed for 0.65.0 (commit ef50acd); 0.66.0 has not run on CI yet.
 
 Result: **381 run, 381 passed, 0 failed, 0 skipped**
 
@@ -60,6 +60,6 @@ Result: **381 run, 381 passed, 0 failed, 0 skipped**
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
 
-Mutant checked by hand: the Turkish mapping removed (the text-case test fails).
+Mutant checked by hand: the reverse loop starts one index too early (the example-app test fails).
 
 Not tested: CAN Studio GUI, native binaries (not implemented).

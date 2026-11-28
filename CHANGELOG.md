@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.66.0 — Word reverser example
+- `examples/uygulamalar/kelime_ters.can`: reverses a word read with `istem`, using a loop that counts down and text indexing. Tested and listed in the guide.
+- Tests: 382 → 381. A wrong starting index fails the test.
+
 ## 0.65.0 — Turkish case rules
 - `büyük_harf`/`upper` and `küçük_harf`/`lower` follow Turkish rules: `i` → `İ`, `ı` → `I`, `I` → `ı`, `İ` → `i`. Decided in `docs/decisions/0015-turkish-case.md`; it closes the limit recorded in 0014.
 - One shared mapping for the interpreter and the IR, so the four engines agree.

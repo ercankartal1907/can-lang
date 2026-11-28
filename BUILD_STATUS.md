@@ -1,6 +1,6 @@
-# CAN 0.65.0 build status
+# CAN 0.66.0 build status
 
-**Version:** 0.65.0
+**Version:** 0.66.0
 **Base:** OMNIX 0.4.0 source (`OMNIX_0_4_2_.zip`), renamed to CAN in 0.1.0
 **Status:** prototype. Not a native compiler, not an OS.
 
