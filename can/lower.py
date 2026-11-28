@@ -650,6 +650,8 @@ class _FunctionLowerer:
             if canonical == "tam_oku":
                 return self.temp("to_int", [VarRef(line)], INT)
             return self.temp("to_float", [VarRef(line)], FLOAT)
+        if canonical == "kırp":
+            return self.temp("text_trim", values, TEXT)
         if canonical == "içerir":
             return self.temp("text_contains", values, BOOL)
         if canonical in ("büyük_harf", "küçük_harf"):

@@ -1,4 +1,4 @@
-"""Command-line runner for CAN 0.71.0. Subcommand: `can migrate <old> <new>`."""
+"""Command-line runner for CAN 0.72.0. Subcommand: `can migrate <old> <new>`."""
 import argparse
 import sys
 from pathlib import Path
@@ -105,10 +105,10 @@ def main():
         raise SystemExit(_run_project_main(sys.argv[1:]))
     parser = argparse.ArgumentParser(
         prog="can",
-        description="CAN 0.71.0 bilingual capability-secured language runner",
+        description="CAN 0.72.0 bilingual capability-secured language runner",
     )
     parser.add_argument("file", nargs="?", help=".can dosyası")
-    parser.add_argument("--version", action="version", version="CAN 0.71.0")
+    parser.add_argument("--version", action="version", version="CAN 0.72.0")
     parser.add_argument("--sandbox", default=".can_sandbox", help="CAN dosya erişim kökü")
     parser.add_argument(
         "--allow", default="",
@@ -129,7 +129,7 @@ def main():
 
     vm = Interpreter(policy=policy, filesystem_root=args.sandbox)
     if not args.file:
-        print("CAN 0.71.0 | Çıkmak için Ctrl+C")
+        print("CAN 0.72.0 | Çıkmak için Ctrl+C")
         while True:
             try:
                 line = input("can> ")

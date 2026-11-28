@@ -12,7 +12,7 @@ from typing import Any, FrozenSet
 
 from ..errors import CANError
 
-CAN_VERSION = "0.71.0"
+CAN_VERSION = "0.72.0"
 CAN_IR_VERSION = 1
 CAN_IR_FORMAT = "can-ir"
 MAX_INT_BITS = 4096
@@ -127,7 +127,7 @@ class CANModule:
 # `load`/`store` are intentionally absent: memory operations are not part of
 # IR version 1 yet. Adding them requires a pointer-typed model first.
 ALLOWED_OPCODES = frozenset({
-    "const", "phi", "list_make", "list_get", "list_set", "len", "to_text", "to_int", "to_float", "text_upper", "text_lower", "text_contains", "make_closure",
+    "const", "phi", "list_make", "list_get", "list_set", "len", "to_text", "to_int", "to_float", "text_upper", "text_lower", "text_contains", "text_trim", "make_closure",
     "add", "sub", "mul", "div", "mod",
     "eq", "ne", "lt", "le", "gt", "ge",
     "and", "or", "not",

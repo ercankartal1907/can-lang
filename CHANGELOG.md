@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.72.0 — Trim built-in (`kırp`)
+- `kırp(metin)` / `trim(text)`: removes whitespace (spaces, tabs, line breaks) at both ends of a text. Decided in `docs/decisions/0017-text-trim.md`.
+- A unary IR operation `text_trim`, following the pattern of `text_upper`; all four engines agree.
+- Tests: 386 run, all passing. A mutant that leaves the text unchanged fails.
+
 ## 0.71.0 — Text contains (`içerir`)
 - `içerir(metin, parça)` / `contains(text, part)`: returns whether `parça` occurs in `metin`. Case-sensitive; an empty part is always found. Decided in `docs/decisions/0016-text-contains.md`.
 - A binary IR operation `text_contains`; bytecode runs it as the comparison `contains`, so the VM needs no new instruction. All four engines agree.

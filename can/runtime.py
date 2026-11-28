@@ -167,6 +167,11 @@ class Interpreter:
             raise CANError(f"ondalık_oku: '{line}' sonlu bir ondalık sayı değil.")
         return value
 
+    def text_trim(self, value):
+        if not isinstance(value, str):
+            raise CANError("kırp: argüman metin olmalı.")
+        return value.strip()
+
     def text_contains(self, haystack, needle):
         if not isinstance(haystack, str) or not isinstance(needle, str):
             raise CANError("içerir: argümanlar metin olmalı.")
@@ -402,6 +407,7 @@ class Interpreter:
                 "büyük_harf": self.text_upper, "upper": self.text_upper,
                 "küçük_harf": self.text_lower, "lower": self.text_lower,
                 "içerir": self.text_contains, "contains": self.text_contains,
+                "kırp": self.text_trim, "trim": self.text_trim,
                 "tam_sayı": int, "to_int": int,
                 "ondalık_sayı": float, "to_float": float,
                 "tür": self.type_name, "type_of": self.type_name,

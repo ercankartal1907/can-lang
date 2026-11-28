@@ -130,7 +130,7 @@ class IREvaluator:
                                                 self._value(ins.operands[2], env))
                 elif op == "len":
                     env[ins.result] = len(self._value(ins.operands[0], env))
-                elif op in ("to_text", "to_int", "to_float", "text_upper", "text_lower"):
+                elif op in ("to_text", "to_int", "to_float", "text_upper", "text_lower", "text_trim"):
                     env[ins.result] = convert(op, self._value(ins.operands[0], env))
                 elif op == "syscall":
                     self._syscall(ins, env)
@@ -226,6 +226,10 @@ def turkish_lower(text: str) -> str:
 
 def convert(op, value):
     """Shared by the evaluator and the VM. Mirrors the interpreter's builtins."""
+    if op == "text_trim":
+        if not isinstance(value, str):
+            raise IRRuntimeError("kırp: argüman metin olmalı.")
+        return value.strip()
     if op in ("text_upper", "text_lower"):
         if not isinstance(value, str):
             raise IRRuntimeError("Büyük/küçük harf dönüşümü metin ister.")

@@ -1,9 +1,9 @@
-# CAN 0.71.0 test results
+# CAN 0.72.0 test results
 
 Command: `python -m unittest discover -s tests -v`
-Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (7fc59f5).
+Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (2861cd0).
 
-Result: **384 run, 384 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
+Result: **386 run, 386 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
 
 | Module | Tests |
 |---|---|
@@ -55,12 +55,13 @@ Result: **384 run, 384 passed, 0 failed, 1 skipped (symlink, needs privileges on
 | test_text_case | 3 |
 | test_text_indexing | 5 |
 | test_toplevel | 9 |
+| test_trim | 2 |
 | test_tutorial | 1 |
 | test_tutorial_errors | 1 |
 | test_tutorial_input | 1 |
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
 
-Mutant checked: the IR evaluator tests containment the wrong way round (the contains tests fail).
+Mutant checked: trimming returns the text unchanged (the trim tests fail).
 
 Not tested: CAN Studio GUI, native binaries (not implemented).
