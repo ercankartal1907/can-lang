@@ -167,6 +167,11 @@ class Interpreter:
             raise CANError(f"ondalık_oku: '{line}' sonlu bir ondalık sayı değil.")
         return value
 
+    def text_contains(self, haystack, needle):
+        if not isinstance(haystack, str) or not isinstance(needle, str):
+            raise CANError("içerir: argümanlar metin olmalı.")
+        return needle in haystack
+
     def text_upper(self, value):
         from .ir.eval import turkish_upper
         if not isinstance(value, str):
@@ -396,6 +401,7 @@ class Interpreter:
                 "metin_yap": str, "to_string": str,
                 "büyük_harf": self.text_upper, "upper": self.text_upper,
                 "küçük_harf": self.text_lower, "lower": self.text_lower,
+                "içerir": self.text_contains, "contains": self.text_contains,
                 "tam_sayı": int, "to_int": int,
                 "ondalık_sayı": float, "to_float": float,
                 "tür": self.type_name, "type_of": self.type_name,
@@ -408,7 +414,7 @@ class Interpreter:
                 "istem": self.prompt, "prompt": self.prompt,
             }
             if e.value in builtins:
-                expected_args = 2 if e.value in ("dosya_yaz", "write_text") else (0 if e.value in ("dizin_listele", "list_directory", "satır_oku", "read_line", "tam_oku", "read_int", "ondalık_oku", "read_float") and len(args) == 0 else 1)
+                expected_args = 2 if e.value in ("dosya_yaz", "write_text", "içerir", "contains") else (0 if e.value in ("dizin_listele", "list_directory", "satır_oku", "read_line", "tam_oku", "read_int", "ondalık_oku", "read_float") and len(args) == 0 else 1)
                 if len(args) != expected_args: raise CANError(f"{e.value}: {expected_args} parametre bekleniyor.")
                 try:
                     if e.value in ("dizin_listele", "list_directory") and not args:

@@ -88,6 +88,12 @@ class IREvaluator:
                     env[ins.result] = self._value(ins.operands[0], env) or self._value(ins.operands[1], env)
                 elif op == "not":
                     env[ins.result] = not self._value(ins.operands[0], env)
+                elif op == "text_contains":
+                    haystack = self._value(ins.operands[0], env)
+                    needle = self._value(ins.operands[1], env)
+                    if not isinstance(haystack, str) or not isinstance(needle, str):
+                        raise IRRuntimeError("içerir: argümanlar metin olmalı.")
+                    env[ins.result] = needle in haystack
                 elif op == "make_closure":
                     target = self._value(ins.operands[0], env)
                     captured = tuple(self._value(o, env) for o in ins.operands[1:])

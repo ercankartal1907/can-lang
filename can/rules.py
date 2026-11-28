@@ -126,6 +126,7 @@ _DEFINITIONS = [
             "uzunluk yalnızca liste ve metin üzerinde."),
     Builtin("büyük_harf", frozenset({1}), (_TEXT_ONLY,), TEXT, "büyük_harf: argüman metin olmalı."),
     Builtin("küçük_harf", frozenset({1}), (_TEXT_ONLY,), TEXT, "küçük_harf: argüman metin olmalı."),
+    Builtin("içerir", frozenset({2}), (_TEXT_ONLY, _TEXT_ONLY), BOOL, "içerir: argümanlar metin olmalı."),
     Builtin("metin_yap", frozenset({1}), (_PRINTABLE,), TEXT,
             "metin_yap: bu türden metne dönüştürülemez."),
     Builtin("tam_sayı", frozenset({1}), (_SCALAR,), INT,
@@ -144,7 +145,7 @@ _DEFINITIONS = [
     Builtin("ondalık_oku", frozenset({0}), (), FLOAT),
     Builtin("istem", frozenset({1}), (_TEXT_ONLY,), TEXT, "istem: argüman metin olmalı."),
 ]
-_ALIASES = {"upper": "büyük_harf", "lower": "küçük_harf", "len": "uzunluk", "to_string": "metin_yap", "to_int": "tam_sayı",
+_ALIASES = {"contains": "içerir", "upper": "büyük_harf", "lower": "küçük_harf", "len": "uzunluk", "to_string": "metin_yap", "to_int": "tam_sayı",
             "to_float": "ondalık_sayı", "type_of": "tür", "read_text": "dosya_oku",
             "write_text": "dosya_yaz", "list_directory": "dizin_listele", "read_line": "satır_oku",
             "read_int": "tam_oku", "read_float": "ondalık_oku", "prompt": "istem"}

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.71.0 — Text contains (`içerir`)
+- `içerir(metin, parça)` / `contains(text, part)`: returns whether `parça` occurs in `metin`. Case-sensitive; an empty part is always found. Decided in `docs/decisions/0016-text-contains.md`.
+- A binary IR operation `text_contains`; bytecode runs it as the comparison `contains`, so the VM needs no new instruction. All four engines agree.
+- Tests: 384 run, all passing. A mutant that reverses the test fails.
+
 ## 0.70.0 — Letter count example; version 0.70.0
 - `examples/uygulamalar/harf_say.can`: counts how often a letter occurs in a word, read with `istem`, using a for-each loop. Tested and listed in the guide.
 - Version numbers in the code and metadata brought to 0.70.0.

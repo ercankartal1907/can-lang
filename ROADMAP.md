@@ -211,7 +211,10 @@
 ## 0.70.0 — done
 - Done: letter count example (harf_say); version numbers at 0.70.0
 
-## 0.71.0 — next
-- A language step (decision record first): candidates are a text-contains built-in or a list append
+## 0.71.0 — done
+- Done: `içerir` (text contains), decision 0016
+
+## 0.72.0 — next
+- Next language or example step (decision record first when the language changes)
 - Keep the Windows CI green on every push
 
