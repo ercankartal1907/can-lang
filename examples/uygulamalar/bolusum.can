@@ -1,0 +1,5 @@
+# Bir tutarı kişilere eşit böler. (izin: console.read, console.write)
+let tutar = ondalık_sayı(istem("Toplam tutar: "))
+let kisi = tam_sayı(istem("Kişi sayısı: "))
+let pay = tutar / ondalık_sayı(kisi)
+yazdır("Kişi başı: " + metin_yap(pay))
