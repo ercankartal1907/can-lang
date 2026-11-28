@@ -202,19 +202,10 @@
 ## 0.67.0 — done
 - Done: bill splitter example; release records brought up to date; SyntaxWarning not reproduced (monitored)
 
-## 0.68.0 — next
+## 0.68.0 — done
+- Done: age example app (yas_hesapla), tested and listed in the guide
+
+## 0.69.0 — next
 - New example app or language step (decision record first if the language changes)
-- Keep the Windows CI green on every push; check the Actions result after each release
+- Keep the Windows CI green on every push
 
-## 0.68.0 — planned
-- Modules and package manifests (`.canmod`)
-- Memory operations in IR (needs a pointer type model)
-- Native backend prototype (LLVM evaluated; CAN IR and ABI must not depend on LLVM)
-- Windows and Linux executables from a small test program
-- Cross-platform CI
-
-## Later
-- CAN ABI and HAL (Windows and Linux platform APIs first)
-- CAN Network API (TCP/UDP/HTTP/TLS), off by default
-- CAN Studio: debugger, breakpoints, project management, Git, plugins
-- CAN OS: bootloader, kernel, scheduler, memory manager, driver framework, security broker, GUI (QEMU bring-up first)

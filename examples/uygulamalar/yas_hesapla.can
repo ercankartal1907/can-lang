@@ -1,0 +1,4 @@
+# Doğum yılından yaşını hesaplar. (izin: console.read, console.write)
+let dogum = tam_sayı(istem("Doğum yılın: "))
+let bu_yil = tam_sayı(istem("Bu yıl: "))
+yazdır("Yaşın: " + metin_yap(bu_yil - dogum))

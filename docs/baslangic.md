@@ -252,6 +252,7 @@ Hatayı düzeltmek için: satırı oku, ad yazımını ve türleri kontrol et, g
 - `bosluk_say.can`: bir satırdaki kelimeleri sayar (`--allow console.read`)
 - `not_defteri.can`: bir notu dosyaya yazar ve geri okur (`--allow filesystem.read,filesystem.write`)
 - `fibonacci_say.can`: istenen sayıda Fibonacci sayısı yazar (`--allow console.read,console.write`, girdi: `8`)
+- `yas_hesapla.can`: doğum yılından yaşını hesaplar (`--allow console.read,console.write`, girdi: `1990`, `2026`)
 - `bolusum.can`: bir tutarı kişilere eşit böler (`--allow console.read,console.write`, girdi: `100`, `4`)
 - `kelime_ters.can`: girdiğin kelimeyi tersten yazar (`--allow console.read,console.write`, girdi: `kalem`)
 - `asal_mi.can`: girdiğin sayının asal olup olmadığını söyler (`--allow console.read,console.write`, girdi: `9`)

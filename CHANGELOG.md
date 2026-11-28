@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.68.0 — Age example
+- `examples/uygulamalar/yas_hesapla.can`: computes an age from a birth year and the current year, read with `istem`. Tested and listed in the guide.
+
 ## 0.67.0 — Bill splitter example; release records caught up
 - `examples/uygulamalar/bolusum.can`: splits an amount among people. Reads the amount with `istem` as a decimal and the count as a whole number, prints the share. Tested and listed in the guide.
 - Version strings, changelog, roadmap, build status and test results brought up to 0.67.0 in the repository.

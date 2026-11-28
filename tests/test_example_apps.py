@@ -32,6 +32,7 @@ GRANTS = {
     "asal_mi": frozenset({"console.write", "console.read"}),
     "kelime_ters": frozenset({"console.write", "console.read"}),
     "bolusum": frozenset({"console.write", "console.read"}),
+    "yas_hesapla": frozenset({"console.write", "console.read"}),
 }
 
 
