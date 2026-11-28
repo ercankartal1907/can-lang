@@ -1,7 +1,7 @@
-# CAN 0.72.0 test results
+# CAN 0.73.0 test results
 
 Command: `python -m unittest discover -s tests -v`
-Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (2861cd0).
+Environment: Windows (local, Python 3.15). CI: Ubuntu and Windows, Python 3.10 and 3.12, passed for the previous commit (bf526f2).
 
 Result: **386 run, 386 passed, 0 failed, 1 skipped (symlink, needs privileges on Windows)**
 
@@ -62,6 +62,6 @@ Result: **386 run, 386 passed, 0 failed, 1 skipped (symlink, needs privileges on
 | test_typecheck | 8 |
 | test_typing_parity | 6 |
 
-Mutant checked: trimming returns the text unchanged (the trim tests fail).
+Mutant checked: the e-mail example looks for the wrong character (the example test fails).
 
 Not tested: CAN Studio GUI, native binaries (not implemented).

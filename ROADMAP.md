@@ -217,7 +217,10 @@
 ## 0.72.0 — done
 - Done: `kırp` (trim), decision 0017
 
-## 0.73.0 — next
+## 0.73.0 — done
+- Done: e-mail shape check example (uses kırp and içerir)
+
+## 0.74.0 — next
 - Next language or example step (decision record first when the language changes)
 - Keep the Windows CI green on every push
 

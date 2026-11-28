@@ -12,7 +12,7 @@ from typing import Any, FrozenSet
 
 from ..errors import CANError
 
-CAN_VERSION = "0.72.0"
+CAN_VERSION = "0.73.0"
 CAN_IR_VERSION = 1
 CAN_IR_FORMAT = "can-ir"
 MAX_INT_BITS = 4096

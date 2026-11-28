@@ -1,0 +1,7 @@
+# Girilen metnin bir e-posta adresi biçiminde olup olmadığını kaba olarak kontrol eder. (izin: console.read, console.write)
+let adres = kırp(istem("E-posta: "))
+if içerir(adres, "@")
+    yazdır("Biçim uygun")
+else
+    yazdır("Biçim geçersiz")
+end
