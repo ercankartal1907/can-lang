@@ -112,7 +112,7 @@ class ToolTests(unittest.TestCase):
         out = _boot(["saat\n", "bilgi\n", "duzenle p\n", "yaz tarih(), saat()\n", ".\n", "calistir p\n"])["serial"]
         self.assertRegex(out, r"can> saat\n20\d\d-[01]\d-[0-3]\d [0-2]\d:[0-5]\d:[0-5]\d\n")
         self.assertRegex(out, r"calistir p\n20\d\d-[01]\d-[0-3]\d [0-2]\d:[0-5]\d:[0-5]\d\n\[bitti\]")
-        self.assertRegex(out, r"bilgi\nCAN OS \d+\.\d+ - CAN dilinde yazilmis bir isletim sistemi\ndosya: 0 / 128 kayit\n")
+        self.assertIn("bilgi\nCAN OS 2.19.0 - CAN dilinde yazilmis bir isletim sistemi\ndosya: 0 / 128 kayit\n", out)
 
 
 
@@ -229,7 +229,7 @@ class SystemCommandTests(unittest.TestCase):
 
     def test_version_and_self_test(self):
         out = _boot(["surum\n", "sinama\n"])["serial"]
-        self.assertRegex(out, r"CAN OS \d+\.\d+\n")
+        self.assertIn("surum\nCAN OS 2.19.0\n", out)
         for part in ("bellek tamam", "ayirici tamam", "dosya sistemi tamam", "hepsi tamam"):
             self.assertIn(part, out)
         self.assertNotIn("HATA", out)

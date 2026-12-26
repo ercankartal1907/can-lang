@@ -23,8 +23,8 @@ def _image():
 
 
 def _program(lines, extra=(), until="", seconds=60):
-    keys = [(300, "duzenle g\n", "")] + [(150, line + "\n", "") for line in lines] + [(150, ".\n", ""),
-                                                                                      (300, "calistir g\n", "")]
+    keys = [(300, "duzenle g\n", "can>")] + [(150, line + "\n", "") for line in lines] + [(150, ".\n", ""),
+                                                                                          (300, "calistir g\n", "")]
     return emulate.boot(_image(), seconds=seconds, keys=keys + list(extra), until=until)
 
 
@@ -66,11 +66,11 @@ class OsGraphicsTests(unittest.TestCase):
         self.assertIn("geri", r["screen"])
 
     def test_example_picture_and_ball(self):
-        r = emulate.boot(_image(), seconds=25, keys=[(300, "ornekler\n", ""), (300, "calistir ornek/resim\n", "yazildi")])
+        r = emulate.boot(_image(), seconds=25, keys=[(300, "ornekler\n", "can>"), (300, "calistir ornek/resim\n", "yazildi")])
         w, h, rows = emulate.frame_pixels(r)
         self.assertEqual(rows[40][260], (255, 255, 87))       # the sun
         self.assertEqual(rows[180][10], (0, 152, 0))          # grass
-        r = emulate.boot(_image(), seconds=60, keys=[(300, "ornekler\n", ""), (300, "calistir ornek/top\n", "yazildi"),
+        r = emulate.boot(_image(), seconds=60, keys=[(300, "ornekler\n", "can>"), (300, "calistir ornek/top\n", "yazildi"),
                                                      (3000, "x", ""), (500, "yanki bitis\n", "top durdu")],
                          until="\nbitis\n")
         self.assertIn("calistir ornek/top\ntop durdu\n[bitti]", r["serial"])
@@ -82,7 +82,7 @@ class BrickGameTests(unittest.TestCase):
     RIGHT = "\x01" + json.dumps([0xE0, 0x4D, 0xE0, 0xCD])
 
     def test_start_screen_has_forty_bricks_and_a_paddle(self):
-        keys = [(300, "ornekler\n", ""), (300, "calistir ornek/tugla\n", "yazildi")]
+        keys = [(300, "ornekler\n", "can>"), (300, "calistir ornek/tugla\n", "yazildi")]
         r = emulate.boot(_image(), seconds=30, keys=keys)
         w, h, rows = emulate.frame_pixels(r)
         for row, colour in enumerate([(168, 0, 0), (168, 87, 0), (255, 255, 87), (0, 168, 0), (0, 0, 168)]):
@@ -94,7 +94,7 @@ class BrickGameTests(unittest.TestCase):
         self.assertGreater(sum(1 for y in range(0, 20) for x in range(0, 200) if rows[y][x] == (255, 255, 255)), 40)
 
     def test_arrow_keys_move_the_paddle_and_q_quits(self):
-        keys = [(300, "ornekler\n", ""), (300, "calistir ornek/tugla\n", "yazildi"),
+        keys = [(300, "ornekler\n", "can>"), (300, "calistir ornek/tugla\n", "yazildi"),
                 (800, self.RIGHT, ""), (400, self.RIGHT, ""), (400, self.RIGHT, "")]
         r = emulate.boot(_image(), seconds=30, keys=keys)
         w, h, rows = emulate.frame_pixels(r)
@@ -138,7 +138,7 @@ class OsMouseAndBufferTests(unittest.TestCase):
         self.assertEqual(rows[5][5], (0, 0, 0))
 
     def test_paint_example_and_keys_still_work(self):
-        keys = [(300, "ornekler\n", ""), (300, "calistir ornek/boya\n", "yazildi"), (2000, _mouse((-60, 0)), ""),
+        keys = [(300, "ornekler\n", "can>"), (300, "calistir ornek/boya\n", "yazildi"), (2000, _mouse((-60, 0)), ""),
                 (300, "4", ""), (300, _mouse((0, 0), (1, 0, 0)), "")]
         keys += [(150, _mouse((5, 3), (1, 0, 0)), "") for _ in range(12)] + [(300, _mouse((0, 0)), ""), (500, "q", ""),
                                                                               (500, "yanki bitis\n", "boya kapandi")]
@@ -156,7 +156,7 @@ class OsSoundTests(unittest.TestCase):
         old = emulate.RUNNER
         emulate.RUNNER = old.replace("ms: Date.now() - started, frame}", probe)
         try:
-            keys = [(300, "duzenle g\n", ""), (150, "ses(440, 100)\n", ""), (150, "yaz 1\n", ""), (150, "ses(5, 10)\n", ""),
+            keys = [(300, "duzenle g\n", "can>"), (150, "ses(440, 100)\n", ""), (150, "yaz 1\n", ""), (150, "ses(5, 10)\n", ""),
                     (150, ".\n", ""), (300, "calistir g\n", ""), (300, "ornekler\n", "calistir g"),
                     (300, "calistir ornek/piyano\n", "yazildi"), (800, "a", ""), (500, "k", ""), (500, "q", ""),
                     (500, "yanki bitis\n", "piyano kapandi")]

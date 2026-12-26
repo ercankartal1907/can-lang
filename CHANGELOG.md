@@ -1,3 +1,8 @@
+## 2.19.2 — v86 testleri
+
+- `duzenle` / `ornekler` yazan v86 testleri artık ilk `can>` istemini bekler. Çekirdek açılmadan (yaklaşık 340 ms) yazılan ilk komut kayboluyordu.
+- `surum` ve `bilgi` testleri iki parçalı sürüm (2.19 gibi) arıyordu; artık tam olarak `CAN OS 2.19.0` ister. Çekirdek ve kitaplıklar 2.19.1 ile aynı.
+
 ## 2.19.1 — Metin kodlama
 
 - `std/kodlama.can`: onaltılık, Base64 ve CRC-32; Türkçe harf ve emoji dahil UTF-8. Bozuk veri hata verir (karar 0127).

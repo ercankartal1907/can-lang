@@ -24,7 +24,7 @@ def _run(files, run):
         _IMAGE.append(build_image(_load_module(KERNEL / "ana.can", GRANTS), GRANTS))
     keys = []
     for name, lines in files.items():
-        keys.append((300, f"duzenle {name}\n", ""))
+        keys.append((300, f"duzenle {name}\n", "" if keys else "can>"))      # keys typed before the first prompt are lost
         keys += [(150, line + "\n", "") for line in lines] + [(150, ".\n", "")]
     marker = "\n--\n"
     for name in run:
