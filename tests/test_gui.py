@@ -139,6 +139,7 @@ class DesktopTests(unittest.TestCase):
     def test_text_shell_is_one_menu_entry_away(self):
         s = Session()
         s.menu(6)                                                  # Metin kabugu
+        s.keys.append((1500, "", ""))                              # a key typed before the click is handled closes the menu
         s.type("klavyeus\n")                                      # tests type US key positions
         s.type("yanki metin\n")
         r = s.run(40)

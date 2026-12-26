@@ -1,7 +1,9 @@
 ## 2.19.2 — v86 testleri
 
 - `duzenle` / `ornekler` yazan v86 testleri artık ilk `can>` istemini bekler. Çekirdek açılmadan (yaklaşık 340 ms) yazılan ilk komut kayboluyordu.
-- `surum` ve `bilgi` testleri iki parçalı sürüm (2.19 gibi) arıyordu; artık tam olarak `CAN OS 2.19.0` ister. Çekirdek ve kitaplıklar 2.19.1 ile aynı.
+- `surum` ve `bilgi` testleri iki parçalı sürüm (2.19 gibi) arıyordu; artık tam olarak `CAN OS 2.19.0` ister.
+- Masaüstünden metin kabuğuna geçiş testi menü tıklaması işlenene kadar bekler. Menü çizilirken (yaklaşık 0,6 sn) gelen tuş v86'da tıklamanın önüne geçip menüyü kapatıyordu.
+- Çekirdek ve kitaplıklar 2.19.1 ile aynı.
 
 ## 2.19.1 — Metin kodlama
 
