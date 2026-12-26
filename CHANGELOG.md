@@ -1,4 +1,422 @@
+## 2.19.1 — Metin kodlama
+
+- `std/kodlama.can`: onaltılık, Base64 ve CRC-32; Türkçe harf ve emoji dahil UTF-8. Bozuk veri hata verir (karar 0127).
+- `bayt_al`, `bayt_say` ve `kod_metin` artık yorumlayıcıda da çalışır; önceden yalnızca vm ve native'deydi.
+
+# CAN OS 2.19.0
+
+
+- Oturum pencereleri, kısayollar, Türkçe arayüz, saat yenilemesi, iki adımlı silme ve sinama.tmp koruması.
+- UEFI bellek haritası kontrolü, 8–9 MiB ACPI alanını boş bırakma. Editör 0x900000–0x93FFFF, kabuk deneme alanı 0x940000–0x97FFFF, sistem değişkenleri 0x980000–0x9FFFFF. Özel görev denemesi ayrı bir çekirdektir.
+- ATA yazma işlemi tamamlanmadan komut gönderilmez. Veri başlıktan, kurulum verisi MBR’den önce eşitlenir.
+- Derleyicide gereksiz dallar ve geri yüklemeler kaldırıldı. NASM büyük çekirdeklerde -O1 ile çalışır.
+
+## Önceki belgeler
+
 # Changelog
+
+## 2.18.0 — İç diske kurulum (`kurulum`)
+- Decision 0126. `kurulum` önce diski inceler (bölüm özeti); `kurulum EVET` BIOS (MBR) + UEFI (FAT16 EFI bölümü, BOOTX64.EFI) önyüklenebilir CAN OS'u diske yazar, her sektörü geri okuyup doğrular. Windows görünen diske (NTFS/FAT/WinRE MBR türleri, Microsoft GPT bölümleri, NTFS/BitLocker/exFAT açılış sektörü) hiçbir koşulda yazmaz; boş olmayan başka disk için diskin MB boyutu da yazılmalı. Kurulu diskte dosya deposu 10 MB'tan sonra başlar. v86'da sınandı (boş diske kur, o diskten aç, dosyalar kalır); gerçek donanımda denenmedi.
+
+## 2.17.0 — Gerçek PC için disk güvenliği ve USB kılavuzu
+- Decision 0125. `kaydet` artık bölüm tablosu olan (Windows) diskleri ezmez; `kur EVET` ile boş disk hazırlanır. `docs/KURULUM.md` (Rufus/Etcher/dd, BIOS/UEFI, tanılama), `tools/imaj_denetle.py`. Gerçek donanımda denenmedi; diske önyüklenebilir kurulum yok.
+
+## 2.16.0 — Düzenleyicide Türkçe harfler
+- Decision 0124. `edit` UTF-8 uyumlu: Türkçe harfler yazılır, çizilir, ok/Backspace/Del ile bütün harf olarak işlenir. v86'da sınandı, gerçek donanımda değil.
+
+## 2.15.0 — Türkçe harfler (ı ğ ş İ Ğ Ş ç ö ü)
+- Decision 0123. Türkçe düzende kabuk satırına Türkçe harf yazılır (UTF-8), masaüstü yazı tipine ı İ ğ Ğ ş Ş eklendi, ekran UTF-8 çözer. Düzenleyici/not defteri henüz değil. v86'da sınandı, gerçek donanımda değil.
+
+## 2.14.2 — CSV kütüphanesi
+- Decision 0122. `std/csv.can` (csv_satir, csv_satirlar, csv_alan, csv_alan_yaz, csv_satir_yaz, csv_sutun_topla; tırnak ve "" kaçışı); `can ne` girişleri; `tests/test_csv.py`. Kernel ve imajlar 2.14.0 ile aynı.
+
+## 2.14.1 — Bellek metni UTF-8
+- Decision 0121. `bellek_metin` artık geçerli UTF-8 baytlarını okur (Türkçe harfler dahil); sayı bayt sayısı, `uzunluk` karakter sayısı. VM ve x86 aynı kuralları uygular, geçersiz dizi `Bellek metni UTF-8 olmalı.` verir. Kernel ve imajlar 2.14.0 ile aynı (OS bu özelliği çizimde kullanabilir).
+
+## 2.14.0 — Türkçe Q varsayılan (masaüstü imajı)
+- Decision 0120. Açılış imajında klavye Türkçe Q; `klavyeus` ile US. Menü enjeksiyonu etkin düzeni ve Shift'i kullanır; test_gui'deki grafik testi `klavyeus` yazar. Gerçek Windows QEMU'da denenmedi.
+
+## 2.13.2 — Rastgele sayı kütüphanesi
+- Decision 0119. `std/rastgele.can` (tohumlu LCG: rastgele_sonraki, rastgele_aralik, rastgele_karistir, rastgele_sec; gerçek rastgelelik için tohum `simdi()`); `can ne` girişleri; `tests/test_rastgele.py`. Kernel ve imajlar 2.13.1 ile aynı.
+
+## 2.13.1 — Türkçe Q klavye düzeni ve `tus`
+- Decision 0118. Gerçek QEMU/Windows denemesinde rakam, noktalama ve Türkçe karakterler yazılmadı (v86'da yazılıyor; neden henüz kesin değil). `klavyetr`/`klavyeus` komutları: konumsal Türkçe Q tabloları (Shift, AltGr, ISO tuşu <), Türkçe harfler ASCII'ye indirgenir. `tus` komutu ham tarama kodlarını gösterir. Varsayılan hâlâ US.
+
+## 2.13.0 — Realtek RTL8139 ağ kartı
+- Decision 0117. kernel/rtl8139.can; ag.can NE2000, e1000, RTL8169, RTL8139 sırasıyla dener; sahte kart testi (tests/test_rtl8139.py). QEMU'da `-nic user,model=rtl8139` ile denenebilir ama burada denenmedi. OS 2.12.0 (`pci`, `donanim`, karar 0114) bunun altında; dil 2.12.1 (karar 0116) ile birleştirildi.
+
+## 2.12.1 — JSON kaçış dizileri
+- Decision 0116. `json_coz_metin`: `\r \b \f \/` ve ASCII `\uXXXX` desteği (ASCII dışı kodlar `?`); test eklendi. Kernel ve imajlar 2.12.0 ile aynı.
+
+## 2.12.0 — Donanım tanılama (`pci`, `donanim`)
+- Decision 0114. kernel/donanim.can: `pci` PCI aygıtlarını (yol:aygıt.işlev satıcı:aygıt sınıf) listeler, `donanim` sürücü özetini yazar; gerçek PC'de neyin bulunmadığını görmek için. v86'da sınandı (5 aygıt listelendi); gerçek donanımda denenmedi. Tab listesine `usb` da eklendi. 64-bit çekirdek: ayrı, büyük iş olarak ertelendi (v86 32-bit; yalnız Unicorn ile sınanabilir).
+
+## 2.11.2 — İstatistik kütüphanesi
+- Decision 0115. `std/istatistik.can`: ist_aralik, ist_medyan, ist_mod, ist_varyans, ist_standart_sapma, ist_yuzde; `can ne` bilgi tabanına 6 giriş; `tests/test_istatistik.py` (iki motorda aynı sonuç). Not: VM'de `and` kısa devre yapmaz, `devam` değişken adı olamaz.
+
+## 2.11.1 — Birleştirme (OS 2.11.0 + dil 2.10.1) ve `can yaz`
+- Decision 0113. `can yaz "istek" [-o dosya.can]`: Claude programı yazar, CAN söz dizimi/içe aktarma/tür/tanımsız ad denetimi yapar, hata varsa hatayı modele geri verip en çok 3 kez düzelttirir (ANTHROPIC_API_KEY gerekir; yoksa çevrimdışı öneri). `tests/test_program_yaz.py` (10 test, sahte model). Dil 2.10.1 (`can yeni`, JSON okuma işlevleri, dizin_listele düzeltmesi) OS 2.11.0 üzerine birleştirildi; `can yeni` kararı 0112 olarak yeniden numaralandı (OS 0111'i Realtek için kullanmıştı).
+
+## 2.11.0 — Realtek RTL8169/8168 ağ kartı
+- Decision 0111. kernel/rtl8169.can; ag.can NE2000, e1000, Realtek sırasıyla dener; sahte kart testi (1 test). Yalnız Unicorn'da sınandı, çip sürümüne göre çalışmayabilir.
+
+## 2.10.1 — Hazır projeler (`can yeni`) ve JSON okuma işlevleri
+- Decision 0112. `can yeni web|hesap|oyun|not|veri <klasör>` çalışan başlangıç projeleri oluşturur; `json_var_mi/json_sayi/json_ondalik/json_mantiksal_oku`; hata düzeltmesi: henüz oluşmamış sandbox'ta `dizin_listele()` artık boş liste verir; `tests/test_sablon.py`.
+
+## 2.10.0 — Intel e1000 ağ kartı
+- Decision 0110. kernel/e1000.can; ag.can NE2000 yoksa e1000'e düşer (`-nic user,model=e1000`); sahte e1000 testi (1 test). I219/Realtek henüz yok.
+
+## 2.9.1 — Birleştirme: OS 2.9.0 + dil 2.8.4/2.8.5
+- İşletim sistemi 2.9.0 (AHCI/NVMe/ACPI) ile dil tarafındaki 2.8.4 (web sunucusu, std/web.can) ve 2.8.5 (http_al, simdi, std/tarih.can, std/json.can) tek ağaçta. Karar numaraları: OS 0106/0107, dil 0108/0109. Çekirdek ve imajlar 2.9.0 ile aynıdır (canos_2.9.0*.img).
+
+## 2.9.0 — SATA (AHCI), NVMe ve ACPI (gerçek PC'de disk ve kapatma)
+- Decision 0106, 0107. kernel/ahci.can SATA sürücüsü, kernel/nvme.can NVMe sürücüsü (disk.can ikisine de bakar, yoksa IDE); kernel/acpi.can ile `kapat`/`yeniden` ve masaüstündeki Kapat/Yeniden bas.; UEFI yükleyici RSDP adresini çekirdeğe geçirir; PCI tek seferde köprüler izlenerek taranır (açılış yavaşlamaz); sahte denetleyicilerle 6 yeni test (AHCI, NVMe, ACPI).
+
+## 2.8.5 — İnternet istemcisi, zaman, tarih, JSON
+- Decision 0109. `web_al(adres)` (network.connect; ilk adı http_al'dı, OS çekirdeğinin kendi `http_al` işleviyle çakıştığı için değişti), `simdi()`, `std/tarih.can`, `std/json.can`, hızlı `bolum`, `tests/test_ag_zaman_json.py` (8 test, gerçek HTTP), docs/ag.md.
+
+## 2.8.4 — Web sitesi yazmak
+- Decision 0108. `std/web.can` (sayfa, tablo, form, html_kacis, sorgu_al …), `can sunucu klasör` (statik), `can web program.can` (CAN ile dinamik site, yalnızca localhost), `examples/web/site.can`, docs/web.md, `tests/test_sunucu.py` (12 test, gerçek HTTP).
+
+## 2.8.3 — CAN Studio'da yardımcı
+- CAN Studio: "Yardımcı" kutusu (Öner, Koda ekle, Kontrol; `ai ...` Claude'a sorar), çalıştırma artık `içe_aktar "std/…"` ve hata ipuçlarını destekler. Mantık `can/studio_core.py` içinde (Tkinter'siz, 9 test); pencerenin kendisi bu ortamda tkinter olmadığı için elle denenmedi.
+
+## 2.8.2 — Gelişmiş örnek programlar
+- `examples/gelismis/`: kelime sıklığı (sözlük), öğrenci notları (liste_ekle + ondalık), asal tablosu, CSV toplamı (ayir + tam_dene), kelime çevirici; hepsi yorumlayıcıda ve VM'de testli (`tests/test_gelismis_ornekler.py`).
+
+## 2.8.1 — Hata ipuçları
+- Tanımsız bir fonksiyon/değişken hatasının altına "bunu mu demek istedin" ve eksik `içe_aktar` ipucu eklenir (`yardimci.hata_ipucu`, 4 test). Dil ve çekirdek değişmedi.
+
+## 2.8.0 — Büyüyen listeler, yeni kütüphaneler ve çok adımlı öneri
+- Decision 0105. Yeni yerleşik komutlar `liste_yap(n, değer)` ve `liste_ekle(liste, değer)` (yorumlayıcı, IR, VM ve .canbc; WASM henüz değil); `std/ondalik.can`; `std/liste.can`, `std/metin.can` genişledi (kütüphane artık 73 işlev, `ayir`, `birlestir`, `degistir`, `liste_araligi`, `yuvarla` …); yardımcı karmaşık istekleri adımlara böler (`can ne "A ve sonra B"`); `tests/test_liste_buyut.py`.
+
+## 2.7.0 — Standart kütüphane ve akıllı komut yardımcısı
+- Decision 0104. `std/matematik.can`, `std/metin.can`, `std/liste.can` (42 işlev, `içe_aktar "std/…"`); `can oner "…"`, `can kontrol`, `can tamamla`, `can yardim [--ai]`, `can>` isteminde `?istek`; isteğe bağlı Claude yardımı (ANTHROPIC_API_KEY); `tests/test_yardimci.py` (18 test).
+
+## 2.6.0 — USB klavye ve fare (xHCI)
+- Decision 0085. kernel/usb.can xHCI sürücüsü: klavye ve fare, `usb` komutu; UEFI hibrit imaj (2.5) ile birlikte; sahte xHCI testi (4 test).
+
+## 2.5.0 — UEFI ile açılış (hibrit USB görüntüsü)
+- Decision 0084. UEFI yükleyici (BOOTX64.EFI), hibrit USB görüntüsü (BIOS+UEFI), FAT16 yazıcı, seri port zaman aşımı, RGB/BGR piksel sırası, 6 yeni test, kılavuzda UEFI bölümü.
+
+## 2.4.0 — USB ve sabit diskten açılış
+- Decision 0083. USB/sabit disk görüntüsü (build_hdd_image), VBE yükleyici, 8/32 bit çerçeve belleği, ROM yazı tipi, bellek sıfırlama, 5 yeni test, kılavuzda USB bölümü.
+
+## 2.3.0 — Yeni görünüm ve uygulamalar
+- Decision 0082. Görsel masaüstü: palet, gölge, simgeler, Saat ve Çizim uygulamaları, 2 yeni test.
+
+## 2.2.0 — Açılışta grafik masaüstü
+- Decision 0081. Masaüstü (gui.can), ana_gui.can açılışı, masaustu komutu, 7 yeni test (tests/test_gui.py), kılavuzda masaüstü bölümü.
+
+## 2.1.0 — Tab tamamlama ve çekirdeğin 1 MB üstüne taşınması
+- Decision 0080. New: Tab completion in the shell (commands, files, directories, common prefix, candidate list); the kernel moved to 0x100000 (boot sector copies it with int 15h/87h), size limit 1 MB; `tests/test_tab.py` (4 tests).
+
+## 2.0.0 — Programlar için ağ: indir()
+- Decision 0079. New: `indir(ad, yol)` builtin for programs, example `ornek/web`; `http` shares `ag_indir`; 2 new tests.
+
+## 1.9.0 — TCP istemcisi ve http komutu
+- Decision 0078. New: `http AD [YOL]` (TCP client + HTTP/1.0 GET in `kernel/ag.can`); fake v86 web server; 2 new tests in `tests/test_network.py`.
+
+## 1.8.0 — Yüksek çözünürlük (Bochs VBE)
+- Decision 0077. New: `grafik(tamponlu, genislik, yukseklik)`, `genislik()`, `yukseklik()`, example `ornek/genis`; `tests/test_vbe.py` (3 tests); the v86 runner reports the SVGA size.
+
+## 1.7.0 — UDP, DNS ve DHCP
+- Decision 0076. New: `dhcp`, `dns AD`, `ping AD` (UDP, DNS, DHCP in `kernel/ag.can`); fake v86 peer answers DNS and DHCP; 3 new tests in `tests/test_network.py`.
+
+## 1.6.0 — Ağ: NE2000 sürücüsü, ARP ve ping
+- Decision 0075. New: `ag` and `ping A.B.C.D` shell commands; NE2000 driver, ARP and ICMP echo in `kernel/ag.can`; v86 runner got a fake network peer (`boot(net=...)`); `tests/test_network.py` (4 tests).
+
+## 1.5.0 — Profiler for programs inside the OS
+- Decision 0074. Profiler `tools/profile_os.py` and the measurements behind decision 0074. No kernel change; two speed-ups were tried and dropped because they did not beat the noise.
+
+## 1.4.0 — Big files
+- Decision 0072. Big files: 6 MB heap, 4 MB files, 256 KB editor, `dosya_boyut`/`dosya_parca`/native line-word-search builtins, `lib/buyuk`, `ornek/buyuk`.
+- Kernel size limit raised from 448 KB to 568 KB (`MAX_KERNEL`, below the BIOS data area); the merged kernel is about 465 KB.
+- Editor: Ctrl+F search, Ctrl+G go to line, line count in the status line. Shell: `agac`, `bul`. (Built as three parallel parts and merged.)
+- Test count 775. Tests: `BigFileTests`, `tests/test_p_editor.py`, `tests/test_p_shell.py`, `tests/test_p_interp.py`; limits in the file-system and allocator tests updated.
+
+## 1.3.0 — Text tools
+- Decision 0071. `ara` and `say` shell commands.
+- Tests: `TextToolTests` (v86); the guide test covers the new commands.
+
+## 1.2.0 — More files
+- Decision 0070. File limit 32 → 128 (`bilgi`, `dosyalar`, `dizin dolu` messages follow `KAYIT_SAYISI`).
+- Tests adapted (limits, allocator addresses); VM tests of the file system get a bigger step budget.
+
+## 1.1.0 — Power-loss safe save
+- Decision 0069. Two-slot save (`kaydet`/`yukle`) survives a write cut short; ATA error bit no longer sticks; `disk_boyut` (IDENTIFY).
+- Tests: `TwoSlots` (3) in `tests/test_disk.py`; the old disk tests pass unchanged except the sequence number in the header. Verified in v86 and the simulated machine only.
+
+## 1.0.0 — CAN OS 1.0.0
+- Decision 0068. First stable release of CAN OS: version strings, docs and status brought up to date; 767 tests pass on Linux/Python 3.13 with v86.
+
+## 0.126.0 — Shell and interpreter robustness
+- Decision 0067. `dil` no longer halts the kernel; in-OS integer overflow wraps to signed 32 bits instead of panicking (`hesap 99999999999*99999999999`, `us(7, 64)`).
+- Tests: `ShellRobustnessTests` (v86). Verified in v86 only.
+
+## 0.125.0 — OS user guide and run scripts
+- Decision 0066. Turkish guide `docs/CAN_OS_KILAVUZ.md`, QEMU run scripts.
+- Tests: `tests/test_guide.py` (3).
+
+## 0.124.0 — System commands
+- Decision 0065. `surum`, `sinama`, `kapat`, `yeniden` shell commands.
+- Tests: `SystemCommandTests` (v86). Verified in v86 only.
+
+## 0.123.0 — 2048 example
+- Decision 0064. `ornek/2048`: 4x4 sliding tiles, wasd, score = tile sum, game over when no move is left. `ornekler` writes 13 programs.
+- Tests: `Game2048Tests` (v86). Verified in v86 only.
+
+## 0.122.0 — Minesweeper example
+- Decision 0063. `ornek/mayin`: 8x8 board, 10 mines, wasd moves, space opens (first open is safe, zero cells flood-fill), f flags, q quits. `ornekler` writes 12 programs.
+- Tests: `MinesweeperTests` (v86). Verified in v86 only.
+
+## 0.121.0 — Memory game example
+- Decision 0062. `ornek/hafiza`: 16 cards, 8 pairs, keys a-p open cards, shuffled with `rastgele`. `ornekler` writes 11 programs.
+- Found: built-in names such as `harf` cannot be used as variable names, and function names are limited to 8 letters too.
+- Tests: `MemoryGameTests` (v86). Verified in v86 only.
+
+## 0.120.0 — Tic-tac-toe example
+- Decision 0061. `ornek/xo`: tic-tac-toe against the computer (wins when it can, blocks, takes the centre, else random).
+  Written with several `fn`s that take arrays. `ornekler` now writes 10 programs.
+- Found: `son` is a keyword in the in-OS language too (use another variable name).
+- Tests: `TicTacToeTests` (v86). Verified in v86 only.
+
+## 0.119.0 — Language guide inside the OS
+- Decision 0060. `dil` prints a short guide to the in-OS language (syntax, built-ins by group, graphics, files); listed in `yardim`.
+- Tests: `LanguageGuideTests` (v86). Verified in v86 only.
+
+## 0.118.0 — Brick game for the OS
+- Decision 0059. `ornek/tugla`: brick breaker written in the in-OS language (arrow keys or a/d move the paddle, any
+  other key serves the ball, q quits; 40 bricks, 3 lives, score, a sound per brick). It is the biggest graphics program
+  the OS runs so far: back buffer, per-frame collision, paddle-angle bounces.
+- `ornekler` now writes 9 programs.
+- Tests: `BrickGameTests` in `tests/test_os_graphics.py` (v86). Verified in v86 only.
+## 0.117.0 — Libraries for programs inside the OS
+- Decision 0058. `kullan "ad"` loads another file's functions; errors name the library and its line.
+- Fixed: mouse bytes could become key presses during long programs (ESC check ignored the mouse bit).
+- Tests: `LibraryTests`, `test_mouse_bytes_do_not_become_keys` (v86). Verified in v86 only.
+
+## 0.116.0 — Standard library for the in-OS language
+- Decision 0057. `sirala`, `ters`, `birlestir`, `buyuk`, `kucuk`, `kirp`, `baslar`, `biter`, `degistir`, `mutlak`,
+  `karekok`, `us`, `en_kucuk`, `en_buyuk`, `dosya_listesi`, `dosya_sil`.
+- Tests: `StdlibTests` in `tests/test_os_language.py` (v86). Verified in v86 only.
+
+## 0.115.0 — File manager
+- Decision 0056. `dosyalar`: full-screen list; Enter opens, F5 runs, Delete removes, n new file, d new directory.
+- Tests: `FileManagerTests` in `tests/test_apps.py` (v86). Verified in v86 only.
+
+## 0.114.0 — Sound from the PC speaker
+- Decision 0055. `ses(frekans, ms)`, `sessiz()`; example `ornek/piyano`.
+- Tests: `OsSoundTests` in `tests/test_os_graphics.py` (v86). Verified in v86 only.
+
+## 0.113.0 — Mouse and a back buffer for programs
+- Decision 0054. `fare_x()`, `fare_y()`, `fare_tus()`; `grafik(1)` + `goster()` for flicker-free animation.
+- `klavye_tara` keeps mouse bytes out of the keyboard input (own ring).
+- Example `ornek/boya` (paint with the mouse).
+- Tests: `OsMouseAndBufferTests` in `tests/test_os_graphics.py` (v86). Verified in v86 only.
+
+## 0.112.0 — Graphics from programs inside the OS
+- Decision 0053. `grafik()`, `nokta`, `kutu`, `cerceve`, `cizgi`, `daire`, `dolu_daire`, `yazi`, `rgb`, `nokta_oku`, `metin_modu()`.
+- `kernel/vga_mod.can`: switches between text mode and 320x200x256 by writing VGA registers; saves and restores the font.
+- Examples `ornek/resim` and `ornek/top`.
+- Tests: `tests/test_os_graphics.py` (v86). Verified in v86 only.
+
+## 0.111.0 — Dictionaries in the in-OS language
+- Decision 0052. `{"k": v}`, `d[k]`, `d[k] = v`, `for k in d`, `anahtarlar`, `degerler`, `sil`, `icerir`, `sozluk()`.
+- Tests: `DictTests` in `tests/test_os_language.py` (v86). Verified in v86 only.
+
+## 0.110.0 — Load the disk at boot
+- Decision 0051. A valid disk is loaded when the shell starts; a root file `baslat` runs as a start-up program. The version string lives in one constant (`OS_SURUM` in `kernel/kabuk.can`).
+- Tests: `BootTests` in `tests/test_apps.py`; `test_disk` updated for the new boot. Verified in v86 only.
+
+## 0.109.0 — File tools and the clock
+- Decision 0050. `kopyala`, `tasi`, `saat`, `bilgi`; `saat()` and `tarih()` in the in-OS language; `kernel/saat.can` (CMOS clock).
+- Tests: `ToolTests` in `tests/test_apps.py` (v86). Verified in v86 only.
+
+## 0.108.0 — ESC stops a program, command history
+- Decision 0049. ESC ends a running program; the up/down arrows recall the last 16 lines typed. The keyboard driver has a type-ahead queue (`klavye_kuyruga`).
+- Tests: `ShellTests` in `tests/test_apps.py` (v86). Verified in v86 only.
+
+## 0.107.0 — Screen, keys and example apps
+- Decision 0048. In-OS language: `temizle`, `konum`, `ciz`, `tus`, `tus_bekle`, `bekle`, `cikar`; waiting resets the step counter. Shell command `ornekler` writes `ornek/yilan` (snake), `ornek/tahmin`, `ornek/notlar`, `ornek/asal`.
+- Tests: `ExampleAppsTests` in `tests/test_os_language.py` (v86). Verified in v86 only.
+
+## 0.106.0 — for loops and files in the in-OS language
+- Decision 0047. `for x in ...` (array, text, number), `break`/`continue`; `dosya_oku`, `dosya_yaz`, `dosya_ekle`, `dosya_var`, `bol`, `bul`, `aralik`, `rastgele`.
+- Tests: `LoopsAndFilesTests` in `tests/test_os_language.py` (v86). Verified in v86 only.
+
+## 0.105.0 — Functions, arrays and text in the in-OS language
+- Decision 0046. `fn ad(p)` ... `return` ... `end` with recursion; arrays (`[1, 2]`, `dizi`, `ekle`, `a[i] = v`); text values (`+`, `s[i]`, `parca`, `uzunluk`, `metin`, `sayi`, `kod`, `karakter`); `and`/`or`/`not`; `oku()` reads a line. The calculator shows text and arrays too.
+- Native: on the `bare` platform the kernel stack is 2 MB at 0x800000 and the call-depth limit is 3000.
+- Tests: `tests/test_os_language.py` (v86). Verified in v86 only.
+
+## 0.104.0 — Editor and calculator
+- Decision 0045. `edit AD`: full-screen editor (arrows, Home/End, PgUp/PgDn, Delete; ESC save, F5 save and run, F10 discard), `kernel/editor.can`. `hesap`: calculator with variables, one-shot or interactive. The keyboard driver reads arrow and function keys (`klavye_tus_oku`).
+- Tests: `tests/test_apps.py` (v86). Verified in v86 only.
+
+## 0.103.0 — Directories
+- Decision 0044. `mkdir`, `cd`, `pwd`; paths in every file command; `dizin` lists the current directory; directories are saved to disk (bit 31 of the size word). `kernel/dizinler.can`.
+- Tests: `tests/test_dirs.py` (v86, with a reboot). Verified in v86 only.
+
+## 0.102.0 — Programs written and run inside the OS
+- Decision 0043. Shell commands `duzenle AD` (type lines, end with `.`) and `calistir AD`; `kernel/yorumlayici.can` is an interpreter for a small CAN subset (variables, `yaz`, `harf`, `while`, `if`/`degilse`/`end`, arithmetic, comparisons) written in CAN. Errors name the line; a step limit stops endless loops.
+- Tests: `tests/test_programs.py` (v86). Verified in v86 only.
+
+## 0.101.0 — Interrupts, timer and multitasking
+- Decision 0042. New capability `hardware.cpu`; builtins `kesme_ac`, `kesme_kapat`, `bekle`, `gorev_gec`, `islev_adresi`; functions named `kesme_<n>` become interrupt handlers (IDT built at start-up). `kernel/gorev.can` programs PIC/PIT and does round-robin task switching from the timer interrupt; `kernel/gorev_ana.can` is a demo with two tasks.
+- Tests: 710 pass (5 new in `tests/test_multitask.py`). Verified in v86 only.
+
+## 0.100.0 — Graphics mode, mouse and a desktop
+- Decided in `docs/decisions/0041-graphics-and-desktop.md`. `can build --graphics` boots into VGA mode 13h. New kernel files `grafik.can` (clipped drawing, BIOS 8x8 font, palette, back buffer), `fare.can` (PS/2 mouse and the shared keyboard/mouse poll), `masaustu.can` / `masaustu_ana.can` (three draggable windows, typing, file list, task bar). The keyboard driver's translation is now `klavye_cevir`.
+- Test machinery: `Machine.mouse`; `emulate.boot` mouse steps and the mode 13h frame (`frame_pixels`, `save_png`); the harness now writes its result with a synchronous write (large results were cut off when piped). A screenshot of the desktop from v86 is `masaustu_0.100.0.png` in the project files.
+- Verified in v86 only. Not run on QEMU or real hardware.
+
+## 0.99.0 — Disk detection fix
+- Found by the person on QEMU 11.1.0 (Windows): with no IDE disk attached, `disk` said "disk var" and `kaydet`/`yukle` said "disk hatasi", because an empty channel reads status 0 there and `disk_var` only knew 0xFF. `disk_var` now selects the drive first (v86 reads 0 before a drive is selected, so status 0 alone cannot be trusted before that), treats status 0 and 0xFF as absent, and writes two different values to the sector count and LBA registers and reads them back: a status byte alone no longer makes a disk. `Machine.empty_status` simulates either behaviour.
+- Tests: 697 run, all passing (4 new in `tests/test_disk.py`: both empty-channel statuses, a status register without working registers, five register-latch variants). The boot-time behaviour was not run on QEMU by this build.
+
+## 0.98.1 notes (folded into 0.98.0)
+- Test fixes from a Windows run: native-engine checks skip when `ld` is missing (`HAVE_NASM` for tests that only need nasm), and skip messages say what is missing. The stray `qemu-0.0.0a1-py3-none-any.whl` is no longer in the zip root. The person reported the kernel booting in QEMU 11.1.0 on Windows.
+
+## 0.98.0 — ATA disk driver and a file system that survives a reset
+- Decided in `docs/decisions/0040-disk-and-persistence.md`. `kernel/disk.can` (polling IDE driver), `kernel/kalici.can` (`kaydet`/`yukle`: the RAM file system saved to and loaded from a checked disk image), shell commands `disk`, `kaydet`, `yukle`.
+- Test machinery: the simulated `Machine` has an ATA disk (`Machine.disk`); `can.native.emulate.boot(..., disk=...)` attaches an IDE disk to v86 and returns its bytes afterwards.
+- Checked: files saved in one emulator boot are loaded in another; image bytes compared with an independent Python writer/reader; eleven bad images are refused without changing anything; mutants fail the suite. Emulated disk only: no real disk, no QEMU.
+
+## 0.97.0 — A file system in RAM
+- Decided in `docs/decisions/0039-ram-file-system.md`. `kernel/dosya.can`: flat directory (32 files, 1 MiB each, names of 1–31 visible characters) over the allocator; shell commands `dosya`, `ekle`, `goster`, `sil`, `dizin`. **Memory only: nothing survives a reset.** No compiler change.
+- Found on the way: `dosya_yaz`, `dosya_oku` and `dosya_sil` are built-in names, so the kernel's text helpers are called `fs_yaz_metin`, `fs_oku_metin`, `fs_sil_metin`.
+- Checked against a Python dict model on random scripts (VM and native) with the allocator's chain check after each step, plus limits, failure atomicity and leak checks; seven mutants fail the suite. Shell session runs in v86.
+
+## 0.96.0 — Kernel memory allocator
+- Decided in `docs/decisions/0038-kernel-allocator.md`. `kernel/ayirici.can`: first-fit block allocator with splitting, merging, double-free and bad-pointer detection and a chain checker, over 0xA00000–0xC00000; shell commands `ayir`, `birak`, `yigin`; `yaz` is limited to the scratch area or blocks in use. No compiler change.
+- Checked against a Python model of the algorithm on random scripts on the VM and natively, with the chain checker after every few operations; four mutants fail the suite. Shell commands run in v86.
+
+## 0.95.0 — A shell
+- Decided in `docs/decisions/0037-kernel-shell.md`. `kernel/kabuk.can`: prompt, byte-level parser over the console's line buffer, commands `yardim temizle yanki topla carp oku yaz bellek dur`; `kernel/ana.can` boots into it. No compiler change.
+- Checked: a 14-line session in the v86 emulator (every output line compared) and on the VM with scripted scancodes. Four mutants of the checks fail the suite (one survived at first and led to a new test line). Still not QEMU or real hardware.
+
+## 0.94.0 — Keyboard driver and console
+- Decided in `docs/decisions/0036-keyboard-and-console.md`. No compiler change: `kernel/klavye.can` (polling PS/2 driver, scancode set 1, shift, releases ignored), `kernel/konsol.can` (serial + screen output, line input with echo and backspace), `kernel/ana.can` reads a line and echoes it.
+- Checked in the v86 emulator with typed text, shift and raw backspace scancodes, and on the VM with scripted scancodes and a RAM with a stuck bit. Still not QEMU or real hardware; no interrupts.
+- Tests: 666 run, all passing (2 new in `tests/test_kernel.py`).
+
+## 0.93.0 — Freestanding platform, boot image and the first CAN kernel
+- Decided in `docs/decisions/0035-freestanding-kernel.md`. New `can/native/bare.py` (freestanding x86 platform, BIOS boot sector, 1.44 MB floppy image), `can/native/emulate.py` (v86 harness), `tools/setup_v86.sh`, commands `can build --target bare|linux` and `can emulate`.
+- First CAN kernel in `kernel/` (own serial and VGA drivers, memory test). **Booted in the v86 emulator** and checked by `tests/test_kernel.py`; not tried on QEMU or real hardware.
+- Native back end: 64-bit shifts. Language: top-level `let`s bound to a literal and never assigned are constants functions can read (inlined in lowering; the tree interpreter does not support this).
+- Tests: new `tests/test_kernel.py` (boot tests skip without v86). Mutants of the shift code and the constant rule fail the suite.
+
+## 0.92.0 — Raw memory, I/O ports and a simulated machine
+- Decided in `docs/decisions/0034-hardware-access.md`. New capabilities `hardware.memory` and `hardware.port`; new built-in functions `bellek_oku8/16/32`, `bellek_yaz8/16/32`, `port_oku8/16/32`, `port_yaz8/16/32`, `bellek_metin` (English aliases `mem_read8`, `port_write16`, `memory_text`, ...) and the pure helpers `bayt_al`, `bayt_say`, `kod_metin` (`byte_at`, `byte_count`, `text_from_code`). Each is one IR system call, so the verifier, evaluator, bytecode and its format carry them without new opcodes; `SyscallSpec.capability` may now be `None` for pure calls.
+- On the VM and the IR evaluator the calls go to a simulated machine, `can/ir/machine.py`: 16 MiB RAM, a serial port (0x3F8), a keyboard controller (0x60/0x64) with queued scancodes, a port log, and `screen()` to read the text screen at 0xB8000. Kernel code can be tested without booting. `run_program(..., machine=Machine())`.
+- Native x86: memory calls compile to `mov`/`movzx`, port calls to `in`/`out`, the byte helpers to a few instructions and two runtime routines (UTF-8 encoding of a code point, ASCII text from memory). On the hosted Linux platform "memory" is a 16 MiB array with the same bounds as the simulated machine, so memory and text programs print the same lines and stop with the same error text on both; ports are refused there and come with the freestanding platform. The interpreter says plainly that these functions need the VM or native code.
+- Hexadecimal and binary integer literals: `0xB8000`, `0b1010`.
+- Writes return no value; `x = bellek_yaz8(...)` is a lowering error. The built-in rule sweep now expects that.
+- Tests: 645 run, all passing (16 new in `tests/test_hardware.py`: widths and byte order, every error text on both engines, text from memory, capability denial, random write/read round trips, every UTF-8 length class, the simulated serial/keyboard/screen, hex literals, the decision example). Eight mutants of the native bounds checks and UTF-8 code fail the suite (address checks, byte index, surrogate range, 3-byte limit, ASCII test, range of `bellek_metin`, value width).
+
+## 0.91.0 — Native x86 back end
+- Decided in `docs/decisions/0033-native-x86-backend.md`. New `can/native/x86.py` compiles verified CAN IR to NASM assembly for 32-bit x86 and assembles and links it with `nasm` and `ld`; `can --engine native` runs the result as a Linux program (`run_x86`). The generator is separate from the platform: `linux` now, a freestanding `bare` platform for the kernel in 0.93.0.
+- Why 32-bit: this project checks an OS by booting it in an emulator, and the only emulator installable in the sandbox (v86) is 32-bit only; QEMU could not be installed. The same image runs on `qemu-system-i386`. A 64-bit kernel that could never be booted here would not be checked, so it was not chosen.
+- Supported: `tam` as real 64-bit integers on a 32-bit machine (register pairs) with the VM's overflow, division and cast traps and texts; `mantıksal`; fixed-width integers and the bit functions; text (literals, `+`, `uzunluk`, comparisons, `metin_yap` of integers, booleans and text); functions, recursion with the VM's depth limit, loops and `phi` copies; `console.print` behind the `console.write` capability.
+- Refused with `X86Error`: floats, lists, records, maps, results, closures, text functions, `tam_sayı`/`ondalık_sayı` of text, input and file calls. Text concatenation uses a bump heap that never frees.
+- Code quality: a plain stack machine with no register allocation, so it is slow. Correctness first.
+- Tests: 629 run, all passing (15 new in `tests/test_x86.py`, 1 acceptance test, acceptance program `yerel_sayisal`, the 0033 example). Every program runs on the VM and natively and must print the same lines or stop with the same error text. Fuzzing: random expressions, single operations, products around 2^63 to 4·2^63, all signed division/modulo cases on boundary values (through IR, because `/` on integers is not in the language), recursion depth 250 to 300, random shifts and bit operations on all fixed-width types. Eleven mutants of the arithmetic routines, shifts and wrapping fail the suite. The tests skip themselves when `nasm`, `ld` or 32-bit programs are not available.
+- Found on the way: two of my first tests passed for the wrong reason (a misspelled built-in made the VM and the native run fail with the same message). The test helper now lowers the program first, so a program the language rejects is a broken test.
+
+## 0.90.0 — Equality and text of containers in WASM
+- Decided in `docs/decisions/0032-wasm-equality-and-container-text.md`. On `--engine wasm`, `==` and `!=` on lists, records, maps and results (nested to any depth) and `metin_yap` of lists, records, maps and results now work, with the VM's output. Two new host imports read values from linear memory with the print type table: `eq_deep` (Python's `==`; maps compare without regard to order) and `fmt_value` (Python's `str()`, with `repr` for text and floats inside containers). They only read memory, so the reference-count rules of 0029 are unchanged.
+- Still refused with `NativeError`: closures, empty lists, system calls other than printing. Empty lists need an IR change (the verifier, evaluator, bytecode and its format); closures and system calls need a change to the calling convention. They are deliberately left for later; the next releases go to the native back end and the kernel work (CAN OS).
+- Tests: 613 run, all passing (9 new in `tests/test_wasm_equality.py`; acceptance program `wasm_esitlik`; the 0032 example runs on all engines). Four old tests that asserted the refusals now assert what is still refused (ordering comparisons are a type error in the language). Six mutants (missing negation, float comparison, map value check, missing-key result, length check, quote choice) fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.89.0 — Text functions in WASM
+- Decided in `docs/decisions/0031-wasm-text-functions.md`. On `--engine wasm`, `içerir`, `başlar`, `biter`, `kırp`, `metin[i]` (and so `for c in metin`) now run inside the compiled module: a byte search over UTF-8, a trim that removes exactly the code points Python's `str.strip()` removes, and a character index that counts characters and stops with the VM's `Liste indeksi sınır dışı` message. `metin_yap` works for text, `mantıksal` (`True`/`False`), integers of every width and `ondalık`.
+- Through the node host: `büyük_harf` and `küçük_harf` (Turkish rules of 0015; the per-character tables are made by the compiling Python from the VM's own `turkish_upper`/`turkish_lower`, so the answer does not depend on node's Unicode version; only the final-sigma context test uses node's data), `metin_yap` of numbers (floats print like Python's `repr`), and `tam_sayı`/`ondalık_sayı` of a text (the 0030 parser, now answering "not a number", "a number" or "out of range or not finite", so each VM error text is reproduced; a text over 128 characters stops first). A host text enters memory through a `take` import into a normal counted block, so reference counts need nothing special.
+- Still refused with `NativeError`: `metin_yap` of lists, records, maps and results, equality of lists, records and maps, closures, empty lists, system calls other than printing.
+- **Fixes found on the way:** `metin[i]` in a WASM program used to end in a Python `AttributeError`; `tam_sayı`/`ondalık_sayı` on a text used to read the text pointer as a number (the compiler looked at the machine type, not the CAN type); a program whose text literals exceeded 64 KiB failed at start-up ("data segment is out of bounds") because linear memory always started at one page. Memory now starts with as many pages as the literals need.
+- Known limit: a loop over a long non-ASCII text is quadratic (`metin[i]` walks to character `i`); all-ASCII text indexes in constant time.
+- Tests: 605 run, all passing (33 new in `tests/test_wasm_text_functions.py`; acceptance program `wasm_metin_islevleri`; the 0031 example runs on the interpreter, the VM and WASM). Every program compares output and error text with the VM and checks `live == 0`. Sweeps: `kırp` over every white-space code point, case mapping of every code point below U+20000 against Python (the whole range at factor 10 and up), the final sigma in 26 contexts, about 900 random doubles against `repr`, 60 integer and float strings through four parsing functions. Twenty-three mutants fail the suite and one was equivalent and removed; deep fuzzing at factor 60 passes (378 s for all 605 tests).
+
+## 0.88.0 — Maps and results in WASM
+- Decided in `docs/decisions/0030-wasm-maps-results.md`. A map is a pointer to `[count][pad]` and 16-byte entries (key slot, value slot) in insertion order, with a linear lookup (maps stop at 10,000 entries, and every write copies the map anyway). A result is a pointer to `[tag][pad][payload slot]`. Both are heap values with the 0029 reference counts: a map owns its text keys and pointer values, a result its text; trees are freed at once; `map_get`, `değer` and `hata_metni` hand out an owned reference like `list_get`.
+- Supported on `--engine wasm`: `{...}` literals (a repeated key stops the program), `d[k]`, `d[k] = v`, `anahtar_var`, `anahtarlar`, `değerler`, `anahtar_sil`, `uzunluk(d)`, maps as arguments, return values, record fields, list elements and map values; `tamam`, `hata`, `başarılı`, `değer`, `hata_metni`, `==` and `!=` on results, `tam_dene`, `ondalık_dene`. Printing and trap messages equal the VM's (a missing key shows its repr, a failed `değer` shows the error text).
+- `tam_dene` and `ondalık_dene` parse in the node harness with the VM's rules (whitespace, sign, single underscores, any Unicode digit, at most 128 characters, 64-bit range, finite floats). The harness gained `trap_text` and `parse_num`; WASM imports can now declare a result.
+- Still refused with `NativeError`: equality of maps (and of lists and records), closures, text functions, `to_text`, empty lists, system calls other than printing.
+- **Parser fix:** an `eğer` without `değilse`, closed by its own `son` inside the first branch of an outer `eğer ... değilse`, used to take the outer `değilse`, and the program stopped with "blok kapatılmalı". Found by the random tests; it affected every engine. New `tests/test_nested_else.py`.
+- `can/lower.py`: the module docstring no longer says "CAN 0.23.0" and describes what lowers today.
+- Tests: 572 run, all passing (23 new in `tests/test_wasm_maps_results.py` and 1 in `tests/test_nested_else.py`; acceptance programs `wasm_sozluk` and `wasm_sonuc`; the 0030 example runs on the interpreter, the VM and WASM). Every program compares output and error text with the VM and checks `live == 0`. Thirteen mutants fail the suite (one more is equivalent); deep fuzzing at factor 60 passes (2,400 random map and result programs).
+
+## 0.87.0 — Freeing memory in WASM
+- Decided in `docs/decisions/0029-wasm-freeing-memory.md`: reference counts. Every heap value has an 8-byte header (count, size class) just before its pointer; blocks are powers of two with one free list per size class; text literals are never counted. Each pointer SSA value owns one reference and gives it back after its last use, found by liveness analysis (also on the edge of a branch where it is not needed). Freeing a value frees everything inside it.
+- Arenas were weighed and not chosen: they do not free inside a long loop, which is the case decision 0026 names.
+- `run_wasm(..., stats={})` reports `live` (blocks still held, 0 after every clean run) and `heap_top`. The module exports `live` and `heap_top`.
+- The 0026 copy loop (40,000 copies of a 1,000-element list) now runs; its heap stays under 64 KiB. Live data past 256 MiB still stops with "Bellek sınırı aşıldı.".
+- Tests: 548 run, all passing (13 new in `tests/test_wasm_memory.py`, each checking VM parity and no leaks; acceptance program `wasm_bellek`; the 0029 example). The old 0026 limit test now checks that the loop runs. Eight mutants (edge drop, retain on read, retain after copy, phi copy, free-list reuse, argument retain, overwritten field drop, child drop) all fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.86.0 — WASM records
+- Decided in `docs/decisions/0028-wasm-records.md`: a record is a pointer to one 8-byte slot per field; `record_make`, `record_get`, `record_set` (copying); fields and list elements may be text, records or lists; printing uses a host-side type table so nested values print exactly like the VM.
+- `compile_to_wasm` now returns `(wasm, trap messages, print type table)`.
+- Tests: 535 run, all passing (3 new record tests, acceptance program `wasm_kayit`); five mutants (field offset, copy-on-write, field order, returning the old record, list slot offset) all fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.85.0 — WASM text
+- Decided in `docs/decisions/0027-wasm-text.md`: `metin` as a pointer to `[byte length][char length][UTF-8]`, literals in a data segment, internal `compare` and `concat` helpers, `uzunluk` in characters, all six comparisons, `yazdır` through hex so any Unicode and newlines survive; the 1,000,000-character concatenation limit matches the VM.
+- Refused with `NativeError`: text functions, text inside lists, `to_text`.
+- Tests: 532 run, all passing (6 new text tests, acceptance program `wasm_metin`); five mutants run, four fail the suite, one is equivalent; a mutant that read past the shorter text led to a new test; deep fuzzing at factor 60 passes.
+
+## 0.84.0 — WASM memory model
+- Decided in `docs/decisions/0026-wasm-memory-model.md`: lists of `tam`/`ondalık`/`mantıksal`/fixed-width ints compile to an i32 pointer into one exported linear memory (length + 8-byte slots), bump allocator (256 MiB cap, never freed), copy-on-write `list_set`, `len`, `list_get` with the VM's index message, host-side list printing. Functions take and return lists.
+- Refused with `NativeError`: list equality, empty lists, nested lists, text.
+- Tests: 526 run, all passing (5 new list tests, acceptance program `wasm_liste`); four of five mutants fail the suite (the fifth is equivalent); deep fuzzing at factor 60 passes.
+
+## 0.83.0 — WebAssembly back end
+- Decided in `docs/decisions/0025-wasm-backend.md`: `--engine wasm` compiles the numeric subset of verified IR (tam, ondalık, mantıksal, fixed-width ints, control flow, calls, `yazdır`) to a `.wasm` binary written by `can/native/wasm.py` (no external toolchain) and runs it under node. Phi nodes become parallel copies; control flow is a loop plus `br_table`.
+- Traps use the VM's messages (64-bit and fixed-width overflow, division by zero, non-finite floats, shift count, float to int range); output before a trap is kept; missing `console.write` is denied the same way. Floats return as raw bits and are formatted by Python, so output matches the VM exactly.
+- Not supported (refused with `NativeError`): text, lists, records, maps, results, closures, other syscalls. No step limit in wasm (30 s process timeout).
+- Tests: 521 run, all passing (16 new in `tests/test_wasm.py`: fixed programs, trap parity, hand-built IR for integer division, random programs); acceptance program `wasm_sayisal` on every engine; tutorial section 17; eight mutants (floor mod, add overflow, unsigned shr, shift bound, mul by -1, cast range, finite check, phi order) fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.82.0 — Modules
+- Decided in `docs/decisions/0024-modules.md`: an imported file may hold records and constants (a top-level `değişken` with a literal value) as well as functions; names are unique across files; a name starting with `_` is private to its file, checked on tokens so text literals do not count.
+- `expand_imports` takes the main file's tokens (from `load_program`) so the private-name check covers it. No IR or bytecode change.
+- The 0.77.0 refusal of records in imported files is lifted (its test now checks the new behaviour).
+- Tests: 505 run, all passing (9 new in `tests/test_modules.py`, including the `examples/acceptance/moduller` project on both engines); tutorial section 16; two mutants (private check off, any `let` accepted as a constant) fail the suite.
+
+## 0.81.0 — Maps (`sözlük[K, V]`)
+- Decided in `docs/decisions/0023-maps.md`: literal `{"a": 1}`, `{}` typed by context, `d[k]`, `d[k] = v` (a new map), `anahtar_var`, `anahtarlar`, `değerler`, `anahtar_sil` (English `has_key`, `map_keys`, `map_values`, `remove_key`), `uzunluk`. Keys are `tam` or `metin`; values may be scalars, fixed-width integers, lists, records or maps. Value semantics; equality ignores order; printing keeps insertion order. A missing key or a repeated key in a literal stops the program.
+- IR: `map` type with a `key` type (encoded only for maps, so older files still load) and `map_make`, `map_get`, `map_set`, `map_has`, `map_keys`, `map_values`, `map_remove`. Bytecode `MKMAP`, `MGET`, `MSET`, `MHAS`, `MKEYS`, `MVALS`, `MDEL`. Lexer: `{` and `}`.
+- Fix (tests only): three IR-validator tests added in 0.79.0 and 0.80.0 built their module wrongly and passed because of an unrelated error; they now build it correctly and still pass.
+- Tests: 496 run, all passing (15 new in `tests/test_maps.py`); new acceptance program `sozluk`; tutorial section 15; two mutants (in-place `map_set`, missing key returning a default) fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.80.0 — Lists of records and nested lists
+- Decided in `docs/decisions/0022-lists-of-records-and-nested-lists.md`: `liste[Nokta]`, `liste[liste[tam]]` at any depth, record fields of those types. Elements share one type; `liste[liste]` is refused; lists still cannot hold results or functions.
+- IR: an `array` element may be `array` or `struct`; no new opcodes or bytecode. The interpreter checks declared list types recursively. The parser reads the element type of `liste[...]` as a full type, so record names keep their case.
+- Fix: a record inside a list printed as a Python object; it now prints like a record on its own.
+- Tests: new `tests/test_nested_lists.py` (9); three old tests that expected the 0.77.0 refusals now test the new behaviour; new acceptance program `liste_ic_ice`; tutorial section 14; two mutants (no element check, no record repr) fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.79.0 — Fixed-width integers and bytes
+- Decided in `docs/decisions/0021-fixed-width-integers.md`: `u8`, `u16`, `u32`, `i8`, `i16`, `i32`; a byte array is `liste[u8]`. Conversion is explicit and checked (`u8(x)`, `tam_sayı(x)`); `+ - * %` need one width and trap when the result does not fit; no `/`; unary minus on signed widths only.
+- Bit functions on every integer width: `bit_ve`, `bit_veya`, `bit_özel`, `bit_değil`, `sola_kaydır`, `sağa_kaydır` (English `bit_and`, `bit_or`, `bit_xor`, `bit_not`, `shift_left`, `shift_right`). Shift amount is checked; shifting left drops the bits shifted out.
+- IR: `int_cast` and `bit_and/or/xor/not/shl/shr`; lowering adds an `int_cast` after fixed-width arithmetic. Bytecode `ICAST`, `BIT` with verifier checks. The interpreter carries the width in an `int` subclass; lists, records, results and parameters hold fixed widths and refuse the wrong one.
+- Tests: 473 run, all passing (20 new in `tests/test_fixed_ints.py`, including a random-program agreement test over all engines); new acceptance program `bayt`; tutorial section 13; four mutants (no range check after arithmetic, no mask in `bit_not`, interpreter mixing `tam` and `u8`, logical shift for signed) fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.78.0 — Result values (`sonuç[T]`)
+- Failures as values, decided in `docs/decisions/0020-result-values.md`: `tamam(x)`, `hata("neden")`, `başarılı(r)`, `değer(r)`, `hata_metni(r)`, and the non-stopping conversions `tam_dene` / `ondalık_dene`. English names `ok`, `err`, `is_ok`, `value`, `error_text`, `try_int`, `try_float`.
+- `hata(...)` takes its `sonuç[T]` from `return`, a declared `let`, an assignment or an argument. Elsewhere only the interpreter runs it, and the engine falls back to it.
+- IR: `result` type (value type as its element) and `result_ok`, `result_err`, `result_is_ok`, `result_value`, `result_error`, `try_int`, `try_float`. Bytecode `MKOK`, `MKERR`, `ISOK`, `RVAL`, `RERR`, `TRY`. All engines share one `Result` class and one text form.
+- Tests: 453 run, all passing (24 new in `tests/test_results.py`); new acceptance program `sonuc`; tutorial section 12; two mutants (no int64 range in `tam_dene`, `değer` of a failure) fail the suite; deep fuzzing at factor 60 passes.
+
+## 0.77.0 — Records (`kayıt`)
+- User-defined record types, decided in `docs/decisions/0019-records.md`: `kayıt Nokta` / `x: tam` / `son`; constructor `Nokta(1, 2)`; field read `p.x`; field change `p.x = 5` and through nested records `ç.baş.x = 5`, with value semantics; `==` and `!=`; printing as `Nokta(x: 1, y: 2)`; `tür(p)` is the name; records as parameters, results, in loops, branches and captured by closures.
+- Fields: `tam`, `ondalık`, `mantıksal`, `metin`, `liste[...]` of those, and earlier records. Lists of records and records in imported files are refused for now.
+- Front end: keyword `kayıt`/`record`, the `.` token, `field` and `field_assign` AST nodes, type names keep their case. Shared declaration checks in `can/records.py`.
+- IR: `struct` types carry their fields; `record_make`, `record_get`, `record_set`; verifier checks arity, field names and field types. JSON IR and binary bytecode encode struct fields (other types encode as before, so existing `.canbc` files still load). Bytecode `MKREC`, `RGET`, `RSET` with verifier checks.
+- All four engines agree (interpreter, IR evaluator, VM, VM from decoded bytecode).
+- Fix: the interpreter negated any value Python could negate (`-"a"` crashed with a Python error, `-doğru` gave -1). Now an error, like lowering. Found by deep fuzzing with the new keyword in the mutation pool.
+- Fix: the IR evaluator evaluated every comparison for each `eq`/`lt` instruction, which would have failed on records; it now runs only the requested one.
+- Tests: 429 run, all passing (40 new in `tests/test_records.py`); new acceptance program `kayit`; the decision example is checked on every engine. Three mutants fail the suite.
+
+## 0.76.0 — Multiplication table example
+- `examples/uygulamalar/carpim_tablosu.can`: reads a number with `istem` and prints its table from 1 to 10 with a `while` loop. Expected output written by hand, not taken from an engine. Tested on the interpreter and the VM, and listed in the guide.
+- Tests: no new test function (the app joins the example-app test); 389 run on Linux, all passing. A loop bound changed to `<` fails the test.
 
 ## 0.75.0 — Letter grade example
 - `examples/uygulamalar/not_derecesi.can`: turns a score into a letter grade (A 90+, B 80+, C 70+, otherwise D). Tested and listed in the guide.

@@ -1,0 +1,930 @@
+# Ağ (1.6.0, karar 0075): NE2000 ağ kartı sürücüsü (yoklamalı, kesmesiz; G/Ç 0x300), Ethernet, ARP ve ICMP yankı (ping).
+# Sabit adres: 10.0.2.15 (QEMU kullanıcı ağı), ağ geçidi 10.0.2.2. Kartı QEMU'da `-nic user,model=ne2k_isa` ile verin.
+# Kalıcı durum 0x1300'den: [0] hazır, [4..9] MAC, [12..15] IP, [16..19] geçit, [24] zaman sayacı (PIT sayımı).
+içe_aktar "e1000.can"
+içe_aktar "rtl8169.can"
+içe_aktar "rtl8139.can"
+let NE = 0x300
+let AG_HAZIR = 0x1300
+let AG_MAC = 0x1304
+let AG_IP = 0x130C
+let AG_GECIT = 0x1310
+let AG_ZAMAN = 0x1318
+let AG_PIT = 0x131C
+let NE_BAS = 0x46
+let NE_SON = 0x80
+let NE_GON = 0x40
+let AG_PAKET = 1600
+
+fn ne_yaz(r: tam, v: tam)
+  port_yaz8(NE + r, v)
+end
+
+fn ne_oku(r: tam): tam
+  return port_oku8(NE + r)
+end
+
+# Uzak DMA ile kart belleğinden n bayt okur (bayt kipi).
+fn ne_dma_oku(adres: tam, n: tam, hedef: tam)
+  ne_yaz(0x0A, bit_ve(n, 255))
+  ne_yaz(0x0B, sağa_kaydır(n, 8))
+  ne_yaz(0x08, bit_ve(adres, 255))
+  ne_yaz(0x09, sağa_kaydır(adres, 8))
+  ne_yaz(0, 0x0A)
+  değişken i = 0
+  while i < n
+    bellek_yaz8(hedef + i, ne_oku(0x10))
+    i = i + 1
+  end
+end
+
+fn ne_dma_yaz(adres: tam, n: tam, kaynak: tam)
+  ne_yaz(0x07, 0x40)
+  ne_yaz(0x0A, bit_ve(n, 255))
+  ne_yaz(0x0B, sağa_kaydır(n, 8))
+  ne_yaz(0x08, bit_ve(adres, 255))
+  ne_yaz(0x09, sağa_kaydır(adres, 8))
+  ne_yaz(0, 0x12)
+  değişken i = 0
+  while i < n
+    ne_yaz(0x10, bellek_oku8(kaynak + i))
+    i = i + 1
+  end
+  değişken b = 0
+  while bit_ve(ne_oku(0x07), 0x40) == 0 and b < 100000
+    b = b + 1
+  end
+  ne_yaz(0x07, 0x40)
+end
+
+# 0: kart hazır, 1: kart yok.
+fn ag_varsayilan(): tam
+  bellek_yaz8(AG_IP, 10)
+  bellek_yaz8(AG_IP + 1, 0)
+  bellek_yaz8(AG_IP + 2, 2)
+  bellek_yaz8(AG_IP + 3, 15)
+  bellek_yaz8(AG_GECIT, 10)
+  bellek_yaz8(AG_GECIT + 1, 0)
+  bellek_yaz8(AG_GECIT + 2, 2)
+  bellek_yaz8(AG_GECIT + 3, 2)
+  bellek_yaz8(AG_DNS, 10)
+  bellek_yaz8(AG_DNS + 1, 0)
+  bellek_yaz8(AG_DNS + 2, 2)
+  bellek_yaz8(AG_DNS + 3, 3)
+  bellek_yaz32(AG_ZAMAN, 0)
+  bellek_yaz32(AG_PIT, 0)
+  bellek_yaz32(AG_HAZIR, 1)
+  return 0
+end
+
+fn ag_hazirla(): tam
+  if bellek_oku32(AG_HAZIR) == 1
+    return 0
+  end
+  ne_yaz(0x1F, ne_oku(0x1F))
+  değişken b = 0
+  while bit_ve(ne_oku(0x07), 0x80) == 0 and b < 100000
+    b = b + 1
+  end
+  if ne_oku(0x07) != 0x80
+    if e1000_hazirla(AG_MAC) == 0
+      bellek_yaz32(EB_ETKIN, 1)
+      return ag_varsayilan()
+    end
+    if rtl_hazirla(AG_MAC) == 0
+      bellek_yaz32(EB_ETKIN, 2)
+      return ag_varsayilan()
+    end
+    if r8_hazirla(AG_MAC) == 0
+      bellek_yaz32(EB_ETKIN, 3)
+      return ag_varsayilan()
+    end
+    return 1
+  end
+  ne_yaz(0, 0x21)
+  ne_yaz(0x0E, 0x48)
+  ne_yaz(0x0A, 0)
+  ne_yaz(0x0B, 0)
+  ne_yaz(0x0C, 0x20)
+  ne_yaz(0x0D, 0x02)
+  değişken prom = ayir(64)
+  if prom == 0
+    return 1
+  end
+  ne_dma_oku(0, 32, prom)
+  değişken ikili = 1
+  değişken k = 0
+  while k < 6
+    if bellek_oku8(prom + k * 2) != bellek_oku8(prom + k * 2 + 1)
+      ikili = 0
+    end
+    k = k + 1
+  end
+  k = 0
+  while k < 6
+    if ikili == 1
+      bellek_yaz8(AG_MAC + k, bellek_oku8(prom + k * 2))
+    değilse
+      bellek_yaz8(AG_MAC + k, bellek_oku8(prom + k))
+    end
+    k = k + 1
+  end
+  birak(prom)
+  ne_yaz(0x01, NE_BAS)
+  ne_yaz(0x02, NE_SON)
+  ne_yaz(0x03, NE_BAS)
+  ne_yaz(0x04, NE_GON)
+  ne_yaz(0x07, 0xFF)
+  ne_yaz(0x0F, 0)
+  ne_yaz(0, 0x61)
+  k = 0
+  while k < 6
+    ne_yaz(1 + k, bellek_oku8(AG_MAC + k))
+    k = k + 1
+  end
+  ne_yaz(0x07, NE_BAS + 1)
+  k = 0
+  while k < 8
+    ne_yaz(8 + k, 0)
+    k = k + 1
+  end
+  ne_yaz(0, 0x22)
+  ne_yaz(0x0D, 0)
+  ne_yaz(0x0C, 0x04)
+  return ag_varsayilan()
+end
+
+# Çerçeveyi gönderir (kart NE2000 ya da e1000; 2.10.0).
+fn ag_gonder(buf: tam, n: tam)
+  if bellek_oku32(EB_ETKIN) != 0
+    değişken uz = n
+    while uz < 60
+      bellek_yaz8(buf + uz, 0)
+      uz = uz + 1
+    end
+    if bellek_oku32(EB_ETKIN) == 3
+      r8_gonder(buf, uz)
+    değilse
+      if bellek_oku32(EB_ETKIN) == 2
+        rtl_gonder(buf, uz)
+      değilse
+        e1000_gonder(buf, uz)
+      end
+    end
+  değilse
+    ne_gonder(buf, n)
+  end
+end
+
+fn ag_al(buf: tam): tam
+  if bellek_oku32(EB_ETKIN) == 3
+    return r8_al(buf)
+  end
+  if bellek_oku32(EB_ETKIN) == 2
+    return rtl_al(buf)
+  end
+  if bellek_oku32(EB_ETKIN) == 1
+    return e1000_al(buf)
+  end
+  return ne_al(buf)
+end
+
+# NE2000: çerçeveyi gönderir (en az 60 bayta tamamlanır; arabellek buyuk olmalı).
+fn ne_gonder(buf: tam, n: tam)
+  değişken uz = n
+  while uz < 60
+    bellek_yaz8(buf + uz, 0)
+    uz = uz + 1
+  end
+  ne_dma_yaz(NE_GON * 256, uz, buf)
+  ne_yaz(0x04, NE_GON)
+  ne_yaz(0x05, bit_ve(uz, 255))
+  ne_yaz(0x06, sağa_kaydır(uz, 8))
+  ne_yaz(0, 0x26)
+  değişken b = 0
+  while bit_ve(ne_oku(0x07), 0x0A) == 0 and b < 100000
+    b = b + 1
+  end
+  ne_yaz(0x07, 0x0A)
+end
+
+# Bir çerçeve varsa buf'a kopyalar ve uzunluğunu döndürür; yoksa 0.
+fn ne_al(buf: tam): tam
+  ne_yaz(0, 0x62)
+  değişken curr = ne_oku(0x07)
+  ne_yaz(0, 0x22)
+  değişken bnry = ne_oku(0x03)
+  değişken sonraki = bnry + 1
+  if sonraki >= NE_SON
+    sonraki = NE_BAS
+  end
+  if curr == sonraki
+    return 0
+  end
+  değişken baslik = ayir(8)
+  if baslik == 0
+    return 0
+  end
+  ne_dma_oku(sonraki * 256, 4, baslik)
+  değişken ilk_sayfa = bellek_oku8(baslik + 1)
+  değişken uz = bellek_oku8(baslik + 2) + bellek_oku8(baslik + 3) * 256 - 4
+  birak(baslik)
+  değişken sonuc = 0
+  if uz > 0 and uz <= AG_PAKET
+    değişken bas = sonraki * 256 + 4
+    değişken bitis = bas + uz
+    if bitis > NE_SON * 256
+      değişken ilk = NE_SON * 256 - bas
+      ne_dma_oku(bas, ilk, buf)
+      ne_dma_oku(NE_BAS * 256, uz - ilk, buf + ilk)
+    değilse
+      ne_dma_oku(bas, uz, buf)
+    end
+    sonuc = uz
+  end
+  değişken yeni = ilk_sayfa - 1
+  if yeni < NE_BAS
+    yeni = NE_SON - 1
+  end
+  ne_yaz(0x03, yeni)
+  ne_yaz(0x07, 0x01)
+  return sonuc
+end
+
+# PIT sayacıyla geçen zamanı (ms) ilerletip döndürür.
+fn ag_ms(): tam
+  port_yaz8(0x43, 0)
+  değişken lo = port_oku8(0x40)
+  değişken hi = port_oku8(0x40)
+  değişken simdi = lo + hi * 256
+  değişken once = bellek_oku32(AG_PIT)
+  değişken d = once - simdi
+  if d < 0
+    d = d + 65536
+  end
+  if once == 0
+    d = 0
+  end
+  bellek_yaz32(AG_PIT, simdi)
+  değişken t = bit_ve(bellek_oku32(AG_ZAMAN) + d, 0xFFFFFFFF)
+  bellek_yaz32(AG_ZAMAN, t)
+  return sağa_kaydır(t * 55, 16)
+end
+
+fn p16(buf: tam, o: tam, v: tam)
+  bellek_yaz8(buf + o, sağa_kaydır(v, 8))
+  bellek_yaz8(buf + o + 1, bit_ve(v, 255))
+end
+
+fn g16(buf: tam, o: tam): tam
+  return bellek_oku8(buf + o) * 256 + bellek_oku8(buf + o + 1)
+end
+
+fn ip_ayni(a: tam, b: tam): mantıksal
+  return bellek_oku8(a) == bellek_oku8(b) and bellek_oku8(a + 1) == bellek_oku8(b + 1) and bellek_oku8(a + 2) == bellek_oku8(b + 2) and bellek_oku8(a + 3) == bellek_oku8(b + 3)
+end
+
+fn sağlama(buf: tam, bas: tam, uz: tam): tam
+  değişken s = 0
+  değişken i = 0
+  while i < uz
+    s = s + g16(buf, bas + i)
+    i = i + 2
+  end
+  while s > 65535
+    s = bit_ve(s, 65535) + sağa_kaydır(s, 16)
+  end
+  return bit_ve(0xFFFF - s, 0xFFFF)
+end
+
+fn eth_baslik(buf: tam, hedef_mac: tam, tur: tam)
+  değişken i = 0
+  while i < 6
+    bellek_yaz8(buf + i, bellek_oku8(hedef_mac + i))
+    bellek_yaz8(buf + 6 + i, bellek_oku8(AG_MAC + i))
+    i = i + 1
+  end
+  p16(buf, 12, tur)
+end
+
+# ARP isteği (op 1) ya da yanıtı (op 2) yollar; hedef IP ve (yanıtta) hedef MAC verilir.
+fn arp_yolla(buf: tam, op: tam, hedef_ip: tam, hedef_mac: tam)
+  eth_baslik(buf, hedef_mac, 0x0806)
+  p16(buf, 14, 1)
+  p16(buf, 16, 0x0800)
+  bellek_yaz8(buf + 18, 6)
+  bellek_yaz8(buf + 19, 4)
+  p16(buf, 20, op)
+  değişken i = 0
+  while i < 6
+    bellek_yaz8(buf + 22 + i, bellek_oku8(AG_MAC + i))
+    if op == 1
+      bellek_yaz8(buf + 32 + i, 0)
+    değilse
+      bellek_yaz8(buf + 32 + i, bellek_oku8(hedef_mac + i))
+    end
+    i = i + 1
+  end
+  i = 0
+  while i < 4
+    bellek_yaz8(buf + 28 + i, bellek_oku8(AG_IP + i))
+    bellek_yaz8(buf + 38 + i, bellek_oku8(hedef_ip + i))
+    i = i + 1
+  end
+  ag_gonder(buf, 42)
+end
+
+# Gelen çerçeve bize gelen bir ARP isteğiyse yanıtlar.
+fn arp_yanitla(gelen: tam, giden: tam)
+  if g16(gelen, 12) == 0x0806 and g16(gelen, 20) == 1 and ip_ayni(gelen + 38, AG_IP)
+    arp_yolla(giden, 2, gelen + 28, gelen + 22)
+  end
+end
+
+# hedef IP'nin MAC'ini bulur (en çok 2 sn); bulunursa 1 ve mac_hedef'e yazar.
+fn arp_coz(hedef_ip: tam, mac_hedef: tam, tx: tam, rx: tam): tam
+  değişken yayin = ayir(8)
+  if yayin == 0
+    return 0
+  end
+  değişken i = 0
+  while i < 6
+    bellek_yaz8(yayin + i, 255)
+    i = i + 1
+  end
+  arp_yolla(tx, 1, hedef_ip, yayin)
+  birak(yayin)
+  değişken t0 = ag_ms()
+  while ag_ms() - t0 < 2000
+    değişken n = ag_al(rx)
+    if n > 0
+      arp_yanitla(rx, tx)
+      if g16(rx, 12) == 0x0806 and g16(rx, 20) == 2 and ip_ayni(rx + 28, hedef_ip)
+        i = 0
+        while i < 6
+          bellek_yaz8(mac_hedef + i, bellek_oku8(rx + 22 + i))
+          i = i + 1
+        end
+        return 1
+      end
+    end
+  end
+  return 0
+end
+
+# Tek bir yankı isteği yollar ve yanıtı bekler; yanıt gelirse süreyi (ms, en az 0) döndürür, gelmezse -1.
+fn ping_bir(hedef_ip: tam, mac: tam, seq: tam, tx: tam, rx: tam): tam
+  eth_baslik(tx, mac, 0x0800)
+  bellek_yaz8(tx + 14, 0x45)
+  bellek_yaz8(tx + 15, 0)
+  p16(tx, 16, 60)
+  p16(tx, 18, seq)
+  p16(tx, 20, 0)
+  bellek_yaz8(tx + 22, 64)
+  bellek_yaz8(tx + 23, 1)
+  p16(tx, 24, 0)
+  değişken i = 0
+  while i < 4
+    bellek_yaz8(tx + 26 + i, bellek_oku8(AG_IP + i))
+    bellek_yaz8(tx + 30 + i, bellek_oku8(hedef_ip + i))
+    i = i + 1
+  end
+  p16(tx, 24, sağlama(tx, 14, 20))
+  bellek_yaz8(tx + 34, 8)
+  bellek_yaz8(tx + 35, 0)
+  p16(tx, 36, 0)
+  p16(tx, 38, 0xCA11)
+  p16(tx, 40, seq)
+  i = 0
+  while i < 32
+    bellek_yaz8(tx + 42 + i, 97 + bit_ve(i, 15))
+    i = i + 1
+  end
+  p16(tx, 36, sağlama(tx, 34, 40))
+  değişken t0 = ag_ms()
+  ag_gonder(tx, 74)
+  while ag_ms() - t0 < 2000
+    değişken n = ag_al(rx)
+    if n > 0
+      arp_yanitla(rx, tx)
+      if g16(rx, 12) == 0x0800 and bellek_oku8(rx + 23) == 1 and bellek_oku8(rx + 34) == 0 and ip_ayni(rx + 26, hedef_ip) and g16(rx, 38) == 0xCA11 and g16(rx, 40) == seq
+        return ag_ms() - t0
+      end
+    end
+  end
+  return 0 - 1
+end
+
+# ---- UDP, DNS ve DHCP (1.7.0, karar 0076) ----
+let AG_DNS = 0x1314
+
+# tx+42'de n baytlık veri hazırken UDP/IPv4 çerçevesi kurup yollar (kaynak IP'yi src verir).
+fn udp_yolla(tx: tam, mac: tam, src: tam, dst: tam, sport: tam, dport: tam, n: tam)
+  eth_baslik(tx, mac, 0x0800)
+  bellek_yaz8(tx + 14, 0x45)
+  bellek_yaz8(tx + 15, 0)
+  p16(tx, 16, 28 + n)
+  p16(tx, 18, 0x1234)
+  p16(tx, 20, 0)
+  bellek_yaz8(tx + 22, 64)
+  bellek_yaz8(tx + 23, 17)
+  p16(tx, 24, 0)
+  değişken i = 0
+  while i < 4
+    bellek_yaz8(tx + 26 + i, bellek_oku8(src + i))
+    bellek_yaz8(tx + 30 + i, bellek_oku8(dst + i))
+    i = i + 1
+  end
+  p16(tx, 24, sağlama(tx, 14, 20))
+  p16(tx, 34, sport)
+  p16(tx, 36, dport)
+  p16(tx, 38, 8 + n)
+  p16(tx, 40, 0)
+  ag_gonder(tx, 42 + n)
+end
+
+# Bir DNS adının (bayt dizisi) sonrasındaki konumu verir.
+fn dns_ad_atla(p: tam): tam
+  değişken k = p
+  while bellek_oku8(k) != 0
+    if bellek_oku8(k) >= 192
+      return k + 2
+    end
+    k = k + bellek_oku8(k) + 1
+  end
+  return k + 1
+end
+
+# ad (ad_n bayt, "a.b.c" biçimi) için A kaydı arar; bulunursa 1 ve sonuc'a 4 bayt IP yazar.
+fn dns_coz(ad: tam, ad_n: tam, sonuc: tam, tx: tam, rx: tam): tam
+  değişken mac = ayir(8)
+  if mac == 0
+    return 0
+  end
+  değişken bulundu = arp_coz(AG_DNS, mac, tx, rx)
+  if bulundu == 0
+    birak(mac)
+    return 0
+  end
+  p16(tx, 42, 0xCA12)
+  p16(tx, 44, 0x0100)
+  p16(tx, 46, 1)
+  p16(tx, 48, 0)
+  p16(tx, 50, 0)
+  p16(tx, 52, 0)
+  değişken pos = tx + 54
+  değişken ls = pos
+  pos = pos + 1
+  değişken i = 0
+  while i < ad_n
+    değişken c = bellek_oku8(ad + i)
+    if c == 46
+      bellek_yaz8(ls, pos - ls - 1)
+      ls = pos
+      pos = pos + 1
+    değilse
+      bellek_yaz8(pos, c)
+      pos = pos + 1
+    end
+    i = i + 1
+  end
+  bellek_yaz8(ls, pos - ls - 1)
+  bellek_yaz8(pos, 0)
+  pos = pos + 1
+  p16(pos, 0, 1)
+  p16(pos, 2, 1)
+  pos = pos + 4
+  udp_yolla(tx, mac, AG_IP, AG_DNS, 0xC0DE, 53, pos - (tx + 42))
+  birak(mac)
+  değişken t0 = ag_ms()
+  while ag_ms() - t0 < 3000
+    değişken n = ag_al(rx)
+    if n > 0
+      arp_yanitla(rx, tx)
+      if g16(rx, 12) == 0x0800 and bellek_oku8(rx + 23) == 17 and g16(rx, 34) == 53 and g16(rx, 36) == 0xC0DE and g16(rx, 42) == 0xCA12
+        değişken an = g16(rx, 48)
+        değişken p = dns_ad_atla(rx + 54) + 4
+        while an > 0
+          p = dns_ad_atla(p)
+          if g16(p, 0) == 1 and g16(p, 8) == 4
+            değişken j = 0
+            while j < 4
+              bellek_yaz8(sonuc + j, bellek_oku8(p + 10 + j))
+              j = j + 1
+            end
+            return 1
+          end
+          p = p + 10 + g16(p, 8)
+          an = an - 1
+        end
+        return 0
+      end
+    end
+  end
+  return 0
+end
+
+# DHCP iletisi kurar: tur 1 = discover, 3 = request (istenen = istenen IP, sunucu = sunucu IP, 4'er bayt).
+fn dhcp_yolla(tx: tam, tur: tam, istenen: tam, sunucu: tam)
+  değişken i = 0
+  while i < 300
+    bellek_yaz8(tx + 42 + i, 0)
+    i = i + 1
+  end
+  bellek_yaz8(tx + 42, 1)
+  bellek_yaz8(tx + 43, 1)
+  bellek_yaz8(tx + 44, 6)
+  p16(tx, 46, 0x4341)
+  p16(tx, 48, 0x4E31)
+  p16(tx, 52, 0x8000)
+  i = 0
+  while i < 6
+    bellek_yaz8(tx + 70 + i, bellek_oku8(AG_MAC + i))
+    i = i + 1
+  end
+  p16(tx, 278, 0x6382)
+  p16(tx, 280, 0x5363)
+  değişken o = tx + 282
+  bellek_yaz8(o, 53)
+  bellek_yaz8(o + 1, 1)
+  bellek_yaz8(o + 2, tur)
+  o = o + 3
+  if tur == 3
+    bellek_yaz8(o, 50)
+    bellek_yaz8(o + 1, 4)
+    i = 0
+    while i < 4
+      bellek_yaz8(o + 2 + i, bellek_oku8(istenen + i))
+      i = i + 1
+    end
+    o = o + 6
+    bellek_yaz8(o, 54)
+    bellek_yaz8(o + 1, 4)
+    i = 0
+    while i < 4
+      bellek_yaz8(o + 2 + i, bellek_oku8(sunucu + i))
+      i = i + 1
+    end
+    o = o + 6
+  end
+  bellek_yaz8(o, 55)
+  bellek_yaz8(o + 1, 3)
+  bellek_yaz8(o + 2, 1)
+  bellek_yaz8(o + 3, 3)
+  bellek_yaz8(o + 4, 6)
+  bellek_yaz8(o + 5, 255)
+  o = o + 6
+  değişken yayin = ayir(8)
+  değişken sifir = ayir(8)
+  if yayin != 0 and sifir != 0
+    i = 0
+    while i < 8
+      bellek_yaz8(yayin + i, 255)
+      bellek_yaz8(sifir + i, 0)
+      i = i + 1
+    end
+    udp_yolla(tx, yayin, sifir, yayin, 68, 67, o - (tx + 42))
+  end
+  birak(yayin)
+  birak(sifir)
+end
+
+# Gelen DHCP yanıtını (op 2, bizim xid) çözer: durum[0..3] yiaddr, [4..7] yönlendirici, [8..11] DNS, [12..15] sunucu; ileti türünü (yoksa 0) döndürür.
+fn dhcp_coz(rx: tam, durum: tam): tam
+  if g16(rx, 12) != 0x0800 or bellek_oku8(rx + 23) != 17 or g16(rx, 36) != 68 or bellek_oku8(rx + 42) != 2 or g16(rx, 46) != 0x4341 or g16(rx, 48) != 0x4E31
+    return 0
+  end
+  değişken i = 0
+  while i < 4
+    bellek_yaz8(durum + i, bellek_oku8(rx + 58 + i))
+    i = i + 1
+  end
+  değişken o = rx + 282
+  değişken tur = 0
+  while bellek_oku8(o) != 255 and o < rx + 500
+    değişken kod = bellek_oku8(o)
+    değişken uz = bellek_oku8(o + 1)
+    if kod == 53
+      tur = bellek_oku8(o + 2)
+    end
+    if kod == 3 or kod == 6 or kod == 54
+      değişken yer = 4
+      if kod == 6
+        yer = 8
+      end
+      if kod == 54
+        yer = 12
+      end
+      i = 0
+      while i < 4
+        bellek_yaz8(durum + yer + i, bellek_oku8(o + 2 + i))
+        i = i + 1
+      end
+    end
+    o = o + 2 + uz
+  end
+  return tur
+end
+
+# 1: adres alındı, 0: sunucu yanıtlamadı.
+fn dhcp_al(tx: tam, rx: tam): tam
+  değişken durum = ayir(32)
+  if durum == 0
+    return 0
+  end
+  dhcp_yolla(tx, 1, durum, durum)
+  değişken t0 = ag_ms()
+  değişken tur = 0
+  while ag_ms() - t0 < 3000 and tur != 2
+    değişken n = ag_al(rx)
+    if n > 0
+      tur = dhcp_coz(rx, durum)
+    end
+  end
+  if tur != 2
+    birak(durum)
+    return 0
+  end
+  dhcp_yolla(tx, 3, durum, durum + 12)
+  t0 = ag_ms()
+  tur = 0
+  while ag_ms() - t0 < 3000 and tur != 5
+    değişken n2 = ag_al(rx)
+    if n2 > 0
+      tur = dhcp_coz(rx, durum)
+    end
+  end
+  değişken sonuc = 0
+  if tur == 5
+    değişken i = 0
+    while i < 4
+      bellek_yaz8(AG_IP + i, bellek_oku8(durum + i))
+      bellek_yaz8(AG_GECIT + i, bellek_oku8(durum + 4 + i))
+      bellek_yaz8(AG_DNS + i, bellek_oku8(durum + 8 + i))
+      i = i + 1
+    end
+    sonuc = 1
+  end
+  birak(durum)
+  return sonuc
+end
+
+# ---- TCP istemcisi ve HTTP (1.9.0, karar 0078) ----
+# Tek bağlantı, yeniden gönderme yok (kayıp paket zaman aşımına düşer), sıra dışı paket atılır ve yeniden onaylanır.
+let AG_YEREL = 0xC123
+let AG_CIKTI_N = 0x1320
+let AG_CIKTI_EN = 65536
+
+fn g32(buf: tam, o: tam): tam
+  return g16(buf, o) * 65536 + g16(buf, o + 2)
+end
+
+fn p32(buf: tam, o: tam, v: tam)
+  değişken w = bit_ve(v, 0xFFFFFFFF)
+  p16(buf, o, sağa_kaydır(w, 16))
+  p16(buf, o + 2, bit_ve(w, 0xFFFF))
+end
+
+# tx+54'te n baytlık veri hazırken TCP/IPv4 çerçevesi kurup yollar.
+fn tcp_yolla(tx: tam, mac: tam, dst: tam, sport: tam, dport: tam, seq: tam, ack: tam, bayrak: tam, n: tam)
+  eth_baslik(tx, mac, 0x0800)
+  bellek_yaz8(tx + 14, 0x45)
+  bellek_yaz8(tx + 15, 0)
+  p16(tx, 16, 40 + n)
+  p16(tx, 18, 0x2222)
+  p16(tx, 20, 0)
+  bellek_yaz8(tx + 22, 64)
+  bellek_yaz8(tx + 23, 6)
+  p16(tx, 24, 0)
+  değişken i = 0
+  while i < 4
+    bellek_yaz8(tx + 26 + i, bellek_oku8(AG_IP + i))
+    bellek_yaz8(tx + 30 + i, bellek_oku8(dst + i))
+    i = i + 1
+  end
+  p16(tx, 24, sağlama(tx, 14, 20))
+  p16(tx, 34, sport)
+  p16(tx, 36, dport)
+  p32(tx, 38, seq)
+  p32(tx, 42, ack)
+  bellek_yaz8(tx + 46, 0x50)
+  bellek_yaz8(tx + 47, bayrak)
+  p16(tx, 48, 8192)
+  p16(tx, 50, 0)
+  p16(tx, 52, 0)
+  bellek_yaz8(tx + 54 + n, 0)
+  değişken s = 6 + 20 + n
+  i = 0
+  while i < 4
+    s = s + g16(tx, 26 + i * 2)
+    i = i + 1
+  end
+  i = 0
+  while i < 20 + n
+    s = s + g16(tx, 34 + i)
+    i = i + 2
+  end
+  while s > 65535
+    s = bit_ve(s, 65535) + sağa_kaydır(s, 16)
+  end
+  p16(tx, 50, bit_ve(0xFFFF - s, 0xFFFF))
+  ag_gonder(tx, 54 + n)
+end
+
+# Gelen çerçeve bu bağlantının TCP segmentiyse 1.
+fn tcp_bizim(rx: tam, kaynak: tam, dport: tam): mantıksal
+  return g16(rx, 12) == 0x0800 and bellek_oku8(rx + 23) == 6 and ip_ayni(rx + 26, kaynak) and g16(rx, 34) == dport and g16(rx, 36) == AG_YEREL
+end
+
+# s metnini adrese yazar, uzunluğu döndürür.
+fn metin_yaz_bellege(adres: tam, s: metin): tam
+  değişken k = 0
+  while k < bayt_say(s)
+    bellek_yaz8(adres + k, bayt_al(s, k))
+    k = k + 1
+  end
+  return k
+end
+
+# ip'ye bağlanır, "GET yol" ister ve yanıtı (başlıklar dahil) konsola yazar. yol/host: bellekte bayt dizileri.
+# Dönüş: 0 tamam (yanıt alındı), 1 arp yok, 2 bağlanılamadı, 3 yanıt yok.
+fn http_al(ip: tam, port: tam, host: tam, host_n: tam, yol: tam, yol_n: tam, tx: tam, rx: tam, cikti: tam): tam
+  değişken mac = ayir(8)
+  değişken yol_ip = ip
+  if mac == 0
+    return 1
+  end
+  if bellek_oku8(ip) != bellek_oku8(AG_IP) or bellek_oku8(ip + 1) != bellek_oku8(AG_IP + 1) or bellek_oku8(ip + 2) != bellek_oku8(AG_IP + 2)
+    yol_ip = AG_GECIT
+  end
+  if arp_coz(yol_ip, mac, tx, rx) == 0
+    birak(mac)
+    return 1
+  end
+  değişken benim = 1000
+  tcp_yolla(tx, mac, ip, AG_YEREL, port, benim, 0, 0x02, 0)
+  değişken t0 = ag_ms()
+  değişken onun = 0
+  değişken baglandi = 0
+  while baglandi == 0 and ag_ms() - t0 < 3000
+    değişken n = ag_al(rx)
+    if n > 0
+      arp_yanitla(rx, tx)
+      if tcp_bizim(rx, ip, port) and bit_ve(bellek_oku8(rx + 47), 0x12) == 0x12 and g32(rx, 42) == benim + 1
+        onun = bit_ve(g32(rx, 38) + 1, 0xFFFFFFFF)
+        baglandi = 1
+      end
+    end
+  end
+  if baglandi == 0
+    birak(mac)
+    return 2
+  end
+  benim = benim + 1
+  tcp_yolla(tx, mac, ip, AG_YEREL, port, benim, onun, 0x10, 0)
+  # istek: GET yol HTTP/1.0 \r\n Host: host \r\n Baglanti kapansin \r\n\r\n
+  değişken p = tx + 54
+  p = p + metin_yaz_bellege(p, "GET ")
+  değişken k = 0
+  while k < yol_n
+    bellek_yaz8(p + k, bellek_oku8(yol + k))
+    k = k + 1
+  end
+  p = p + yol_n
+  p = p + metin_yaz_bellege(p, " HTTP/1.0")
+  bellek_yaz8(p, 13)
+  bellek_yaz8(p + 1, 10)
+  p = p + 2
+  p = p + metin_yaz_bellege(p, "Host: ")
+  k = 0
+  while k < host_n
+    bellek_yaz8(p + k, bellek_oku8(host + k))
+    k = k + 1
+  end
+  p = p + host_n
+  bellek_yaz8(p, 13)
+  bellek_yaz8(p + 1, 10)
+  bellek_yaz8(p + 2, 13)
+  bellek_yaz8(p + 3, 10)
+  p = p + 4
+  değişken uz = p - (tx + 54)
+  tcp_yolla(tx, mac, ip, AG_YEREL, port, benim, onun, 0x18, uz)
+  benim = benim + uz
+  t0 = ag_ms()
+  değişken bitti = 0
+  değişken alinan = 0
+  while bitti == 0 and ag_ms() - t0 < 4000 and alinan < 65536
+    değişken m = ag_al(rx)
+    if m > 0
+      arp_yanitla(rx, tx)
+      if tcp_bizim(rx, ip, port)
+        t0 = ag_ms()
+        değişken bas = 34 + sağa_kaydır(bellek_oku8(rx + 46), 4) * 4
+        değişken veri_n = 14 + g16(rx, 16) - bas
+        if bit_ve(bellek_oku8(rx + 47), 0x04) != 0
+          bitti = 1
+        değilse
+          if g32(rx, 38) == onun
+            k = 0
+            while k < veri_n
+              bellek_yaz8(cikti + alinan + k, bellek_oku8(rx + bas + k))
+              k = k + 1
+            end
+            onun = bit_ve(onun + veri_n, 0xFFFFFFFF)
+            alinan = alinan + veri_n
+            if bit_ve(bellek_oku8(rx + 47), 0x01) != 0
+              onun = bit_ve(onun + 1, 0xFFFFFFFF)
+              bitti = 1
+            end
+            tcp_yolla(tx, mac, ip, AG_YEREL, port, benim, onun, 0x10, 0)
+          değilse
+            tcp_yolla(tx, mac, ip, AG_YEREL, port, benim, onun, 0x10, 0)
+          end
+        end
+      end
+    end
+  end
+  if bitti == 1
+    tcp_yolla(tx, mac, ip, AG_YEREL, port, benim, onun, 0x11, 0)
+  end
+  birak(mac)
+  bellek_yaz32(AG_CIKTI_N, alinan)
+  if alinan == 0
+    return 3
+  end
+  return 0
+end
+
+# Ağ yerleşiği ve komutu için tek giriş: ad (IP ya da DNS adı) ve yol bellekte bayt dizisi; yanıt cikti'ya (en çok
+# AG_CIKTI_EN bayt) yazılır, uzunluğu AG_CIKTI_N'de. Dönüş: 0 tamam, 1 arp yok, 2 bağlanılamadı, 3 yanıt yok,
+# 4 ad çözülemedi, 5 ağ kartı yok, 6 bellek yok.
+fn ag_indir(ad: tam, ad_n: tam, yol: tam, yol_n: tam, cikti: tam): tam
+  bellek_yaz32(AG_CIKTI_N, 0)
+  if ag_hazirla() != 0
+    return 5
+  end
+  değişken tx = ayir(2048)
+  değişken rx = ayir(2048)
+  değişken ip = ayir(8)
+  değişken sonuc = 6
+  if tx != 0 and rx != 0 and ip != 0
+    değişken bulundu = ip_oku_bellek(ad, ad_n, ip)
+    if bulundu == false
+      bulundu = dns_coz(ad, ad_n, ip, tx, rx) == 1
+    end
+    if bulundu == false
+      sonuc = 4
+    değilse
+      sonuc = http_al(ip, 80, ad, ad_n, yol, yol_n, tx, rx, cikti)
+    end
+  end
+  if tx != 0
+    birak(tx)
+  end
+  if rx != 0
+    birak(rx)
+  end
+  if ip != 0
+    birak(ip)
+  end
+  return sonuc
+end
+
+# "A.B.C.D" (bellekte) -> 4 bayt; geçerliyse doğru.
+fn ip_oku_bellek(a: tam, n: tam, hedef: tam): mantıksal
+  değişken i = 0
+  değişken k = 0
+  while k < 4
+    değişken v = 0
+    değişken say = 0
+    while i < n and bellek_oku8(a + i) >= 48 and bellek_oku8(a + i) <= 57
+      v = v * 10 + bellek_oku8(a + i) - 48
+      say = say + 1
+      i = i + 1
+    end
+    if say == 0 or v > 255
+      return false
+    end
+    bellek_yaz8(hedef + k, v)
+    k = k + 1
+    if k < 4
+      if i >= n or bellek_oku8(a + i) != 46
+        return false
+      end
+      i = i + 1
+    end
+  end
+  return i == n
+end
+
+# Yanıtta "\r\n\r\n"den sonraki gövdenin başlangıç konumu (bulunamazsa 0).
+fn http_govde(cikti: tam, n: tam): tam
+  değişken i = 0
+  while i + 3 < n
+    if bellek_oku8(cikti + i) == 13 and bellek_oku8(cikti + i + 1) == 10 and bellek_oku8(cikti + i + 2) == 13 and bellek_oku8(cikti + i + 3) == 10
+      return i + 4
+    end
+    i = i + 1
+  end
+  return 0
+end

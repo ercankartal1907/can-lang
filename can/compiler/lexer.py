@@ -24,13 +24,14 @@ KEYWORDS = {
     "return": "RETURN", "döndür": "RETURN",
     "end": "END", "son": "END",
     "null": "NULL", "boş": "NULL",
+    "record": "RECORD", "kayıt": "RECORD",
 }
 
 TOKEN_RE = re.compile(
     r'(?P<SPACE>\s+)|(?P<COMMENT>\#.*)|'
     r'(?P<STRING>"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\')|'
-    r'(?P<NUMBER>\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|'
-    r'(?P<OP>==|!=|<=|>=|[+\-*/%<>=(),:\[\]])|'
+    r'(?P<NUMBER>0[xX][0-9a-fA-F]+|0[bB][01]+|\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)|'
+    r'(?P<OP>==|!=|<=|>=|[+\-*/%<>=(),:.\[\]{}])|'
     r'(?P<IDENT>[^\W\d]\w*)|(?P<BAD>.)',
     re.UNICODE
 )
@@ -71,7 +72,10 @@ def lex(source: str, policy=None) -> List[Token]:
             if len(value) > 1300:
                 raise CANError(f"{line}. satır: Sayısal sabit güvenlik sınırını aştı.")
             try:
-                tokens.append(Token("NUMBER", float(value) if ("." in value or "e" in value.lower()) else int(value), line))
+                if value[:2] in ("0x", "0X", "0b", "0B"):          # 0.92.0: hexadecimal and binary integers
+                    tokens.append(Token("NUMBER", int(value, 0), line))
+                else:
+                    tokens.append(Token("NUMBER", float(value) if ("." in value or "e" in value.lower()) else int(value), line))
             except ValueError as ex:
                 raise CANError(f"{line}. satır: Geçersiz sayısal sabit.") from ex
         elif kind == "IDENT":

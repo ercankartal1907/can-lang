@@ -113,6 +113,7 @@ class SandboxFileSystem:
     def list_directory(self, name: str = ".") -> list[str]:
         self._require("filesystem.list")
         if name in ("", "."):
+            self.root.mkdir(parents=True, exist_ok=True)  # 2.10.1: an empty, not yet created sandbox lists as empty
             path = self.root
         else:
             path = self._resolve(name, must_exist=True)

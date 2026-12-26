@@ -1,13 +1,11 @@
-"""AST -> CAN IR lowering with type checking (CAN 0.23.0).
+"""AST -> CAN IR lowering with type checking (CAN 0.101.0).
 
-Supported subset. Anything else raises LowerError:
-- top-level `fn` definitions only. Every parameter needs a type. A return type is
-  needed unless the function returns nothing.
-- types: int/tam and float/ondalık (64-bit), bool/mantıksal
-- let (optional type), assignment, if/else, while, return, calls to typed functions
-- + - * (same numeric type), % (int), / (float), comparisons, and/or/not
-- yazdır/print of int, float or bool. Lowers to the `console.print` system call,
-  which needs the `console.write` capability. The lowered module declares it.
+Almost the whole language lowers: typed functions, closures and function values, records, lists (also of
+records and lists), maps, results, text and its functions, fixed-width integers, input and file calls as
+system calls, modules, and top-level code (as `__can_toplevel__`). What does not lower raises LowerError,
+and `--engine auto` then runs the program on the interpreter. See ROADMAP.md and BUILD_STATUS.md for the
+cases that still fall back (an untyped variable that changes type, a `hata(...)` whose `sonuç[T]` cannot be
+taken from its context).
 
 Semantics notes:
 - Variables become SSA values. Branch joins and loop headers use `phi`.
@@ -15,7 +13,6 @@ Semantics notes:
   function (which may print) short-circuit with control flow, like the interpreter.
 - Integer division `/` on ints is rejected here. The interpreter returns a float
   for that case, so the two would disagree.
-- text, lists, builtins and top-level code are not in the IR subset yet.
 - A name declared inside a nested block may not shadow an outer name.
 """
 from __future__ import annotations
@@ -24,15 +21,15 @@ from dataclasses import dataclass
 
 from .errors import CANError, located
 from .ir.core import (
-    TERMINATORS, BlockRef, CANBasicBlock, CANFunction, CANInstruction, CANModule,
-    CANType, FuncRef, Literal, SysRef, TypeKind, TypeOperand, VarRef,
+    FIXED_INTS, TERMINATORS, BlockRef, CANBasicBlock, CANFunction, CANInstruction, CANModule,
+    CANType, FuncRef, Literal, SysRef, TypeKind, TypeOperand, VarRef, int_type_name, is_fixed,
 )
 from .ir.syscalls import SYSCALLS
 from .ir.validate import validate_module
 from .compiler.ast import Stmt
 from .compiler.lexer import lex
 from .compiler.parser import Parser
-from .rules import BUILTINS, RuleError, binary_type, builtin_type, unary_type
+from .rules import BIT_FUNCS, BUILTINS, HARDWARE_FUNCS, LIST_FUNCS, MAP_FUNCS, RESULT_FUNCS, RuleError, binary_type, builtin_type, result_type, unary_type
 
 
 class LowerError(CANError):
@@ -43,40 +40,92 @@ INT = CANType(TypeKind.INT, "", 64, True)
 FLOAT = CANType(TypeKind.FLOAT, "", 64, True)
 TEXT = CANType(TypeKind.STRING)
 _TYPE_NAMES_OUT = {TypeKind.INT: "int", TypeKind.FLOAT: "float", TypeKind.BOOL: "bool",
-                   TypeKind.STRING: "text", TypeKind.ARRAY: "list"}
+                   TypeKind.STRING: "text", TypeKind.ARRAY: "list", TypeKind.RESULT: "result",
+                   TypeKind.MAP: "map"}
 BOOL = CANType(TypeKind.BOOL)
 VOID = CANType(TypeKind.VOID)
-_ELEMENT_TYPES = (INT, FLOAT, BOOL, TEXT)
+_FIXED = {_n: CANType(TypeKind.INT, "", _b, _s) for _n, (_b, _s) in FIXED_INTS.items()}
+_ELEMENT_TYPES = (INT, FLOAT, BOOL, TEXT) + tuple(_FIXED.values())
 
 _TYPE_NAMES = {
     "int": INT, "tam": INT, "integer": INT,
     "float": FLOAT, "ondalık": FLOAT, "decimal": FLOAT,
     "bool": BOOL, "boolean": BOOL, "mantıksal": BOOL,
     "text": TEXT, "metin": TEXT, "string": TEXT,
+    **_FIXED,
 }
 _ARITH_OPS = {"+": "add", "-": "sub", "*": "mul"}
 _CMP_OPS = {"<": "lt", "<=": "le", ">": "gt", ">=": "ge"}
 _EQ_OPS = {"==": "eq", "!=": "ne"}
 
 
+_RECORDS: dict = {}  # name -> struct type, filled while a program is lowered (0.77.0, decision 0019)
+
+
+def _record_types(stmts) -> dict:
+    """The struct type of every record declared at the top level. Field types may name earlier records."""
+    from .records import collect_records
+    try:
+        declared = collect_records(stmts)
+    except CANError as ex:
+        raise LowerError(str(ex)) from ex
+    for name, fields in declared.items():
+        _RECORDS[name] = CANType(TypeKind.STRUCT, name=name,
+                                 fields=tuple((f, _resolve(t, f"{name}.{f}")) for f, t in fields))
+    return dict(_RECORDS)
+
+
 def _resolve(name: str, where: str) -> CANType:
+    if name in _RECORDS:
+        return _RECORDS[name]
     if name.startswith("işlev("):
         from .rules import parse_function_type
         params, ret = parse_function_type(name)
         return CANType(TypeKind.FUNCTION, signature=(tuple(_resolve(p, where) for p in params),
                                                       _resolve(ret, where)))
+    if name.startswith("sonuç[") and name.endswith("]"):
+        element = _TYPE_NAMES.get(name[len("sonuç["):-1].lower())
+        if element is None or element not in _ELEMENT_TYPES:
+            raise LowerError(f"{where}: IR bu sonuç değeri türünü desteklemiyor: {name}")
+        return CANType(TypeKind.RESULT, element=element)
+    if name.startswith("sözlük[") and name.endswith("]"):
+        from .rules import split_top_level
+        parts = split_top_level(name[len("sözlük["):-1])
+        if len(parts) != 2:
+            raise LowerError(f"{where}: sözlük türü sözlük[anahtar, değer] biçiminde olmalı: {name}")
+        key, value = _resolve(parts[0], where), _resolve(parts[1], where)
+        if key.kind not in (TypeKind.INT, TypeKind.STRING):
+            raise LowerError(f"{where}: sözlük anahtarı yalnızca tam sayı veya metin olabilir: {parts[0]}")
+        if value.kind not in (TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING, TypeKind.ARRAY,
+                              TypeKind.STRUCT, TypeKind.MAP):
+            raise LowerError(f"{where}: IR bu sözlük değeri türünü desteklemiyor: {parts[1]}")
+        return CANType(TypeKind.MAP, element=value, key=key)
     if "[" in name:
         base, _, rest = name.partition("[")
         if base.lower() not in ("liste", "list") or not rest.endswith("]"):
             raise LowerError(f"{where}: IR bu türü desteklemiyor: {name}")
-        element = _TYPE_NAMES.get(rest[:-1].lower())
-        if element is None or element not in _ELEMENT_TYPES:
-            raise LowerError(f"{where}: IR bu liste elemanı türünü desteklemiyor: {rest[:-1]}")
+        inner = rest[:-1]
+        if inner.lower() in ("liste", "list"):
+            raise LowerError(f"{where}: liste elemanının türü yazılmalı: {name}")
+        element = _resolve(inner, where)
+        if element.kind not in (TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING,
+                                TypeKind.ARRAY, TypeKind.STRUCT, TypeKind.MAP):
+            raise LowerError(f"{where}: IR bu liste elemanı türünü desteklemiyor: {inner}")
         return CANType(TypeKind.ARRAY, element=element)
     ctype = _TYPE_NAMES.get(name.lower())
     if ctype is None:
         raise LowerError(f"{where}: IR bu türü desteklemiyor: {name}")
     return ctype
+
+
+def _field_of(rtype, field: str) -> CANType:
+    """The type of a record's field, or a LowerError."""
+    if rtype is None or rtype.kind is not TypeKind.STRUCT:
+        raise LowerError("alan erişimi yalnızca kayıt üzerinde.")
+    for name, ftype in rtype.fields:
+        if name == field:
+            return ftype
+    raise LowerError(f"{rtype.name} kaydında '{field}' alanı yok.")
 
 
 @dataclass(frozen=True)
@@ -100,6 +149,17 @@ def lower_statements(stmts: list, module_name: str = "main") -> CANModule:
     Top-level statements become the function TOPLEVEL (no parameters, no result).
     Run it with IREvaluator(module, ...).call(TOPLEVEL, []).
     """
+    saved = dict(_RECORDS)
+    _RECORDS.clear()
+    try:
+        _record_types(stmts)
+        return _lower_statements(stmts, module_name)
+    finally:
+        _RECORDS.clear()
+        _RECORDS.update(saved)
+
+
+def _lower_statements(stmts: list, module_name: str) -> CANModule:
     used_caps: set[str] = set()
     from .infer import infer_signatures  # local import: infer.py uses this module's types
     inferred = infer_signatures(stmts)
@@ -134,7 +194,8 @@ def lower_statements(stmts: list, module_name: str = "main") -> CANModule:
     from .typecheck import typecheck  # AST type check first: errors come with positions
     typecheck(stmts, signatures)
     lifted: list = []
-    functions = [_FunctionLowerer(stmt, signatures, used_caps, lifted=lifted).lower()
+    constants = _constants(stmts)
+    functions = [_FunctionLowerer(stmt, signatures, used_caps, lifted=lifted, constants=constants).lower()
                  for stmt in stmts if stmt.kind == "fn"]
     toplevel = Stmt("fn", name=TOPLEVEL, params=[], param_types=[], body=stmts, return_type=None)
     functions.append(_FunctionLowerer(toplevel, signatures, used_caps, visible=set(), lifted=lifted).lower())
@@ -144,18 +205,49 @@ def lower_statements(stmts: list, module_name: str = "main") -> CANModule:
     return module
 
 
+def _constants(stmts: list) -> dict:
+    """Top-level `let` names bound once to a literal and never assigned: functions may read them (decision 0035).
+
+    The value is inlined at every use, so there is no global state in the IR."""
+    from .runtime import _names
+    top = [s for s in stmts if s.kind != "fn"]
+    written = _names(top, {"assign", "index_assign", "field_assign"})
+    counts: dict = {}
+    def count(block):
+        for t in block:
+            if t.kind == "let": counts[t.name] = counts.get(t.name, 0) + 1
+            if t.kind != "fn":
+                for sub in (t.body, t.otherwise):
+                    if sub: count(sub)
+    count(top)
+    found = {}
+    for s in top:
+        if s.kind != "let" or s.name in written or counts[s.name] != 1:
+            continue
+        e = s.expr
+        if e.kind == "unary" and e.left.kind == "literal" and isinstance(e.left.value, (int, float)) \
+                and not isinstance(e.left.value, bool):
+            ok = True
+        else:
+            ok = e.kind == "literal"
+        if ok and s.declared_type is None:
+            found[s.name] = e
+    return found
+
+
 def _has_call(e) -> bool:
     if e.kind == "call":
         return True
     if e.kind == "binary":
         return _has_call(e.left) or _has_call(e.right)
-    if e.kind == "unary":
+    if e.kind in ("unary", "field"):
         return _has_call(e.left)
     return False
 
 
 class _FunctionLowerer:
-    def __init__(self, stmt, signatures, used_caps, visible=None, lifted=None):
+    def __init__(self, stmt, signatures, used_caps, visible=None, lifted=None, constants=None):
+        self.constants = constants or {}
         # visible: for top-level code, the function names defined so far (None = all)
         self.visible = visible
         self.used_caps = used_caps
@@ -247,6 +339,10 @@ class _FunctionLowerer:
             self.assign(s)
         elif s.kind == "index_assign":
             self.index_assign(s)
+        elif s.kind == "field_assign":
+            self.field_assign(s)
+        elif s.kind == "record":
+            pass  # declared before lowering starts (see _record_types)
         elif s.kind == "if":
             self.if_stmt(s)
         elif s.kind == "while":
@@ -273,20 +369,22 @@ class _FunctionLowerer:
 
     def print_stmt(self, s) -> None:
         value, ctype = self.expr(s.expr)
-        if ctype.kind not in (TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING, TypeKind.ARRAY):
-            raise LowerError("yazdır yalnızca tam sayı, ondalık, mantıksal, metin ve liste değerleri yazdırır.")
+        if ctype.kind not in (TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING, TypeKind.ARRAY,
+                              TypeKind.STRUCT, TypeKind.RESULT, TypeKind.MAP):
+            raise LowerError("yazdır yalnızca tam sayı, ondalık, mantıksal, metin, liste ve kayıt değerleri yazdırır.")
         self.used_caps.add("console.write")
         self.emit("syscall", [SysRef("console.print"), value])
 
     def let(self, s) -> None:
         if self.depth > 0 and s.name in self.env:
             raise LowerError(f"{s.name}: iç blokta dış değişkeni gölgelemek desteklenmiyor.")
-        value, ctype = self.expr(s.expr)
-        if s.declared_type is not None and s.declared_type.lower() in ("liste", "list"):
+        bare_list = s.declared_type is not None and s.declared_type.lower() in ("liste", "list")
+        declared = _resolve(s.declared_type, s.name) if s.declared_type is not None and not bare_list else None
+        value, ctype = self.expr_as(s.expr, declared)
+        if bare_list:
             if ctype.kind is not TypeKind.ARRAY:
                 raise LowerError(f"{s.name}: liste bekleniyor, {ctype.kind.value} verildi.")
         elif s.declared_type is not None:
-            declared = _resolve(s.declared_type, s.name)
             if declared != ctype:
                 raise LowerError(f"{s.name}: {s.declared_type} bekleniyor, {ctype.kind.value} verildi.")
         self.env[s.name] = (self.materialize(value, ctype), ctype)
@@ -295,7 +393,7 @@ class _FunctionLowerer:
         if s.name not in self.env:
             raise LowerError(f"Tanımsız değişkene atama: {s.name}")
         _, expected = self.env[s.name]
-        value, ctype = self.expr(s.expr)
+        value, ctype = self.expr_as(s.expr, expected)
         if ctype != expected:
             raise LowerError(f"{s.name}: atanan değer türü {ctype.kind.value}, değişken {expected.kind.value}.")
         self.env[s.name] = (self.materialize(value, ctype), ctype)
@@ -304,6 +402,17 @@ class _FunctionLowerer:
         if s.name not in self.env:
             raise LowerError(f"Tanımsız değişkene atama: {s.name}")
         container, ctype = self.env[s.name]
+        if ctype.kind is TypeKind.MAP:
+            index, itype = self.expr(s.index)
+            value, vtype = self.expr_as(s.expr, ctype.element)
+            if itype != ctype.key:
+                raise LowerError("anahtar türü sözlüğün anahtar türüyle uyuşmuyor.")
+            if vtype != ctype.element:
+                raise LowerError("atanan değer sözlüğün değer türüyle uyuşmuyor.")
+            result = self.fresh("m")
+            self.emit("map_set", [container, index, value], result)
+            self.env[s.name] = (VarRef(result), ctype)
+            return
         if ctype.kind is not TypeKind.ARRAY:
             raise LowerError("indeks ataması yalnızca liste üzerinde.")
         index, itype = self.expr(s.index)
@@ -316,10 +425,29 @@ class _FunctionLowerer:
         self.emit("list_set", [container, index, value], result)
         self.env[s.name] = (VarRef(result), ctype)
 
+    def field_assign(self, s) -> None:
+        if s.name not in self.env:
+            raise LowerError(f"Tanımsız değişkene atama: {s.name}")
+        record, rtype = self.env[s.name]
+        value, vtype = self.expr(s.expr)
+        self.env[s.name] = (self.set_path(record, rtype, list(s.index), value, vtype), rtype)
+
+    def set_path(self, record, rtype, path, value, vtype):
+        """`record` with the field at `path` replaced: one record_set per level, innermost first."""
+        ftype = _field_of(rtype, path[0])
+        if len(path) > 1:
+            inner = self.temp("record_get", [record, Literal(TEXT, path[0])], ftype)[0]
+            value = self.set_path(inner, ftype, path[1:], value, vtype)
+        elif vtype != ftype:
+            raise LowerError(f"{rtype.name}.{path[0]}: atanan değer türü {vtype.kind.value}, alan {ftype.kind.value}.")
+        result = self.fresh("r")
+        self.emit("record_set", [record, Literal(TEXT, path[0]), value], result)
+        return VarRef(result)
+
     def return_stmt(self, s) -> None:
         if self.sig.ret.kind is TypeKind.VOID:
             raise LowerError(f"{self.name}: dönüş türü yok; değer döndürülemez.")
-        value, ctype = self.expr(s.expr)
+        value, ctype = self.expr_as(s.expr, self.sig.ret)
         if ctype != self.sig.ret:
             raise LowerError(f"{self.name}: dönüş değeri {ctype.kind.value}, beklenen {self.sig.ret.kind.value}.")
         self.emit("return", [value])
@@ -438,7 +566,7 @@ class _FunctionLowerer:
         if s.return_type is None or any(t is None for t in s.param_types):
             raise LowerError(f"{s.name}: iç fonksiyonun tüm tipleri bildirilmeli.")
         from .runtime import _names  # the same rule the interpreter applies (0006)
-        written = _names(s.body, {"assign", "index_assign"}) - set(s.params) - _names(s.body, {"let"})
+        written = _names(s.body, {"assign", "index_assign", "field_assign"}) - set(s.params) - _names(s.body, {"let"})
         for name in sorted(written):
             if name in self.env:
                 raise LowerError(f"{s.name}: kapanış dışarıdaki değişkeni değiştiremez: {name}")
@@ -481,6 +609,61 @@ class _FunctionLowerer:
                 raise LowerError(message) from ex
             raise
 
+    def expr_as(self, e, expected):
+        """Like expr, but `hata(...)` takes its result type from `expected` (decision 0020)."""
+        if e.kind == "call" and RESULT_FUNCS.get(e.value) == "hata":
+            try:
+                return self.result_call(e, expected)
+            except LowerError as ex:
+                message = located(str(ex), e.line, e.col)
+                if message != str(ex):
+                    raise LowerError(message) from ex
+                raise
+        if e.kind == "map" and not e.args:
+            if expected is None or expected.kind is not TypeKind.MAP:
+                raise LowerError("boş sözlük için tür gerekli (return, bildirilmiş let, atama ya da argüman bağlamında).")
+            return self.temp("map_make", [TypeOperand(expected)], expected)
+        return self.expr(e)
+
+    def map_literal(self, e):
+        if not e.args:
+            raise LowerError("boş sözlük için tür gerekli (return, bildirilmiş let, atama ya da argüman bağlamında).")
+        flat, key_type, value_type = [], None, None
+        for index in range(0, len(e.args), 2):
+            key, kt = self.expr(e.args[index])
+            value, vt = self.expr(e.args[index + 1])
+            if kt.kind not in (TypeKind.INT, TypeKind.STRING):
+                raise LowerError("sözlük anahtarı yalnızca tam sayı veya metin olabilir.")
+            if vt.kind not in (TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING, TypeKind.ARRAY,
+                               TypeKind.STRUCT, TypeKind.MAP):
+                raise LowerError("sözlük değeri yalnızca tam sayı, ondalık, mantıksal, metin, liste, kayıt veya sözlük olabilir.")
+            if key_type is None:
+                key_type, value_type = kt, vt
+            elif kt != key_type or vt != value_type:
+                raise LowerError("sözlük anahtarlarının ve değerlerinin türleri aynı olmalı.")
+            flat += [key, value]
+        mtype = CANType(TypeKind.MAP, element=value_type, key=key_type)
+        return self.temp("map_make", [TypeOperand(mtype)] + flat, mtype)
+
+    def result_call(self, e, expected=None):
+        name = RESULT_FUNCS[e.value]
+        args = [self.expr(x) for x in e.args]
+        try:
+            rtype = result_type(name, [t for _, t in args])
+        except RuleError as ex:
+            raise LowerError(str(ex))
+        value = args[0][0]
+        if name == "tamam":
+            return self.temp("result_ok", [TypeOperand(rtype), value], rtype)
+        if name == "hata":
+            if expected is None or expected.kind is not TypeKind.RESULT:
+                raise LowerError("hata(...) için beklenen tür sonuç[T] olmalı "
+                                 "(return, bildirilmiş let, atama ya da argüman bağlamında).")
+            return self.temp("result_err", [TypeOperand(expected), value], expected)
+        opcode = {"başarılı": "result_is_ok", "değer": "result_value", "hata_metni": "result_error",
+                  "tam_dene": "try_int", "ondalık_dene": "try_float"}[name]
+        return self.temp(opcode, [value], rtype)
+
     def _expr(self, e):
         if e.kind == "literal":
             return self.literal(e.value)
@@ -491,6 +674,8 @@ class _FunctionLowerer:
                     raise LowerError(f"{e.value}: değer olarak kullanılmak için tüm tipler bildirilmeli.")
                 ftype = CANType(TypeKind.FUNCTION, signature=(sig.params, sig.ret))
                 return Literal(ftype, e.value), ftype
+            if e.value not in self.env and e.value in self.constants and self.name != TOPLEVEL:
+                return self._expr(self.constants[e.value])
             if e.value not in self.env:
                 raise LowerError(f"Tanımsız değişken: {e.value} (IR yalnızca yerel değişkenleri görür).")
             return self.env[e.value]
@@ -507,8 +692,13 @@ class _FunctionLowerer:
             return self.apply_value(value, ftype, e.args, allow_void=False, label="işlev")
         if e.kind == "list":
             return self.list_literal(e)
+        if e.kind == "map":
+            return self.map_literal(e)
         if e.kind == "index":
             return self.index_expr(e)
+        if e.kind == "field":
+            container, ctype = self.expr(e.left)
+            return self.temp("record_get", [container, Literal(TEXT, e.value)], _field_of(ctype, e.value))
         raise LowerError(f"IR'da desteklenmeyen ifade: {e.kind}")
 
     def list_literal(self, e):
@@ -517,8 +707,8 @@ class _FunctionLowerer:
         values, element = [], None
         for item in e.args:
             value, ctype = self.expr(item)
-            if ctype not in _ELEMENT_TYPES:
-                raise LowerError("liste elemanları yalnızca tam sayı, ondalık, mantıksal veya metin olabilir.")
+            if ctype not in _ELEMENT_TYPES and ctype.kind not in (TypeKind.ARRAY, TypeKind.STRUCT, TypeKind.MAP):
+                raise LowerError("liste elemanları yalnızca tam sayı, ondalık, mantıksal, metin, liste veya kayıt olabilir.")
             if element is None:
                 element = ctype
             elif ctype != element:
@@ -531,6 +721,10 @@ class _FunctionLowerer:
     def index_expr(self, e):
         container, ctype = self.expr(e.left)
         index, itype = self.expr(e.right)
+        if ctype.kind is TypeKind.MAP:
+            if itype != ctype.key:
+                raise LowerError("anahtar türü sözlüğün anahtar türüyle uyuşmuyor.")
+            return self.temp("map_get", [container, index], ctype.element)
         if ctype.kind not in (TypeKind.ARRAY, TypeKind.STRING):
             raise LowerError("indeksleme yalnızca liste ve metin üzerinde.")
         if itype != INT:
@@ -549,6 +743,13 @@ class _FunctionLowerer:
             return Literal(TEXT, value), TEXT
         raise LowerError("IR yalnızca tam sayı, ondalık, mantıksal ve metin sabitlerini destekler.")
 
+    def narrow(self, pair):
+        """After arithmetic on a fixed-width integer: trap when the result does not fit (decision 0021)."""
+        value, ctype = pair
+        if is_fixed(ctype):
+            return self.temp("int_cast", [TypeOperand(ctype), value], ctype)
+        return pair
+
     def unary(self, e):
         value, ctype = self.expr(e.left)
         try:
@@ -560,10 +761,10 @@ class _FunctionLowerer:
                 raise LowerError("'değil' yalnızca bool üzerinde.")
             return self.temp("not", [value], BOOL)
         if e.value == "-":
-            if ctype not in (INT, FLOAT):
+            if ctype.kind not in (TypeKind.INT, TypeKind.FLOAT):
                 raise LowerError("Eksi işareti yalnızca sayılar üzerinde.")
-            zero = Literal(ctype, 0 if ctype == INT else 0.0)
-            return self.temp("sub", [zero, value], ctype)
+            zero = Literal(ctype, 0 if ctype.kind is TypeKind.INT else 0.0)
+            return self.narrow(self.temp("sub", [zero, value], ctype))
         raise LowerError(f"Desteklenmeyen tekli operatör: {e.value}")
 
     def short_circuit(self, e):
@@ -610,31 +811,56 @@ class _FunctionLowerer:
         if op == "+" and lt == TEXT and rt == TEXT:
             return self.temp("add", [left, right], TEXT)
         if op in _ARITH_OPS:
-            if lt != rt or lt not in (INT, FLOAT):
+            if lt != rt or lt.kind not in (TypeKind.INT, TypeKind.FLOAT):
                 raise LowerError(f"'{op}': operand türleri aynı sayısal tür olmalı (metin için yalnızca +).")
-            return self.temp(_ARITH_OPS[op], [left, right], lt)
+            return self.narrow(self.temp(_ARITH_OPS[op], [left, right], lt))
         if op == "/":
             if lt != FLOAT or rt != FLOAT:
                 raise LowerError("'/' IR'da yalnızca ondalık sayılarda; tam sayılar için 'float' kullanın.")
             return self.temp("div", [left, right], FLOAT)
         if op == "%":
-            if lt != INT or rt != INT:
+            if lt != rt or lt.kind is not TypeKind.INT:
                 raise LowerError("'%' yalnızca tam sayılarda.")
-            return self.temp("mod", [left, right], INT)
+            return self.temp("mod", [left, right], lt)
         if op in _EQ_OPS:
             if lt != rt:
                 raise LowerError("Karşılaştırılan türler uyuşmuyor.")
             return self.temp(_EQ_OPS[op], [left, right], BOOL)
         if op in _CMP_OPS:
-            if lt != rt or lt not in (INT, FLOAT, TEXT):
+            if lt != rt or (lt.kind not in (TypeKind.INT, TypeKind.FLOAT) and lt != TEXT):
                 raise LowerError("Sıralama yalnızca aynı sayısal veya metin türünde.")
             return self.temp(_CMP_OPS[op], [left, right], BOOL)
         raise LowerError(f"Desteklenmeyen operatör: {op}")
 
+    def hardware_call(self, canonical, values, allow_void):
+        """Raw memory, I/O ports and byte-level text helpers (decision 0034): one system call each."""
+        spec = SYSCALLS[HARDWARE_FUNCS[canonical]]
+        if spec.capability is not None:
+            self.used_caps.add(spec.capability)
+        if spec.result is None:
+            if not allow_void:
+                raise LowerError(f"{canonical} değer döndürmüyor; ifadede kullanılamaz.")
+            self.emit("syscall", [SysRef(spec.name)] + values)
+            return None, VOID
+        name = self.fresh("sys")
+        self.emit("syscall", [SysRef(spec.name)] + values, name)
+        return VarRef(name), spec.result
+
     def builtin_emit(self, canonical, args, result):
         values = [v for v, _ in args]
         if canonical == "tür":  # the type is static, so the name folds to a constant
-            return Literal(TEXT, _TYPE_NAMES_OUT[args[0][1].kind]), TEXT
+            kind = args[0][1]
+            shown = (kind.name if kind.kind is TypeKind.STRUCT else
+                     int_type_name(kind) if is_fixed(kind) else _TYPE_NAMES_OUT[kind.kind])
+            return Literal(TEXT, shown), TEXT
+        if canonical in LIST_FUNCS:
+            return self.temp(LIST_FUNCS[canonical], values, result)
+        if canonical in MAP_FUNCS:
+            return self.temp(MAP_FUNCS[canonical], values, result)
+        if canonical in FIXED_INTS:
+            return self.temp("int_cast", [TypeOperand(result), values[0]], result)
+        if canonical in BIT_FUNCS:
+            return self.temp(BIT_FUNCS[canonical], [TypeOperand(args[0][1])] + values, args[0][1])
         if canonical == "uzunluk":
             return self.temp("len", values, INT)
         if canonical == "istem":  # prompt (console.write), then one line (console.read)
@@ -661,13 +887,26 @@ class _FunctionLowerer:
         if canonical in ("metin_yap", "tam_sayı", "ondalık_sayı"):
             opcode = {"metin_yap": "to_text", "tam_sayı": "to_int", "ondalık_sayı": "to_float"}[canonical]
             return self.temp(opcode, values, result)
-        syscall = {"dosya_oku": "fs.read", "dosya_yaz": "fs.write", "dizin_listele": "fs.list",
+        syscall = {"dosya_oku": "fs.read", "dosya_yaz": "fs.write", "dizin_listele": "fs.list", "web_al": "net.get", "simdi": "time.now",
                    "satır_oku": "console.read"}[canonical]
         spec = SYSCALLS[syscall]
-        self.used_caps.add(spec.capability)
+        if spec.capability is not None:
+            self.used_caps.add(spec.capability)
         name = self.fresh("sys")
         self.emit("syscall", [SysRef(spec.name)] + values, name)
         return VarRef(name), spec.result
+
+    def record_make(self, e):
+        rtype = _RECORDS[e.value]
+        if len(e.args) != len(rtype.fields):
+            raise LowerError(f"{e.value}: {len(rtype.fields)} alan bekleniyor.")
+        operands = [TypeOperand(rtype)]
+        for arg, (fname, ftype) in zip(e.args, rtype.fields):
+            value, ctype = self.expr_as(arg, ftype)
+            if ctype != ftype:
+                raise LowerError(f"{e.value}.{fname}: alan türü {ftype.kind.value}, verilen {ctype.kind.value}.")
+            operands.append(value)
+        return self.temp("record_make", operands, rtype)
 
     def call_value(self, e, allow_void: bool):
         value, ftype = self.env[e.value]
@@ -681,7 +920,7 @@ class _FunctionLowerer:
             raise LowerError(f"{label}: işlev {len(params)} argüman bekliyor.")
         operands = [value]
         for arg, expected in zip(arg_exprs, params):
-            operand, ctype = self.expr(arg)
+            operand, ctype = self.expr_as(arg, expected)
             if ctype != expected:
                 raise LowerError(f"{label}: argüman türü {ctype.kind.value}, beklenen {expected.kind.value}.")
             operands.append(operand)
@@ -695,13 +934,20 @@ class _FunctionLowerer:
         return VarRef(name), ret
 
     def call(self, e, allow_void: bool):
+        if e.value in RESULT_FUNCS:
+            return self.result_call(e)
         if e.value in BUILTINS:  # builtins win over user functions, as in the interpreter
             args = [self.expr(x) for x in e.args]
             try:
                 result = builtin_type(e.value, [t for _, t in args])
             except RuleError as ex:
                 raise LowerError(str(ex))
-            return self.builtin_emit(BUILTINS[e.value].canonical, args, result)
+            canonical = BUILTINS[e.value].canonical
+            if canonical in HARDWARE_FUNCS:
+                return self.hardware_call(canonical, [v for v, _ in args], allow_void)
+            return self.builtin_emit(canonical, args, result)
+        if e.value in _RECORDS:
+            return self.record_make(e)
         if e.value in self.env and self.env[e.value][1].kind is TypeKind.FUNCTION:
             return self.call_value(e, allow_void)
         if e.value not in self.sigs:
@@ -713,7 +959,7 @@ class _FunctionLowerer:
             raise LowerError(f"{e.value}: {len(sig.params)} argüman bekleniyor.")
         operands = [FuncRef(e.value)]
         for arg, expected in zip(e.args, sig.params):
-            value, ctype = self.expr(arg)
+            value, ctype = self.expr_as(arg, expected)
             if ctype != expected:
                 raise LowerError(f"{e.value}: argüman türü {ctype.kind.value}, beklenen {expected.kind.value}.")
             operands.append(value)

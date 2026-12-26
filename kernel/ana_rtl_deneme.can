@@ -1,0 +1,25 @@
+içe_aktar "konsol.can"
+içe_aktar "ag.can"
+
+seri_hazirla()
+yigin_hazirla()
+değişken d = ag_hazirla()
+konsol_yaz("ag " + metin_yap(d) + " mac " + metin_yap(bellek_oku8(AG_MAC)) + ":" + metin_yap(bellek_oku8(AG_MAC + 5)) + "\n")
+değişken tx = ayir(2000)
+değişken rx = ayir(2000)
+değişken i = 0
+while i < 70
+  bellek_yaz8(tx + i, i + 1)
+  i = i + 1
+end
+ag_gonder(tx, 70)
+ag_gonder(tx, 20)
+konsol_yaz("gonderildi\n")
+değişken n = 0
+değişken bekle = 0
+while n == 0 and bekle < 200
+  n = ag_al(rx)
+  bekle = bekle + 1
+end
+konsol_yaz("al " + metin_yap(n) + " " + metin_yap(bellek_oku8(rx)) + " " + metin_yap(bellek_oku8(rx + n - 1)) + "\n")
+konsol_yaz("bitti\n")

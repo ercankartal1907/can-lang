@@ -132,6 +132,8 @@ class Parser:
                                    tok.line, tok.col))
         if self.match("IMPORT"):
             return Stmt("import", name=self.expect("STRING", "İçe aktarılacak dosya adı (metin) bekleniyordu").value)
+        if self.check("RECORD"):
+            return self._record(self.take())
         if self.match("LET"):
             name = self.expect("IDENT", "Değişken adı bekleniyordu").value
             declared_type = None
@@ -148,9 +150,9 @@ class Parser:
             cond = self.expression()
             body = self.block(stop_at_else=True)
             other = []
-            if self.match("ELSE"):
+            if self._else_pending and self.match("ELSE"):
                 other = self.block()
-            # no else: block(stop_at_else=True) already consumed END
+            # no else: block(stop_at_else=True) already consumed END (and the next `değilse` is an outer one)
             return Stmt("if", expr=cond, body=body, otherwise=other)
         if self.check("FOR"):
             tok = self.take()
@@ -184,6 +186,18 @@ class Parser:
             index = self.expression(); self.expect("]", "']' bekleniyordu")
             self.expect("=", "'=' bekleniyordu")
             return Stmt("index_assign", name=name, index=index, expr=self.expression())
+        # field assignment: p.x = v, p.a.b = v  (value semantics: the variable gets a new record)
+        if self.check("IDENT") and self.t[self.i+1].kind == ".":
+            j = self.i
+            while self.t[j].kind == "IDENT" and self.t[j+1].kind == ".":
+                j += 2
+            if self.t[j].kind == "IDENT" and self.t[j+1].kind == "=":
+                name = self.take().value
+                path = []
+                while self.match("."):
+                    path.append(self.expect("IDENT", "Alan adı bekleniyordu").value)
+                self.expect("=", "'=' bekleniyordu")
+                return Stmt("field_assign", name=name, index=path, expr=self.expression())
         # assignment and standalone function/builtin calls
         if self.check("IDENT") and self.t[self.i+1].kind == "=":
             name = self.take().value; self.take()
@@ -204,7 +218,8 @@ class Parser:
 
     def _type_name(self, message):
         """A type name, written as its Turkish name: `int` reads as `tam`."""
-        name = self.expect("IDENT", message).value.lower()
+        written = self.expect("IDENT", message).value
+        name = written.lower()
         if name in ("işlev", "function") and self.check("("):
             self.take()
             params = []
@@ -215,19 +230,58 @@ class Parser:
             self.expect(")", "')' bekleniyordu")
             self.expect(":", "işlev dönüş tipi için ':' bekleniyordu")
             return f"işlev({','.join(params)}):{self._type_name(message)}"
+        if name in ("sonuç", "result") and self.check("["):
+            self.take()
+            element = self.expect("IDENT", "Sonuç değer tipi bekleniyordu").value.lower()
+            self.expect("]", "']' bekleniyordu")
+            return f"sonuç[{self._TYPE_CANON.get(element, element)}]"
+        if name in ("sözlük", "map") and self.check("["):
+            self.take()
+            key = self._type_name("Sözlük anahtar tipi bekleniyordu")
+            self.expect(",", "',' bekleniyordu")
+            value = self._type_name("Sözlük değer tipi bekleniyordu")
+            self.expect("]", "']' bekleniyordu")
+            return f"sözlük[{key},{value}]"
         if name in ("liste", "list") and self.check("["):
             self.take()
-            element = self.expect("IDENT", "Liste eleman tipi bekleniyordu").value.lower()
+            element = self._type_name("Liste eleman tipi bekleniyordu")
             self.expect("]", "']' bekleniyordu")
-            return f"liste[{self._TYPE_CANON.get(element, element)}]"
-        return self._TYPE_CANON.get(name, name)
+            return f"liste[{element}]"
+        return self._TYPE_CANON.get(name, name if name in self._KNOWN_TYPE_WORDS else written)
+
+    _KNOWN_TYPE_WORDS = frozenset({"tam", "ondalık", "mantıksal", "metin", "str", "liste", "list", "sonuç", "result", "sözlük", "map",
+                                   "u8", "u16", "u32", "i8", "i16", "i32"})
+
+    def _record(self, tok):
+        """`kayıt Ad ... son`: one `ad: tür` line per field (0.77.0, decision 0019)."""
+        if self._nesting:
+            raise CANError(located("kayıt yalnızca dosyanın en üst düzeyinde tanımlanabilir.", tok.line, tok.col))
+        name = self.expect("IDENT", "Kayıt adı bekleniyordu").value
+        fields, types = [], []
+        while not self.check("END"):
+            if self.check("EOF"):
+                self.expect("END", "'son' veya 'end' ile kayıt kapatılmalı")
+            fields.append(self.expect("IDENT", "Alan adı bekleniyordu").value)
+            self.expect(":", "alan adından sonra ':' ve tür bekleniyordu")
+            types.append(self._type_name("Alan türü bekleniyordu"))
+        self.take()
+        return Stmt("record", name=name, params=fields, param_types=types, line=tok.line, col=tok.col)
+
+    _nesting = 0
+    _else_pending = False   # set by block(): True when it stopped in front of this `if`'s own `değilse`
 
     def block(self, stop_at_else=False):
         body = []
-        while not self.check("END") and not self.check("EOF") and not (stop_at_else and self.check("ELSE")):
-            self._flatten(self.statement(), body)
-        if not (stop_at_else and self.check("ELSE")):
+        self._nesting += 1
+        try:
+            while not self.check("END") and not self.check("EOF") and not (stop_at_else and self.check("ELSE")):
+                self._flatten(self.statement(), body)
+        finally:
+            self._nesting -= 1
+        stopped = stop_at_else and self.check("ELSE")
+        if not stopped:
             self.expect("END", "'son' veya 'end' ile blok kapatılmalı")
+        self._else_pending = stopped
         return body
 
     PRECEDENCE = {"OR":1, "AND":2, "==":3, "!=":3, "<":3, ">":3, "<=":3, ">=":3,
@@ -265,6 +319,18 @@ class Parser:
                 left = Expr("apply", None, left=left, args=args)
         elif self.check("NUMBER") or self.check("STRING"):
             tok = self.take(); left = Expr("literal", tok.value)
+        elif self.match("{"):
+            items = []
+            if not self.check("}"):
+                items.append(self.expression())
+                self.expect(":", "sözlük girişinde ':' bekleniyordu")
+                items.append(self.expression())
+                while self.match(","):
+                    items.append(self.expression())
+                    self.expect(":", "sözlük girişinde ':' bekleniyordu")
+                    items.append(self.expression())
+            self.expect("}", "'}' bekleniyordu")
+            left = Expr("map", args=items)
         elif self.match("["):
             items = []
             if not self.check("]"):
@@ -302,10 +368,15 @@ class Parser:
                 while self.match(","): args.append(self.expression())
             self.expect(")", "')' bekleniyordu")
             left = Expr("apply", None, left=left, args=args)
-        while self.match("["):
-            index = self.expression()
-            self.expect("]")
-            left = Expr("index", left=left, right=index)
+        while self.check("[") or self.check("."):
+            if self.match("["):
+                index = self.expression()
+                self.expect("]")
+                left = Expr("index", left=left, right=index)
+            else:
+                dot = self.take()
+                field = self.expect("IDENT", "Alan adı bekleniyordu")
+                left = Expr("field", field.value, left=left, line=dot.line, col=dot.col)
         while True:
             op = self.peek().kind
             prec = self.PRECEDENCE.get(op, -1)

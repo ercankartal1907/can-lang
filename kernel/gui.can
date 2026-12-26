@@ -1,0 +1,1707 @@
+# CAN OS masaüstü (2.2.0, karar 0081): 800x600 renkli ekranda pencereler, görev çubuğu, başlat menüsü ve uygulamalar.
+# Terminal penceresi 80x25 metin ekranının (gölge arabellek, ekran_taban) görüntüsüdür; kabuk, editör, oyunlar olduğu gibi
+# içinde çalışır. Masaüstü ayrı bir döngü değil: klavye beklerken (klavye_tara boşta) gui_bosta() fareyi işler ve çizer.
+içe_aktar "klavye_temel.can"
+içe_aktar "fare_temel.can"
+içe_aktar "vga_mod.can"
+içe_aktar "dosya.can"
+içe_aktar "saat.can"
+içe_aktar "acpi.can"
+
+let OS_SURUM = "2.19.0"
+let GUI_ACIK = 0x9A1000
+let GUI_SANIYE = 0x9A1324
+let GUI_DAKIKA = 0x9A1328
+let GUI_SIL_ONAY = 0x9A132C
+let GUI_KISA = 0x9A1330
+let GUI_SAAT_METIN = 0x9A1340
+let GUI_TARIH_METIN = 0x9A1350
+let GUI_OTURUM = 0x9A1004
+let GUI_KIR = 0x9A1008
+let GUI_ZAMAN = 0x9A1010
+let GUI_PIT = 0x9A1014
+let GUI_SON_CIZ = 0x9A1018
+let GUI_IMX = 0x9A101C
+let GUI_IMY = 0x9A1020
+let GUI_ONCE = 0x9A1024
+let GUI_SUR = 0x9A1028
+let GUI_SDX = 0x9A102C
+let GUI_SDY = 0x9A1030
+let GUI_MENU = 0x9A1034
+let GUI_OZET = 0x9A1038
+let GUI_SEC = 0x9A103C
+let GUI_KAYDIR = 0x9A1040
+let GUI_CIKIS = 0x9A1044
+let GUI_SON_KONTROL = 0x9A1048
+let GUI_IMLEC_VAR = 0x9A104C
+let GUI_SIRA = 0x9A1050
+let GUI_PEN = 0x9A1080
+let GUI_HES = 0x9A1200
+let GUI_GOLGE = 0x9A0000
+let GUI_GEN = 800
+let GUI_YUK = 600
+let GUI_BAR = 572
+let GUI_ADLAR = "Terminal  Dosyalar  Hesap     Sistem    Saat      Cizim     "
+let GUI_NP = 6
+let GUI_PAINT = 0x9A1300
+let GUI_SUN = 0x9A1320
+let GUI_TUVAL = 0x1900000
+let GUI_TW = 380
+let GUI_TH = 270
+
+# Renk numaralari (masaustu acikken 16-255 arasi palet gui_palet() ile yeniden tanimlanir).
+let C_DUVAR = 16
+let C_BASL_A = 64
+let C_BASL_P = 76
+let C_GOREV = 88
+let C_GOVDE = 102
+let C_GOVDE2 = 103
+let C_CIZGI = 104
+let C_YAZI = 105
+let C_SOLUK = 106
+let C_VURGU = 107
+let C_VURGU2 = 108
+let C_KIRMIZI = 109
+let C_SARI = 110
+let C_YESIL = 111
+let C_GOLGE = 112
+let C_KLASOR = 113
+let C_KLASOR2 = 114
+let C_SECILI = 115
+let C_DUGME = 116
+let C_DUGME_UST = 117
+let C_DUGME_ALT = 118
+let C_EKRAN = 119
+let C_EKRAN_Y = 120
+let C_YUZ = 121
+let C_SIMGE = 122
+let C_GOREV_A = 128
+let C_GOREV_P = 129
+let GUI_BOYA = "\x00\x0F\x0C\x0A\x09\x0E\x0D\x06"
+let GUI_SIN = "\x00\x0A\x14\x1F\x29\x32\x3A\x42\x4A\x50\x56\x5B\x5F\x62\x63\x64"
+let GUI_MENU_N = 9
+
+# ---- zaman ----
+# PIT sayacıyla geçen süreyi ms olarak tutar (kesme yok; sık çağrılmalı: sayaç 55 ms'de bir döner).
+fn gui_ms(): tam
+  port_yaz8(0x43, 0)
+  değişken lo = port_oku8(0x40)
+  değişken hi = port_oku8(0x40)
+  değişken simdi = lo + hi * 256
+  değişken once = bellek_oku32(GUI_PIT)
+  değişken d = once - simdi
+  if d < 0
+    d = d + 65536
+  end
+  bellek_yaz32(GUI_PIT, simdi)
+  değişken t = bit_ve(bellek_oku32(GUI_ZAMAN) + d, 0xFFFFFFF)
+  bellek_yaz32(GUI_ZAMAN, t)
+  return sağa_kaydır(t * 55, 16)
+end
+
+# ---- pencere tablosu ----
+fn gui_pen(i: tam, k: tam): tam
+  return bellek_oku32(GUI_PEN + i * 32 + k * 4)
+end
+
+fn gui_pen_yaz(i: tam, k: tam, v: tam)
+  bellek_yaz32(GUI_PEN + i * 32 + k * 4, v)
+end
+
+fn gui_pen_kur(i: tam, x: tam, y: tam, w: tam, h: tam, gorunur: tam)
+  gui_pen_yaz(i, 0, x)
+  gui_pen_yaz(i, 1, y)
+  gui_pen_yaz(i, 2, w)
+  gui_pen_yaz(i, 3, h)
+  gui_pen_yaz(i, 4, gorunur)
+end
+
+fn gui_hazirla()
+  gui_pen_kur(0, 128, 322, 648, 200, 1)
+  bellek_yaz32(GUI_KISA, 1)
+  bellek_yaz32(GUI_SIL_ONAY, 999)
+  bellek_yaz32(GUI_SANIYE, 99)
+  bellek_yaz32(GUI_DAKIKA, 99)
+  gui_pen_kur(1, 150, 80, 330, 300, 0)
+  gui_pen_kur(2, 540, 110, 200, 250, 0)
+  gui_pen_kur(3, 300, 280, 330, 230, 0)
+  gui_pen_kur(4, 500, 50, 260, 330, 0)
+  gui_pen_kur(5, 70, 60, 400, 350, 0)
+  değişken q = 0
+  while q < GUI_NP
+    bellek_yaz32(GUI_SIRA + q * 4, GUI_NP - 1 - q)
+    q = q + 1
+  end
+  bellek_yaz32(GUI_SUR, 99)
+  bellek_yaz32(GUI_MENU, 0)
+  bellek_yaz32(GUI_ONCE, 0)
+  bellek_yaz32(GUI_SEC, 999)
+  bellek_yaz32(GUI_KAYDIR, 0)
+  bellek_yaz32(GUI_HES, 0)
+  bellek_yaz32(GUI_HES + 4, 0)
+  bellek_yaz32(GUI_HES + 8, 0)
+  bellek_yaz32(GUI_HES + 12, 1)
+  bellek_yaz32(GUI_PAINT, 0)
+  bellek_yaz32(GUI_PAINT + 12, 0)
+  değişken i = 0
+  while i < GUI_TW * GUI_TH
+    bellek_yaz32(GUI_TUVAL + i, 0x0F0F0F0F)
+    i = i + 4
+  end
+end
+
+fn gui_on(): tam
+  return bellek_oku32(GUI_SIRA + (GUI_NP - 1) * 4)
+end
+
+# i. pencereyi en öne getirir.
+fn gui_one_getir(i: tam)
+  if i != 1
+    bellek_yaz32(GUI_SIL_ONAY, 999)
+  end
+  değişken k = 0
+  while k < GUI_NP and bellek_oku32(GUI_SIRA + k * 4) != i
+    k = k + 1
+  end
+  while k < GUI_NP - 1
+    bellek_yaz32(GUI_SIRA + k * 4, bellek_oku32(GUI_SIRA + (k + 1) * 4))
+    k = k + 1
+  end
+  bellek_yaz32(GUI_SIRA + (GUI_NP - 1) * 4, i)
+end
+
+fn gui_ac_pencere(i: tam)
+  gui_pen_yaz(i, 4, 1)
+  gui_one_getir(i)
+  bellek_yaz32(GUI_KIR, 1)
+end
+
+# ---- çizim yardımcıları ----
+fn gui_yaz(x: tam, y: tam, s: metin, renk: tam)
+  değişken k = 0
+  değişken sx = x
+  while k < bayt_say(s)
+    değişken c = bayt_al(s, k)
+    if c >= 0xC3 and c <= 0xC5 and k + 1 < bayt_say(s)
+      c = tr_hucre(c, bayt_al(s, k + 1))
+      k = k + 1
+    end
+    g_harf(sx, y, c, renk)
+    sx = sx + 8
+    k = k + 1
+  end
+end
+
+fn gui_yaz_say(x: tam, y: tam, v: tam, renk: tam)
+  gui_yaz(x, y, metin_yap(v), renk)
+end
+
+# Yüksek ve koyu kenarlı düğme/pano.
+fn gui_dugme(x: tam, y: tam, w: tam, h: tam, renk: tam)
+  değişken f = renk
+  if renk == 7
+    f = C_DUGME
+  end
+  g_kutu(x, y, w, h, C_DUGME_ALT)
+  g_kutu(x, y, w - 1, h - 1, C_DUGME_UST)
+  g_kutu(x + 1, y + 1, w - 2, h - 2, f)
+end
+
+# 2x/3x büyük harf (yazı tipinin her noktası n x n kutu).
+fn gui_olcek(x: tam, y: tam, c: tam, renk: tam, n: tam)
+  değişken satir = 0
+  while satir < 16
+    değişken bitler = bellek_oku8(G_FONT + c * 32 + satir)
+    değişken b = 0
+    while b < 8 and bitler != 0
+      if bit_ve(bitler, sağa_kaydır(128, b)) != 0
+        g_kutu(x + b * n, y + satir * n, n, n, renk)
+      end
+      b = b + 1
+    end
+    satir = satir + 1
+  end
+end
+
+fn gui_yaz_buyuk(x: tam, y: tam, s: metin, renk: tam, n: tam)
+  değişken k = 0
+  while k < bayt_say(s)
+    gui_olcek(x + k * 8 * n, y, bayt_al(s, k), renk, n)
+    k = k + 1
+  end
+end
+
+# Gölgeli beyaz yazı (duvar kağıdı üstünde).
+fn gui_yaz_g(x: tam, y: tam, s: metin, renk: tam)
+  gui_yaz(x + 1, y + 1, s, C_GOLGE)
+  gui_yaz(x, y, s, renk)
+end
+
+# Metin ekranındaki bir hücrenin glifini doğrudan (kırpmasız) çizer.
+fn gui_glif(px: tam, py: tam, c: tam, renk: tam)
+  değişken taban = g_hedef() + py * GUI_GEN + px
+  değişken satir = 0
+  while satir < 16
+    değişken bitler = bellek_oku8(G_FONT + c * 32 + satir)
+    if bitler != 0
+      değişken a = taban + satir * GUI_GEN
+      if bit_ve(bitler, 128) != 0
+        bellek_yaz8(a, renk)
+      end
+      if bit_ve(bitler, 64) != 0
+        bellek_yaz8(a + 1, renk)
+      end
+      if bit_ve(bitler, 32) != 0
+        bellek_yaz8(a + 2, renk)
+      end
+      if bit_ve(bitler, 16) != 0
+        bellek_yaz8(a + 3, renk)
+      end
+      if bit_ve(bitler, 8) != 0
+        bellek_yaz8(a + 4, renk)
+      end
+      if bit_ve(bitler, 4) != 0
+        bellek_yaz8(a + 5, renk)
+      end
+      if bit_ve(bitler, 2) != 0
+        bellek_yaz8(a + 6, renk)
+      end
+      if bit_ve(bitler, 1) != 0
+        bellek_yaz8(a + 7, renk)
+      end
+    end
+    satir = satir + 1
+  end
+end
+
+fn gui_terminal_ciz(ix: tam, iy: tam)
+  değişken satirlar = 25
+  if bellek_oku32(GUI_KISA) == 1
+    satirlar = 11
+  end
+  g_kutu(ix, iy, 640, satirlar * 16, C_EKRAN)
+  değişken taban = ekran_taban()
+  değişken r = 0
+  while r < satirlar
+    değişken c = 0
+    while c < 80
+      değişken v = bellek_oku16(taban + (r * 80 + c) * 2)
+      değişken ch = bit_ve(v, 255)
+      değişken at = sağa_kaydır(v, 8)
+      değişken bg = bit_ve(sağa_kaydır(at, 4), 7)
+      if bg != 0
+        g_kutu(ix + c * 8, iy + r * 16, 8, 16, bg)
+      end
+      if ch > 32
+        değişken tint = bit_ve(at, 15)
+        if at == 7
+          tint = 15
+          if bellek_oku32(GUI_KISA) == 1 and ((r == 2 or r == 3) and (c < 13 or (c >= 41 and c < 52)) or r == 5)
+            tint = 135
+          end
+        end
+        gui_glif(ix + c * 8, iy + r * 16, ch, tint)
+      end
+      c = c + 1
+    end
+    r = r + 1
+  end
+  g_kutu(ix + bellek_oku32(IMLEC_SUTUN) * 8, iy + bellek_oku32(IMLEC_SATIR) * 16 + 13, 8, 3, 135)
+end
+
+# ---- dosya listesi ----
+# n. kullanımdaki kaydın dizin sırası (yoksa -1).
+fn gui_kayit(n: tam): tam
+  değişken i = 0
+  değişken say = 0
+  while i < KAYIT_SAYISI
+    if bellek_oku32(dizin_kaydi(i) + 40) == 1
+      if say == n
+        return i
+      end
+      say = say + 1
+    end
+    i = i + 1
+  end
+  return 0 - 1
+end
+
+fn gui_ad_uz(k: tam): tam
+  değişken n = 0
+  while n < AD_EN_FAZLA and bellek_oku8(k + n) != 0
+    n = n + 1
+  end
+  return n
+end
+
+fn gui_ad_yaz(x: tam, y: tam, k: tam, renk: tam)
+  değişken n = gui_ad_uz(k)
+  değişken j = 0
+  while j < n and j < 22
+    g_harf(x + j * 8, y, bellek_oku8(k + j), renk)
+    j = j + 1
+  end
+end
+
+fn gui_dosyalar_ciz(x: tam, y: tam, w: tam, h: tam)
+  g_kutu(x + 6, y + 28, w - 12, h - 64, C_CIZGI)
+  g_kutu(x + 7, y + 29, w - 14, h - 66, 15)
+  g_kutu(x + 7, y + 29, w - 14, 16, C_VURGU)
+  gui_yaz(x + 28, y + 29, "Ad", 15)
+  gui_yaz(x + w - 80, y + 29, "Boyut", 15)
+  değişken r = 0
+  while r < 11
+    değişken i = gui_kayit(bellek_oku32(GUI_KAYDIR) + r)
+    if i >= 0
+      değişken k = dizin_kaydi(i)
+      değişken ry = y + 46 + r * 16
+      değişken renk = C_YAZI
+      if i == bellek_oku32(GUI_SEC)
+        g_kutu(x + 7, ry - 1, w - 14, 16, C_SECILI)
+      end
+      if bellek_oku32(k + 44) == 1
+        g_kutu(x + 12, ry + 3, 7, 3, C_KLASOR2)
+        g_kutu(x + 12, ry + 5, 13, 8, C_KLASOR)
+      değilse
+        g_kutu(x + 14, ry + 2, 9, 11, C_CIZGI)
+        g_kutu(x + 15, ry + 3, 7, 9, C_GOVDE2)
+      end
+      gui_ad_yaz(x + 30, ry, k, renk)
+      if bellek_oku32(k + 44) != 1
+        gui_yaz_say(x + w - 80, ry, fs_boyut(k, gui_ad_uz(k)), C_SOLUK)
+      değilse
+        gui_yaz(x + w - 80, ry, "dizin", C_SOLUK)
+      end
+    end
+    r = r + 1
+  end
+  g_kutu(x + 1, y + h - 34, w - 2, 33, C_GOVDE2)
+  gui_dugme(x + 8, y + h - 30, 52, 22, 7)
+  gui_yaz(x + 24, y + h - 27, "Aç", C_YAZI)
+  if bellek_oku32(GUI_SIL_ONAY) < KAYIT_SAYISI
+    gui_dugme(x + 66, y + h - 30, 52, 22, C_KIRMIZI)
+    gui_yaz(x + 72, y + h - 27, "Onay?", 15)
+  değilse
+    gui_dugme(x + 66, y + h - 30, 52, 22, 7)
+    gui_yaz(x + 80, y + h - 27, "Sil", C_YAZI)
+  end
+  if gui_kayit(0) < 0
+    gui_yaz(x + 21, y + 75, "Henüz dosya yok.", C_YAZI)
+    gui_yaz(x + 21, y + 105, "F1 ile terminali aç.", C_SOLUK)
+    gui_yaz(x + 21, y + 129, "edit not   Yeni bir not yaz", C_SOLUK)
+    gui_yaz(x + 21, y + 153, "ornekler   Örnekleri yükle", C_SOLUK)
+  end
+  gui_dugme(x + w - 120, y + h - 30, 52, 22, 7)
+  gui_yaz(x + w - 118, y + h - 27, "Yukarı", C_YAZI)
+  gui_dugme(x + w - 62, y + h - 30, 52, 22, 7)
+  gui_yaz(x + w - 56, y + h - 27, "Aşağı", C_YAZI)
+end
+
+# ---- hesap makinesi ----
+let GUI_HTUS = "789/456*123-C0=+"
+
+fn gui_bol(a: tam, b: tam): tam
+  if b == 0
+    return 0
+  end
+  değişken neg = 0
+  değişken x = a
+  değişken y = b
+  if x < 0
+    x = 0 - x
+    neg = 1 - neg
+  end
+  if y < 0
+    y = 0 - y
+    neg = 1 - neg
+  end
+  değişken q = 0
+  değişken r = 0
+  değişken i = 30
+  while i >= 0
+    r = r * 2 + bit_ve(sağa_kaydır(x, i), 1)
+    if r >= y
+      r = r - y
+      q = q + sola_kaydır(1, i)
+    end
+    i = i - 1
+  end
+  if neg == 1
+    return 0 - q
+  end
+  return q
+end
+
+fn gui_hes_uygula(a: tam, op: tam, b: tam): tam
+  if op == 1
+    return a + b
+  end
+  if op == 2
+    return a - b
+  end
+  if op == 3
+    return a * b
+  end
+  if op == 4
+    return gui_bol(a, b)
+  end
+  return b
+end
+
+fn gui_hes_bas(t: tam)
+  değişken goster = bellek_oku32(GUI_HES)
+  değişken acc = bellek_oku32(GUI_HES + 4)
+  değişken op = bellek_oku32(GUI_HES + 8)
+  değişken yeni = bellek_oku32(GUI_HES + 12)
+  if t >= 48 and t <= 57
+    if yeni == 1
+      goster = t - 48
+      yeni = 0
+    değilse
+      if goster < 100000000
+        goster = goster * 10 + t - 48
+      end
+    end
+  değilse
+    if t == 67
+      goster = 0
+      acc = 0
+      op = 0
+      yeni = 1
+    değilse
+      if op != 0 and yeni == 0
+        acc = gui_hes_uygula(acc, op, goster)
+        goster = acc
+      değilse
+        acc = goster
+      end
+      op = 0
+      if t == 43
+        op = 1
+      end
+      if t == 45
+        op = 2
+      end
+      if t == 42
+        op = 3
+      end
+      if t == 47
+        op = 4
+      end
+      yeni = 1
+    end
+  end
+  bellek_yaz32(GUI_HES, bit_ve(goster, 0x7FFFFFFF))
+  bellek_yaz32(GUI_HES + 4, bit_ve(acc, 0x7FFFFFFF))
+  bellek_yaz32(GUI_HES + 8, op)
+  bellek_yaz32(GUI_HES + 12, yeni)
+end
+
+fn gui_hesap_ciz(x: tam, y: tam, w: tam, h: tam)
+  g_kutu(x + 1, y + 23, w - 2, h - 24, C_GOVDE2)
+  g_kutu(x + 9, y + 29, w - 18, 28, C_CIZGI)
+  g_kutu(x + 10, y + 30, w - 20, 26, C_EKRAN)
+  değişken s = metin_yap(bellek_oku32(GUI_HES))
+  gui_yaz(x + w - 16 - bayt_say(s) * 8, y + 36, s, C_EKRAN_Y)
+  değişken i = 0
+  while i < 16
+    değişken bx = x + 10 + bit_ve(i, 3) * 46
+    değişken by = y + 62 + sağa_kaydır(i, 2) * 44
+    değişken t = bayt_al(GUI_HTUS, i)
+    değişken f = C_DUGME
+    değişken yz = C_YAZI
+    if t == 43 or t == 45 or t == 42 or t == 47
+      f = C_VURGU
+      yz = 15
+    end
+    if t == 61
+      f = C_YESIL
+      yz = 15
+    end
+    if t == 67
+      f = C_KIRMIZI
+      yz = 15
+    end
+    gui_dugme(bx, by, 42, 38, f)
+    g_harf(bx + 17, by + 11, t, yz)
+    i = i + 1
+  end
+end
+
+# ---- sistem bilgisi ----
+fn gui_sistem_ciz(x: tam, y: tam, w: tam, h: tam)
+  g_kutu(x + 1, y + 23, w - 2, h - 24, C_GOVDE)
+  g_kutu(x + 1, y + 23, w - 2, 56, C_VURGU)
+  g_kutu(x + 1, y + 79, w - 2, 1, C_CIZGI)
+  gui_yaz_buyuk(x + 14, y + 29, "CAN", 15, 3)
+  gui_yaz(x + 100, y + 32, "OS", 15)
+  gui_yaz(x + 126, y + 32, OS_SURUM, 15)
+  gui_yaz(x + 100, y + 52, "CAN dilinde yazıldı", C_YUZ)
+  gui_yaz(x + 14, y + 92, "Ekran   800 x 600   /   256 renk", C_YAZI)
+  gui_yaz(x + 14, y + 112, "Mimari  x86         /   32 bit", C_YAZI)
+  gui_yaz(x + 14, y + 134, "Bellek", C_SOLUK)
+  yigin_durumu()
+  değişken kul = bellek_oku32(0x6A0)
+  değişken bar = gui_bol(sağa_kaydır(kul, 8) * 200, sağa_kaydır(YIGIN_SONU - YIGIN_BASI, 8))
+  g_kutu(x + 70, y + 136, 204, 12, C_CIZGI)
+  g_kutu(x + 71, y + 137, 202, 10, 15)
+  g_kutu(x + 72, y + 138, bar, 8, C_VURGU2)
+  gui_yaz(x + 14, y + 156, "Kayıt", C_SOLUK)
+  gui_yaz_say(x + 70, y + 156, fs_say(), C_YAZI)
+  gui_yaz(x + 14, y + 178, "Ağ", C_SOLUK)
+  if bellek_oku32(0x1300) == 1
+    gui_yaz_say(x + 50, y + 178, bellek_oku8(0x130C), C_YAZI)
+    gui_yaz(x + 74, y + 178, ".", C_YAZI)
+    gui_yaz_say(x + 82, y + 178, bellek_oku8(0x130D), C_YAZI)
+    gui_yaz(x + 106, y + 178, ".", C_YAZI)
+    gui_yaz_say(x + 114, y + 178, bellek_oku8(0x130E), C_YAZI)
+    gui_yaz(x + 138, y + 178, ".", C_YAZI)
+    gui_yaz_say(x + 146, y + 178, bellek_oku8(0x130F), C_YAZI)
+  değilse
+    gui_yaz(x + 70, y + 178, "Bağlı değil", C_SOLUK)
+  end
+end
+
+# ---- saat penceresi ----
+# m (0-59 dakika konumu) için sin ve cos (x100).
+fn gui_sin(m: tam): tam
+  değişken q = 0
+  değişken r = m
+  while r >= 15
+    r = r - 15
+    q = q + 1
+  end
+  if q == 0
+    return bayt_al(GUI_SIN, r)
+  end
+  if q == 1
+    return bayt_al(GUI_SIN, 15 - r)
+  end
+  if q == 2
+    return 0 - bayt_al(GUI_SIN, r)
+  end
+  return 0 - bayt_al(GUI_SIN, 15 - r)
+end
+
+fn gui_cos2(m: tam): tam
+  değişken m2 = m + 15
+  while m2 >= 60
+    m2 = m2 - 60
+  end
+  return gui_sin(m2)
+end
+
+fn gui_ibre(cx: tam, cy: tam, m: tam, uz: tam, renk: tam, kalin: tam)
+  değişken mm = m
+  while mm >= 60
+    mm = mm - 60
+  end
+  değişken ex = cx + gui_bol(gui_sin(mm) * uz, 100)
+  değişken ey = cy - gui_bol(gui_cos2(mm) * uz, 100)
+  g_cizgi(cx, cy, ex, ey, renk)
+  if kalin == 1
+    g_cizgi(cx + 1, cy, ex + 1, ey, renk)
+    g_cizgi(cx, cy + 1, ex, ey + 1, renk)
+  end
+end
+
+fn gui_saat_ciz(x: tam, y: tam, w: tam, h: tam)
+  g_kutu(x + 1, y + 23, w - 2, h - 24, C_GOVDE)
+  değişken cx = x + sağa_kaydır(w, 1)
+  değişken cy = y + 135
+  g_daire(cx, cy, 98, C_CIZGI, 1)
+  g_daire(cx, cy, 95, C_YUZ, 1)
+  g_daire(cx, cy, 92, 15, 1)
+  değişken t = 0
+  while t < 12
+    değişken tx = cx + gui_bol(gui_sin(t * 5) * 80, 100)
+    değişken ty = cy - gui_bol(gui_cos2(t * 5) * 80, 100)
+    g_daire(tx, ty, 3, C_VURGU, 1)
+    t = t + 1
+  end
+  değişken zm = ayir(16)
+  if zm != 0
+    saat_bellege(zm)
+    değişken hh = (bellek_oku8(zm) - 48) * 10 + bellek_oku8(zm + 1) - 48
+    değişken mi = (bellek_oku8(zm + 3) - 48) * 10 + bellek_oku8(zm + 4) - 48
+    değişken ss = (bellek_oku8(zm + 6) - 48) * 10 + bellek_oku8(zm + 7) - 48
+    while hh >= 12
+      hh = hh - 12
+    end
+    gui_ibre(cx, cy, hh * 5 + gui_bol(mi, 12), 50, C_YAZI, 1)
+    gui_ibre(cx, cy, mi, 76, C_VURGU, 1)
+    gui_ibre(cx, cy, ss, 84, C_KIRMIZI, 0)
+    g_daire(cx, cy, 4, C_KIRMIZI, 1)
+    gui_yaz_buyuk(cx - 64, y + 250, bellek_metin(zm, 8), C_YAZI, 2)
+    birak(zm)
+  end
+  değişken td = ayir(16)
+  if td != 0
+    tarih_bellege(td)
+    gui_yaz(cx - 40, y + 292, bellek_metin(td, 10), C_SOLUK)
+    birak(td)
+  end
+end
+
+# ---- çizim penceresi ----
+fn gui_boya_nokta(cx: tam, cy: tam)
+  değişken c = bellek_oku32(GUI_PAINT)
+  değişken dy = 0 - 1
+  while dy <= 1
+    değişken dx = 0 - 1
+    while dx <= 1
+      değişken px = cx + dx
+      değişken py = cy + dy
+      if px >= 0 and px < GUI_TW and py >= 0 and py < GUI_TH
+        bellek_yaz8(GUI_TUVAL + py * GUI_TW + px, bayt_al(GUI_BOYA, c))
+      end
+      dx = dx + 1
+    end
+    dy = dy + 1
+  end
+end
+
+fn gui_boya_cizgi(x0: tam, y0: tam, x1: tam, y1: tam): tam
+  değişken dx = g_mutlak(x1 - x0)
+  değişken dy = g_mutlak(y1 - y0)
+  değişken sx = 1
+  if x0 > x1
+    sx = 0 - 1
+  end
+  değişken sy = 1
+  if y0 > y1
+    sy = 0 - 1
+  end
+  değişken err = dx - dy
+  değişken px = x0
+  değişken py = y0
+  değişken n = 0
+  while n < 2000
+    gui_boya_nokta(px, py)
+    if px == x1 and py == y1
+      return 0
+    end
+    değişken e2 = err * 2
+    if e2 > 0 - dy
+      err = err - dy
+      px = px + sx
+    end
+    if e2 < dx
+      err = err + dx
+      py = py + sy
+    end
+    n = n + 1
+  end
+  return 0
+end
+
+fn gui_cizim_ciz(x: tam, y: tam, w: tam, h: tam)
+  g_kutu(x + 1, y + 23, w - 2, h - 24, C_GOVDE2)
+  değişken s = 0
+  while s < 8
+    değişken sx = x + 10 + s * 28
+    g_kutu(sx - 1, y + 29, 26, 22, C_CIZGI)
+    g_kutu(sx, y + 30, 24, 20, bayt_al(GUI_BOYA, s))
+    if s == bellek_oku32(GUI_PAINT)
+      g_kutu(sx - 1, y + 29, 26, 2, C_VURGU2)
+      g_kutu(sx - 1, y + 49, 26, 2, C_VURGU2)
+    end
+    s = s + 1
+  end
+  gui_dugme(x + w - 84, y + 29, 74, 22, 7)
+  gui_yaz(x + w - 76, y + 32, "Temizle", C_YAZI)
+  g_kutu(x + 9, y + 57, GUI_TW + 2, GUI_TH + 2, C_CIZGI)
+  değişken r = 0
+  while r < GUI_TH
+    değişken kaynak = GUI_TUVAL + r * GUI_TW
+    değişken hedef = g_hedef() + (y + 58 + r) * GUI_GEN + x + 10
+    değişken c = 0
+    while c < GUI_TW
+      bellek_yaz8(hedef + c, bellek_oku8(kaynak + c))
+      c = c + 1
+    end
+    r = r + 1
+  end
+end
+
+# ---- palet ----
+fn gui_karis(a: tam, b: tam, k: tam, n: tam): tam
+  return gui_bol(a * (n - k) + b * k, n)
+end
+
+fn gui_dac3(i: tam, ar: tam, ag: tam, ab: tam, br: tam, bg: tam, bb: tam, k: tam, n: tam)
+  g_dac(i, gui_karis(ar, br, k, n), gui_karis(ag, bg, k, n), gui_karis(ab, bb, k, n))
+end
+
+fn gui_palet()
+  değişken k = 0
+  while k < 24
+    gui_dac3(C_DUVAR + k, 5, 9, 24, 31, 24, 49, k, 24)
+    gui_dac3(C_DUVAR + 24 + k, 31, 24, 49, 63, 38, 27, k, 23)
+    k = k + 1
+  end
+  k = 0
+  while k < 12
+    gui_dac3(C_BASL_A + k, 10, 18, 29, 9, 17, 28, k, 11)
+    gui_dac3(C_BASL_P + k, 17, 20, 28, 16, 19, 27, k, 11)
+    k = k + 1
+  end
+  k = 0
+  while k < 14
+    gui_dac3(C_GOREV + k, 12, 14, 26, 4, 5, 12, k, 13)
+    k = k + 1
+  end
+  g_dac(C_GOVDE, 60, 61, 63)
+  g_dac(C_GOVDE2, 52, 53, 57)
+  g_dac(C_CIZGI, 26, 28, 34)
+  g_dac(C_YAZI, 6, 8, 14)
+  g_dac(C_SOLUK, 22, 24, 30)
+  g_dac(C_VURGU, 4, 27, 36)
+  g_dac(C_VURGU2, 12, 46, 47)
+  g_dac(C_KIRMIZI, 60, 16, 14)
+  g_dac(C_SARI, 63, 48, 8)
+  g_dac(C_YESIL, 10, 46, 20)
+  g_dac(C_GOLGE, 1, 2, 6)
+  g_dac(C_KLASOR, 63, 50, 14)
+  g_dac(C_KLASOR2, 50, 36, 6)
+  g_dac(C_SECILI, 40, 52, 63)
+  g_dac(C_DUGME, 58, 59, 61)
+  g_dac(C_DUGME_UST, 63, 63, 63)
+  g_dac(C_DUGME_ALT, 34, 36, 42)
+  g_dac(C_EKRAN, 3, 6, 11)
+  g_dac(C_EKRAN_Y, 18, 63, 30)
+  g_dac(C_YUZ, 44, 54, 63)
+  g_dac(C_SIMGE, 8, 10, 20)
+  g_dac(C_SIMGE + 1, 58, 42, 8)
+  g_dac(C_SIMGE + 2, 58, 26, 8)
+  g_dac(C_SIMGE + 3, 12, 34, 58)
+  g_dac(C_SIMGE + 4, 36, 16, 52)
+  g_dac(C_SIMGE + 5, 52, 14, 30)
+  g_dac(C_GOREV_A, 11, 22, 34)
+  g_dac(C_GOREV_P, 10, 12, 22)
+  g_dac(130, 63, 54, 37)
+  g_dac(131, 34, 22, 43)
+  g_dac(132, 20, 17, 37)
+  g_dac(133, 11, 13, 28)
+  g_dac(134, 4, 8, 18)
+  g_dac(135, 26, 60, 53)
+  g_dac(136, 53, 30, 36)
+  g_dac(137, 63, 43, 29)
+  k = 0
+  while k < 32
+    gui_dac3(144 + k, 42, 26, 44, 5, 11, 24, k, 31)
+    k = k + 1
+  end
+end
+
+# ---- pencere çerçevesi ----
+fn gui_adi_yaz(x: tam, y: tam, i: tam, renk: tam)
+  if i == 5
+    gui_yaz(x, y, "Çizim", renk)
+    return 0
+  end
+  değişken k = 0
+  while k < 10
+    değişken c = bayt_al(GUI_ADLAR, i * 10 + k)
+    if c != 32
+      g_harf(x + k * 8, y, c, renk)
+    end
+    k = k + 1
+  end
+  return 0
+end
+
+fn gui_pencere_ciz(i: tam)
+  değişken x = gui_pen(i, 0)
+  değişken y = gui_pen(i, 1)
+  değişken w = gui_pen(i, 2)
+  değişken h = gui_pen(i, 3)
+  g_kutu(x + 3, y + 4, w, h, C_GOLGE)
+  g_kutu(x, y, w, h, C_CIZGI)
+  if i == 0
+    g_kutu(x + 1, y + 1, w - 2, h - 2, C_EKRAN)
+  değilse
+    g_kutu(x + 1, y + 1, w - 2, h - 2, C_GOVDE)
+  end
+  değişken tb = C_BASL_P
+  if i == gui_on()
+    tb = C_BASL_A
+  end
+  değişken s = 0
+  while s < 11
+    g_kutu(x + 1, y + 1 + s * 2, w - 2, 2, tb + s)
+    s = s + 1
+  end
+  g_kutu(x + 1, y + 22, w - 2, 1, C_CIZGI)
+  if i == 0
+    gui_yaz(x + 8, y + 4, ">_", 135)
+  değilse
+    g_kutu(x + 9, y + 5, 12, 12, C_SIMGE + i)
+  end
+  gui_adi_yaz(x + 28, y + 4, i, 15)
+  g_daire(x + w - 13, y + 11, 6, C_KIRMIZI, 1)
+  g_cizgi(x + w - 16, y + 8, x + w - 10, y + 14, 15)
+  g_cizgi(x + w - 16, y + 14, x + w - 10, y + 8, 15)
+  if i == 0
+    gui_terminal_ciz(x + 4, y + 22)
+  end
+  if i == 1
+    gui_dosyalar_ciz(x, y, w, h)
+  end
+  if i == 2
+    gui_hesap_ciz(x, y, w, h)
+  end
+  if i == 3
+    gui_sistem_ciz(x, y, w, h)
+  end
+  if i == 4
+    gui_saat_ciz(x, y, w, h)
+  end
+  if i == 5
+    gui_cizim_ciz(x, y, w, h)
+  end
+end
+
+# ---- masaüstü, görev çubuğu, menü ----
+fn gui_ikon_ciz(i: tam)
+  değişken x = 20
+  değişken y = 24 + i * 84
+  g_kutu(x + 3, y + 6, 50, 50, C_GOLGE)
+  g_kutu(x + 1, y + 8, 54, 46, C_GOLGE)
+  g_kutu(x + 5, y + 2, 46, 52, C_SIMGE + i)
+  g_kutu(x + 2, y + 5, 52, 46, C_SIMGE + i)
+  if i == 0
+    g_cizgi(x + 14, y + 17, x + 26, y + 28, 15)
+    g_cizgi(x + 14, y + 18, x + 26, y + 29, 15)
+    g_cizgi(x + 14, y + 40, x + 26, y + 29, 15)
+    g_cizgi(x + 14, y + 39, x + 26, y + 28, 15)
+    g_kutu(x + 30, y + 38, 14, 3, C_EKRAN_Y)
+  end
+  if i == 1
+    g_kutu(x + 9, y + 15, 18, 8, C_KLASOR2)
+    g_kutu(x + 9, y + 21, 38, 26, C_KLASOR)
+    g_kutu(x + 9, y + 21, 38, 2, C_SARI)
+  end
+  if i == 2
+    g_kutu(x + 12, y + 8, 32, 40, C_GOVDE)
+    g_kutu(x + 15, y + 11, 26, 9, C_EKRAN)
+    değişken q = 0
+    while q < 9
+      g_kutu(x + 15 + bit_ve(q, 3) * 0 + (q - sağa_kaydır(q * 11, 5) * 3) * 9, y + 24 + sağa_kaydır(q * 11, 5) * 7, 7, 5, C_VURGU)
+      q = q + 1
+    end
+  end
+  if i == 3
+    g_daire(x + 28, y + 28, 19, 15, 1)
+    g_kutu(x + 26, y + 17, 4, 4, C_VURGU)
+    g_kutu(x + 26, y + 24, 4, 14, C_VURGU)
+  end
+  if i == 4
+    g_daire(x + 28, y + 28, 20, 15, 1)
+    g_cizgi(x + 28, y + 28, x + 28, y + 14, C_YAZI)
+    g_cizgi(x + 28, y + 28, x + 38, y + 32, C_KIRMIZI)
+    g_daire(x + 28, y + 28, 2, C_YAZI, 1)
+  end
+  if i == 5
+    g_kutu(x + 9, y + 10, 38, 36, 15)
+    g_daire(x + 17, y + 18, 4, 4, 1)
+    g_daire(x + 29, y + 17, 4, 10, 1)
+    g_daire(x + 40, y + 19, 4, 9, 1)
+    g_cizgi(x + 13, y + 38, x + 24, y + 30, C_VURGU)
+    g_cizgi(x + 24, y + 30, x + 34, y + 40, C_VURGU)
+    g_cizgi(x + 34, y + 40, x + 43, y + 32, C_VURGU)
+  end
+  değişken tx = x - 4
+  if i > 1
+    tx = x + 8
+    if i == 3
+      tx = x + 4
+    end
+    if i == 4
+      tx = x + 12
+    end
+  end
+  gui_adi_yaz(tx + 1, y + 59, i, C_GOLGE)
+  gui_adi_yaz(tx, y + 58, i, 15)
+end
+
+# Yatayda her 16 pikselde bir sırt yüksekliği. Elle çizilmiş dört katman.
+fn gui_dag(veri: metin, taban: tam, renk: tam)
+  değişken x = 0
+  while x < 800
+    değişken i = sağa_kaydır(x, 4)
+    değişken a = bayt_al(veri, i) - 48
+    değişken b = bayt_al(veri, i + 1) - 48
+    değişken y = taban - sağa_kaydır(a * 16 + (b - a) * bit_ve(x, 15), 2)
+    değişken d = bit_ve(sağa_kaydır(x, 1) + sağa_kaydır(x * 7, 3), 3)
+    g_kutu(x, y + d, 1, 279 - y - d, renk)
+    x = x + 1
+  end
+end
+
+fn gui_cam(x: tam, y: tam, h: tam)
+  g_kutu(x - 1, y - h, 3, h, 134)
+  değişken k = 3
+  while k < h - 5
+    değişken w = sağa_kaydır(k, 3) + bit_ve(k, 7)
+    g_kutu(x - w, y - h + k, w * 2 + 1, 1, 134)
+    k = k + 1
+  end
+end
+
+fn gui_zemin_ciz()
+  değişken b = 0
+  while b < 48
+    g_kutu(0, b * 5, GUI_GEN, 5, C_DUVAR + b)
+    b = b + 1
+  end
+  g_kutu(0, 240, 800, 39, 63)
+  b = 0
+  while b < 75
+    değişken sx = (b * 297 + 32) % 800
+    değişken sy = (b * b * 23 + 7) % 121
+    g_kutu(sx, sy, 1 + bit_ve(b, 1), 1, C_YUZ)
+    b = b + 1
+  end
+  g_daire(481, 182, 60, 137, 1)
+  g_daire(481, 182, 55, 130, 1)
+  g_kutu(336, 167, 119, 2, 136)
+  g_kutu(371, 162, 67, 3, 136)
+  g_kutu(513, 193, 167, 3, 137)
+  g_kutu(552, 188, 106, 4, 137)
+  gui_dag("FCE?CIBB?A>=;:><;>A@BD?;:865854543679;:>CBA@DGEH?@DD", 238, 131)
+  gui_dag("7;=9:>BE@>@FKICFD@;<=AB@>8:6765422057:@B?@CGHGCFJKLJ", 251, 132)
+  gui_dag("OEIHJCDB>8=?:A<;;:78<@FD?=9;875422209;<?=;?CB>GFBCIN", 265, 133)
+  b = 0
+  while b < 32
+    g_kutu(0, 279 + b * 10, 800, 10, 144 + b)
+    b = b + 1
+  end
+  b = 0
+  while b < 120
+    g_kutu(415 + (b * 791 % 123), 280 + b * 7 % 82, 7 + (b * 9 % 55), 1, 136 + bit_ve(b, 1))
+    b = b + 1
+  end
+  gui_dag("KHHBBECCA>?;::86:7;>9<9654453221000000124578;<A@CDEH", 279, 134)
+  b = 0
+  while b < 22
+    gui_cam(b * 14, 279, 110 - b * 4 + (b * 31 % 39))
+    gui_cam(800 - b * 10, 279, 108 - b * 4 + (b * 37 % 51))
+    b = b + 1
+  end
+  b = 0
+  while b < 46
+    g_kutu(0, 278 + b, 306 - b * 5 + b * 17 % 29, 1, 134)
+    g_kutu(588 + b * 4 + b * 13 % 23, 278 + b, 218, 1, 134)
+    b = b + 1
+  end
+  b = 0
+  while b < 51
+    gui_cam(b * 16, 580, 33 + b * 13 % 28)
+    b = b + 1
+  end
+  gui_yaz_buyuk(128, 23, "CAN OS", 15, 3)
+  gui_yaz(130, 76, OS_SURUM, 135)
+  saat_bellege(GUI_SAAT_METIN)
+  tarih_bellege(GUI_TARIH_METIN)
+  b = 0
+  while b < 10
+    if b < 5
+      gui_olcek(692 + b * 16, 26, bellek_oku8(GUI_SAAT_METIN + b), 15, 2)
+    end
+    g_harf(692 + b * 8, 62, bellek_oku8(GUI_TARIH_METIN + b), 15)
+    b = b + 1
+  end
+end
+
+fn gui_gorev_ciz()
+  değişken b = 0
+  while b < 14
+    g_kutu(0, GUI_BAR + b * 2, GUI_GEN, 2, C_GOREV + b)
+    b = b + 1
+  end
+  g_kutu(0, GUI_BAR, GUI_GEN, 1, C_GOREV_A)
+  g_kutu(4, GUI_BAR + 3, 62, 22, C_VURGU)
+  g_kutu(4, GUI_BAR + 3, 62, 1, C_VURGU2)
+  g_kutu(10, GUI_BAR + 9, 10, 10, 15)
+  g_kutu(12, GUI_BAR + 11, 6, 6, C_VURGU)
+  gui_yaz(24, GUI_BAR + 6, "CAN", 15)
+  değişken i = 0
+  değişken bx = 74
+  while i < GUI_NP
+    if gui_pen(i, 4) == 1
+      değişken r = C_GOREV_P
+      if i == gui_on()
+        r = C_GOREV_A
+      end
+      g_kutu(bx, GUI_BAR + 3, 96, 22, r)
+      if i == gui_on()
+        g_kutu(bx, GUI_BAR + 24, 96, 2, C_YUZ)
+      end
+      g_kutu(bx + 5, GUI_BAR + 8, 10, 10, C_SIMGE + i)
+      gui_adi_yaz(bx + 20, GUI_BAR + 6, i, 15)
+      bx = bx + 100
+    end
+    i = i + 1
+  end
+  if bellek_oku32(DUZEN_TR) == 1
+    gui_yaz(698, GUI_BAR + 6, "TR", 135)
+  değilse
+    gui_yaz(698, GUI_BAR + 6, "US", 135)
+  end
+  g_kutu(729, GUI_BAR + 7, 1, 14, C_CIZGI)
+  b = 0
+  while b < 5
+    g_harf(744 + b * 8, GUI_BAR + 6, bellek_oku8(GUI_SAAT_METIN + b), 15)
+    b = b + 1
+  end
+end
+
+
+fn gui_menu_ciz()
+  değişken y0 = GUI_BAR - GUI_MENU_N * 22 - 6
+  g_kutu(7, y0 + 4, 176, GUI_MENU_N * 22 + 4, C_GOLGE)
+  g_kutu(4, y0, 176, GUI_MENU_N * 22 + 4, C_CIZGI)
+  g_kutu(5, y0 + 1, 174, GUI_MENU_N * 22 + 2, C_GOVDE)
+  g_kutu(5, y0 + 1, 5, GUI_MENU_N * 22 + 2, C_VURGU)
+  değişken mx = bellek_oku32(FARE_X)
+  değişken my = bellek_oku32(FARE_Y)
+  değişken i = 0
+  while i < GUI_MENU_N
+    değişken ry = y0 + 4 + i * 22
+    if gui_icinde(mx, my, 4, ry, 176, 22)
+      g_kutu(10, ry, 169, 22, C_SECILI)
+    end
+    if i < 6
+      g_kutu(16, ry + 5, 12, 12, C_SIMGE + i)
+    değilse
+      g_kutu(16, ry + 5, 12, 12, C_SOLUK)
+      g_kutu(18, ry + 7, 8, 8, C_GOVDE)
+    end
+    if i < 6
+      gui_adi_yaz(36, ry + 3, i, C_YAZI)
+      if i < 4
+        g_harf(145, ry + 3, 70, C_SOLUK)
+        g_harf(153, ry + 3, 49 + i, C_SOLUK)
+      end
+    end
+    if i == 6
+      if fb_var()
+        gui_yaz(36, ry + 3, "Büyük terminal", C_YAZI)
+      değilse
+        gui_yaz(36, ry + 3, "Metin kabuğu", C_YAZI)
+      end
+    end
+    if i == 7
+      gui_yaz(36, ry + 3, "Yeniden başlat", C_YAZI)
+    end
+    if i == 8
+      gui_yaz(36, ry + 3, "Kapat", C_YAZI)
+    end
+    if i == 5
+      g_kutu(12, ry + 21, 166, 1, C_CIZGI)
+    end
+    i = i + 1
+  end
+end
+
+# Her şeyi arka tampona çizip ekrana kopyalar.
+fn gui_ciz()
+  bellek_yaz32(G_HEDEF, g_tampon())
+  gui_zemin_ciz()
+  değişken i = 0
+  while i < GUI_NP
+    gui_ikon_ciz(i)
+    i = i + 1
+  end
+  i = 0
+  while i < GUI_NP
+    değişken p = bellek_oku32(GUI_SIRA + i * 4)
+    if gui_pen(p, 4) == 1
+      gui_pencere_ciz(p)
+    end
+    i = i + 1
+  end
+  gui_gorev_ciz()
+  if bellek_oku32(GUI_MENU) == 1
+    gui_menu_ciz()
+  end
+  grafik_goster()
+  bellek_yaz32(GUI_IMLEC_VAR, 0)
+  bellek_yaz32(GUI_KIR, 0)
+  bellek_yaz32(GUI_SON_CIZ, gui_ms())
+end
+
+# ---- fare imleci (doğrudan ekrana) ----
+fn gui_imlec_sil()
+  if bellek_oku32(GUI_IMLEC_VAR) == 1
+    değişken x = bellek_oku32(GUI_IMX)
+    değişken y = bellek_oku32(GUI_IMY)
+    değişken e = g_ekran()
+    değişken t = g_tampon()
+    değişken r = 0
+    while r < 17
+      if y + r < GUI_YUK
+        değişken c = 0
+        while c < 12
+          if x + c < GUI_GEN
+            değişken o = (y + r) * GUI_GEN + x + c
+            g_ekran_px(x + c, y + r, bellek_oku8(t + o))
+          end
+          c = c + 1
+        end
+      end
+      r = r + 1
+    end
+    bellek_yaz32(GUI_IMLEC_VAR, 0)
+  end
+end
+
+fn gui_imlec_ciz(x: tam, y: tam)
+  değişken e = g_ekran()
+  değişken r = 0
+  while r < 15
+    değişken w = r + 1
+    if r > 10
+      w = 3
+    end
+    değişken c = 0
+    while c < w
+      if y + r < GUI_YUK and x + c < GUI_GEN
+        değişken renk = 15
+        if c == 0 or c == w - 1 or r == 0 or (r < 11 and r == 10)
+          renk = 0
+        end
+        g_ekran_px(x + c, y + r, renk)
+      end
+      c = c + 1
+    end
+    r = r + 1
+  end
+  bellek_yaz32(GUI_IMX, x)
+  bellek_yaz32(GUI_IMY, y)
+  bellek_yaz32(GUI_IMLEC_VAR, 1)
+end
+
+# Bir karakteri etkin düzende tarama kodlarına çevirip kuyruğa koyar (gerekirse Shift ile). Bulamazsa hiçbir şey yapmaz.
+fn gui_tr_tusu(j: tam): mantıksal
+  return j == 0x17 or j == 0x1A or j == 0x1B or j == 0x27 or j == 0x33 or j == 0x34
+end
+
+fn gui_tus_koy(c: tam)
+  değişken tr = bellek_oku32(DUZEN_TR)
+  değişken sc = 0
+  değişken j = 1
+  while j < 58 and sc == 0
+    if tr == 1
+      if bayt_al(NORMAL_TR, j) == c and not gui_tr_tusu(j)
+        sc = j
+      end
+    değilse
+      if bayt_al(NORMAL, j) == c
+        sc = j
+      end
+    end
+    j = j + 1
+  end
+  if sc != 0
+    klavye_kuyruga(sc)
+    return 0
+  end
+  j = 1
+  while j < 58 and sc == 0
+    if tr == 1
+      if bayt_al(DEGISIMLI_TR, j) == c and (j == 0x17 or not gui_tr_tusu(j)) and j != 0x28
+        sc = j
+      end
+    değilse
+      if bayt_al(DEGISIMLI, j) == c
+        sc = j
+      end
+    end
+    j = j + 1
+  end
+  if sc != 0
+    klavye_kuyruga(0x2A)
+    klavye_kuyruga(sc)
+    klavye_kuyruga(sc + 128)
+    klavye_kuyruga(0xAA)
+  end
+  return 0
+end
+
+fn gui_klavyeye(s: metin)
+  değişken k = 0
+  while k < bayt_say(s)
+    değişken c = bayt_al(s, k)
+    if c == 10
+      klavye_kuyruga(0x1C)
+    değilse
+      gui_tus_koy(c)
+    end
+    k = k + 1
+  end
+end
+
+fn gui_klavyeye_ad(k: tam)
+  değişken uz = gui_ad_uz(k)
+  değişken j = 0
+  while j < uz
+    gui_tus_koy(bellek_oku8(k + j))
+    j = j + 1
+  end
+  klavye_kuyruga(0x1C)
+end
+
+# ---- tıklamalar ----
+fn gui_icinde(mx: tam, my: tam, x: tam, y: tam, w: tam, h: tam): mantıksal
+  return mx >= x and mx < x + w and my >= y and my < y + h
+end
+
+fn gui_menu_sec(i: tam)
+  bellek_yaz32(GUI_MENU, 0)
+  if i < 6
+    gui_ac_pencere(i)
+  end
+  if i == 6
+    if fb_var()
+      gui_terminal_buyut()
+      gui_ac_pencere(0)
+    değilse
+      bellek_yaz32(GUI_CIKIS, 1)
+    end
+  end
+  if i == 7
+    acpi_yeniden()
+  end
+  if i == 8
+    acpi_kapat()
+    port_yaz16(0x604, 0x2000)
+    port_yaz16(0xB004, 0x2000)
+  end
+  bellek_yaz32(GUI_KIR, 1)
+end
+
+fn gui_pencere_tikla(i: tam, mx: tam, my: tam)
+  değişken x = gui_pen(i, 0)
+  değişken y = gui_pen(i, 1)
+  değişken w = gui_pen(i, 2)
+  değişken h = gui_pen(i, 3)
+  gui_one_getir(i)
+  if i != 1 or not gui_icinde(mx, my, x + 66, y + h - 30, 52, 22)
+    bellek_yaz32(GUI_SIL_ONAY, 999)
+  end
+  bellek_yaz32(GUI_KIR, 1)
+  if my < y + 22
+    if mx >= x + w - 20 and mx < x + w - 6
+      gui_pen_yaz(i, 4, 0)
+    değilse
+      bellek_yaz32(GUI_SUR, i)
+      bellek_yaz32(GUI_SDX, mx - x)
+      bellek_yaz32(GUI_SDY, my - y)
+    end
+  değilse
+    if i == 1
+      if my >= y + h - 30 and my < y + h - 8
+        if mx >= x + 8 and mx < x + 60
+          değişken s = bellek_oku32(GUI_SEC)
+          if s < KAYIT_SAYISI and bellek_oku32(dizin_kaydi(s) + 40) == 1 and bellek_oku32(dizin_kaydi(s) + 44) == 0
+            gui_klavyeye("edit /")
+            gui_klavyeye_ad(dizin_kaydi(s))
+            gui_ac_pencere(0)
+          end
+        end
+        if mx >= x + 66 and mx < x + 118
+          değişken s2 = bellek_oku32(GUI_SEC)
+          if s2 < KAYIT_SAYISI and bellek_oku32(dizin_kaydi(s2) + 40) == 1 and bellek_oku32(dizin_kaydi(s2) + 44) != 1
+            if bellek_oku32(GUI_SIL_ONAY) == s2
+              fs_sil(dizin_kaydi(s2), gui_ad_uz(dizin_kaydi(s2)))
+              bellek_yaz32(GUI_SEC, 999)
+              bellek_yaz32(GUI_SIL_ONAY, 999)
+            değilse
+              bellek_yaz32(GUI_SIL_ONAY, s2)
+            end
+          end
+        end
+        if mx >= x + w - 120 and mx < x + w - 68
+          if bellek_oku32(GUI_KAYDIR) > 0
+            bellek_yaz32(GUI_KAYDIR, bellek_oku32(GUI_KAYDIR) - 1)
+          end
+        end
+        if mx >= x + w - 62 and mx < x + w - 10
+          if gui_kayit(bellek_oku32(GUI_KAYDIR) + 11) >= 0
+            bellek_yaz32(GUI_KAYDIR, bellek_oku32(GUI_KAYDIR) + 1)
+          end
+        end
+      değilse
+        if my >= y + 44 and my < y + 44 + 11 * 16
+          değişken satir = 0
+          while my >= y + 44 + (satir + 1) * 16
+            satir = satir + 1
+          end
+          değişken kayit = gui_kayit(bellek_oku32(GUI_KAYDIR) + satir)
+          if kayit >= 0
+            bellek_yaz32(GUI_SEC, kayit)
+          end
+        end
+      end
+    end
+    if i == 5
+      değişken pc = 0
+      while pc < 8
+        if gui_icinde(mx, my, x + 10 + pc * 28, y + 30, 24, 20)
+          bellek_yaz32(GUI_PAINT, pc)
+        end
+        pc = pc + 1
+      end
+      if gui_icinde(mx, my, x + w - 84, y + 29, 74, 22)
+        değişken ti = 0
+        while ti < GUI_TW * GUI_TH
+          bellek_yaz32(GUI_TUVAL + ti, 0x0F0F0F0F)
+          ti = ti + 4
+        end
+      end
+      if gui_icinde(mx, my, x + 10, y + 58, GUI_TW, GUI_TH)
+        bellek_yaz32(GUI_PAINT + 4, mx - x - 10)
+        bellek_yaz32(GUI_PAINT + 8, my - y - 58)
+        bellek_yaz32(GUI_PAINT + 12, 1)
+        gui_boya_nokta(mx - x - 10, my - y - 58)
+      end
+    end
+    if i == 2
+      değişken c = 0
+      while c < 16
+        değişken bx = x + 10 + bit_ve(c, 3) * 46
+        değişken by = y + 62 + sağa_kaydır(c, 2) * 44
+        if gui_icinde(mx, my, bx, by, 42, 38)
+          gui_hes_bas(bayt_al(GUI_HTUS, c))
+        end
+        c = c + 1
+      end
+    end
+  end
+end
+
+fn gui_tikla(mx: tam, my: tam)
+  bellek_yaz32(GUI_KIR, 1)
+  if not gui_icinde(mx, my, gui_pen(1, 0) + 66, gui_pen(1, 1) + gui_pen(1, 3) - 30, 52, 22)
+    bellek_yaz32(GUI_SIL_ONAY, 999)
+  end
+  if bellek_oku32(GUI_MENU) == 1
+    if gui_icinde(mx, my, 4, GUI_BAR - GUI_MENU_N * 22 - 6, 176, GUI_MENU_N * 22 + 4)
+      değişken y0 = GUI_BAR - GUI_MENU_N * 22 - 6
+      değişken it = 0
+      while my >= y0 + 4 + (it + 1) * 22 and it < GUI_MENU_N - 1
+        it = it + 1
+      end
+      gui_menu_sec(it)
+      return 0
+    end
+    bellek_yaz32(GUI_MENU, 0)
+    if gui_icinde(mx, my, 4, GUI_BAR + 3, 62, 22)
+      return 0
+    end
+  end
+  if my >= GUI_BAR
+    if mx >= 684 and mx < 730
+      gui_duzen_degistir()
+      return 0
+    end
+    if mx >= 730
+      gui_ac_pencere(4)
+      return 0
+    end
+    if gui_icinde(mx, my, 4, GUI_BAR + 3, 62, 22)
+      bellek_yaz32(GUI_MENU, 1 - bellek_oku32(GUI_MENU))
+    değilse
+      değişken i = 0
+      değişken bx = 74
+      while i < GUI_NP
+        if gui_pen(i, 4) == 1
+          if gui_icinde(mx, my, bx, GUI_BAR + 3, 96, 22)
+            if i == gui_on()
+              gui_pen_yaz(i, 4, 0)
+            değilse
+              gui_one_getir(i)
+            end
+          end
+          bx = bx + 100
+        end
+        i = i + 1
+      end
+    end
+    return 0
+  end
+  değişken k = GUI_NP - 1
+  while k >= 0
+    değişken p = bellek_oku32(GUI_SIRA + k * 4)
+    if gui_pen(p, 4) == 1 and gui_icinde(mx, my, gui_pen(p, 0), gui_pen(p, 1), gui_pen(p, 2), gui_pen(p, 3))
+      gui_pencere_tikla(p, mx, my)
+      return 0
+    end
+    k = k - 1
+  end
+  değişken ic = 0
+  while ic < GUI_NP
+    if gui_icinde(mx, my, 16, 20 + ic * 84, 64, 80)
+      gui_ac_pencere(ic)
+    end
+    ic = ic + 1
+  end
+  return 0
+end
+
+fn gui_surukle(mx: tam, my: tam)
+  değişken i = bellek_oku32(GUI_SUR)
+  değişken nx = mx - bellek_oku32(GUI_SDX)
+  değişken ny = my - bellek_oku32(GUI_SDY)
+  if mx < bellek_oku32(GUI_SDX)
+    nx = 0
+  end
+  if my < bellek_oku32(GUI_SDY)
+    ny = 0
+  end
+  değişken en_x = GUI_GEN - gui_pen(i, 2)
+  değişken en_y = GUI_BAR - gui_pen(i, 3)
+  if nx > en_x
+    nx = en_x
+  end
+  if ny > en_y
+    ny = en_y
+  end
+  if nx != gui_pen(i, 0) or ny != gui_pen(i, 1)
+    gui_pen_yaz(i, 0, nx)
+    gui_pen_yaz(i, 1, ny)
+    bellek_yaz32(GUI_KIR, 1)
+  end
+end
+
+fn gui_duzen_degistir()
+  bellek_yaz32(DUZEN_TR, 1 - bellek_oku32(DUZEN_TR))
+  bellek_yaz32(GUI_KIR, 1)
+end
+
+fn gui_terminal_buyut()
+  if bellek_oku32(GUI_KISA) == 1
+    bellek_yaz32(GUI_KISA, 0)
+    gui_pen_yaz(0, 3, 424)
+    if gui_pen(0, 1) > GUI_BAR - 432
+      gui_pen_yaz(0, 1, GUI_BAR - 432)
+    end
+    bellek_yaz32(GUI_KIR, 1)
+  end
+end
+
+# ---- ana yoklama (klavye_tara boştayken çağrılır) ----
+# Terminal görüntüsü değişti mi? Gölge ekranın ve imlecin özeti.
+fn gui_ozet(): tam
+  değişken h = bellek_oku32(IMLEC_SATIR) * 100 + bellek_oku32(IMLEC_SUTUN)
+  değişken taban = ekran_taban()
+  değişken i = 0
+  while i < 1000
+    h = bit_ve(h * 31 + bellek_oku32(taban + i * 4), 0xFFFFFF)
+    i = i + 1
+  end
+  return h
+end
+
+# Masaüstü yokken (grafik program) gerçek ekran kipinde arka tamponu aralıklı olarak ekrana çıkarır.
+fn gui_sun_grafik()
+  if fb_var() and bellek_oku32(G_ACIK) == 1 and g_hedef() == g_tampon()
+    değişken t = gui_ms()
+    if t < bellek_oku32(GUI_SUN) or t - bellek_oku32(GUI_SUN) >= 60
+      bellek_yaz32(GUI_SUN, t)
+      grafik_goster()
+    end
+  end
+end
+
+fn gui_bosta()
+  if bellek_oku32(GUI_ACIK) != 1
+    gui_sun_grafik()
+    return 0
+  end
+  değişken bas = bellek_oku32(FARE_HALKA_BAS)
+  değişken hareket = 0
+  while bas != bellek_oku32(FARE_HALKA_SON)
+    bellek_yaz32(FARE_DEGISTI, 0)
+    fare_bayti(bellek_oku8(FARE_HALKA + bit_ve(bas, 255)))
+    bas = bas + 1
+    if bellek_oku32(FARE_DEGISTI) == 1
+      hareket = 1
+      değişken mx = bellek_oku32(FARE_X)
+      değişken my = bellek_oku32(FARE_Y)
+      değişken d = bellek_oku32(FARE_DUGME)
+      if d == 1 and bellek_oku32(GUI_ONCE) == 0
+        gui_tikla(mx, my)
+      end
+      if d == 1 and bellek_oku32(GUI_ONCE) == 1 and bellek_oku32(GUI_SUR) != 99
+        gui_surukle(mx, my)
+      end
+      if d == 1 and bellek_oku32(GUI_ONCE) == 1 and bellek_oku32(GUI_PAINT + 12) == 1 and gui_pen(5, 4) == 1
+        değişken nx = mx - gui_pen(5, 0) - 10
+        değişken ny = my - gui_pen(5, 1) - 58
+        gui_boya_cizgi(bellek_oku32(GUI_PAINT + 4), bellek_oku32(GUI_PAINT + 8), nx, ny)
+        bellek_yaz32(GUI_PAINT + 4, nx)
+        bellek_yaz32(GUI_PAINT + 8, ny)
+        bellek_yaz32(GUI_KIR, 1)
+      end
+      if bellek_oku32(GUI_MENU) == 1
+        bellek_yaz32(GUI_KIR, 1)
+      end
+      if d == 0
+        bellek_yaz32(GUI_SUR, 99)
+        bellek_yaz32(GUI_PAINT + 12, 0)
+      end
+      bellek_yaz32(GUI_ONCE, d)
+    end
+  end
+  bellek_yaz32(FARE_HALKA_BAS, bas)
+  değişken t = gui_ms()
+  if t < bellek_oku32(GUI_SON_KONTROL) or t - bellek_oku32(GUI_SON_KONTROL) >= 30
+    bellek_yaz32(GUI_SON_KONTROL, t)
+    değişken dk = rtc_oku(2)
+    değişken sn = rtc_oku(0)
+    if dk != bellek_oku32(GUI_DAKIKA) or (gui_pen(4, 4) == 1 and sn != bellek_oku32(GUI_SANIYE))
+      bellek_yaz32(GUI_DAKIKA, dk)
+      bellek_yaz32(GUI_SANIYE, sn)
+      bellek_yaz32(GUI_KIR, 1)
+    end
+    if bellek_oku32(IMLEC_SATIR) >= 11
+      gui_terminal_buyut()
+    end
+    değişken oz = gui_ozet()
+    if oz != bellek_oku32(GUI_OZET)
+      bellek_yaz32(GUI_OZET, oz)
+      if gui_pen(0, 4) == 1
+        bellek_yaz32(GUI_KIR, 1)
+      end
+    end
+  end
+  if bellek_oku32(GUI_KIR) == 1 and (t < bellek_oku32(GUI_SON_CIZ) or t - bellek_oku32(GUI_SON_CIZ) >= 30)
+    gui_ciz()
+    gui_imlec_ciz(bellek_oku32(FARE_X), bellek_oku32(FARE_Y))
+  değilse
+    if hareket == 1
+      gui_imlec_sil()
+      gui_imlec_ciz(bellek_oku32(FARE_X), bellek_oku32(FARE_Y))
+    end
+  end
+  if bellek_oku32(GUI_CIKIS) == 1
+    bellek_yaz32(GUI_CIKIS, 0)
+    gui_kapat()
+  end
+  return 0
+end
+
+# ---- açma / kapama ----
+# 0: masaüstü açıldı, 1: yüksek çözünürlük (VBE) yok.
+# Türkçe harfler için yazı tipi (2.15.0): hücre kodları CP857. ç ü ö Ç Ü Ö ROM yazı tipinde zaten var; ı İ ğ Ğ ş Ş taban harften türetilir.
+fn font_kopya(hedef: tam, kaynak: tam)
+  değişken r = 0
+  while r < 16
+    bellek_yaz8(G_FONT + hedef * 32 + r, bellek_oku8(G_FONT + kaynak * 32 + r))
+    r = r + 1
+  end
+end
+
+fn font_satir(c: tam, r: tam, v: tam)
+  bellek_yaz8(G_FONT + c * 32 + r, v)
+end
+
+fn gui_font_tr(): tam
+  font_kopya(0x8D, 105)
+  font_satir(0x8D, 2, 0)
+  font_satir(0x8D, 3, 0)
+  font_kopya(0x98, 73)
+  font_satir(0x98, 0, 0x18)
+  font_satir(0x98, 1, 0)
+  font_kopya(0xA7, 103)
+  font_satir(0xA7, 1, 0x24)
+  font_satir(0xA7, 2, 0x18)
+  font_kopya(0xA6, 71)
+  font_satir(0xA6, 0, 0x24)
+  font_satir(0xA6, 1, 0x18)
+  font_kopya(0x9F, 115)
+  font_satir(0x9F, 13, 0x18)
+  font_satir(0x9F, 14, 0x0C)
+  font_satir(0x9F, 15, 0x38)
+  font_kopya(0x9E, 83)
+  font_satir(0x9E, 13, 0x18)
+  font_satir(0x9E, 14, 0x0C)
+  font_satir(0x9E, 15, 0x38)
+  return 0
+end
+
+fn gui_ac(): tam
+  değişken i = 0
+  if bellek_oku32(GUI_ACIK) == 1
+    return 0
+  end
+  if bellek_oku32(0x6B8) == 0
+    while i < 1000
+      bellek_yaz32(GUI_GOLGE + i * 4, bellek_oku32(0xB8000 + i * 4))
+      i = i + 1
+    end
+  end
+  if grafige_gec_boyut(1, GUI_GEN, GUI_YUK) != 0
+    return 1
+  end
+  gui_palet()
+  gui_font_tr()
+  bellek_yaz32(0x6B8, GUI_GOLGE)
+  fare_hazirla()
+  bellek_yaz32(FARE_X, 400)
+  bellek_yaz32(FARE_Y, 300)
+  bellek_yaz32(FARE_DUGME, 0)
+  if bellek_oku32(GUI_OTURUM) != 1
+    gui_hazirla()
+    bellek_yaz32(GUI_OTURUM, 1)
+  end
+  bellek_yaz32(GUI_ONCE, 0)
+  bellek_yaz32(GUI_SUR, 99)
+  bellek_yaz32(GUI_OZET, 0)
+  bellek_yaz32(GUI_SON_KONTROL, 0)
+  bellek_yaz32(GUI_ACIK, 1)
+  gui_ciz()
+  gui_imlec_ciz(400, 300)
+  return 0
+end
+
+# Masaüstünden 80x25 metin ekranına döner (gölge ekranı gerçek ekrana kopyalar).
+fn gui_kapat()
+  if bellek_oku32(GUI_ACIK) == 1 and not fb_var()
+    bellek_yaz32(GUI_ACIK, 0)
+    bellek_yaz32(GUI_OTURUM, 0)
+    değişken satir = bellek_oku32(IMLEC_SATIR)
+    değişken sutun = bellek_oku32(IMLEC_SUTUN)
+    metne_don()
+    bellek_yaz32(0x6B8, 0)
+    değişken i = 0
+    while i < 1000
+      bellek_yaz32(0xB8000 + i * 4, bellek_oku32(GUI_GOLGE + i * 4))
+      i = i + 1
+    end
+    bellek_yaz32(IMLEC_SATIR, satir)
+    bellek_yaz32(IMLEC_SUTUN, sutun)
+    ekran_imlec_goster()
+  end
+end
+
+# Bir grafik program başlarken masaüstü askıya alınır (oturum sürer).
+fn gui_askiya()
+  if bellek_oku32(GUI_ACIK) == 1
+    bellek_yaz32(GUI_ACIK, 0)
+  end
+end
+
+# Program bitince ya da metin_modu() çağrılınca: oturum varsa masaüstüne, yoksa metin ekranına döner.
+fn gui_metne_don()
+  if bellek_oku32(GUI_OTURUM) == 1
+    if gui_ac() != 0
+      metne_don()
+    end
+  değilse
+    metne_don()
+  end
+end

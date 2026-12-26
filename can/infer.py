@@ -14,7 +14,8 @@ operator, so an inference mistake can only make lowering reject the program
 from __future__ import annotations
 
 from .ir.core import CANType, TypeKind
-from .lower import BOOL, FLOAT, INT, TEXT, VOID, LowerError, _resolve
+from .lower import BOOL, FLOAT, INT, TEXT, VOID, LowerError, _RECORDS, _resolve
+from .rules import LIST_FUNCS, RESULT_FUNCS, RuleError, builtin_type, result_type
 
 _MAX_PASSES = 10
 _BARE_LIST = ("liste", "list")
@@ -27,13 +28,17 @@ _BUILTIN_RESULTS = {
     "tam_sayı": INT, "to_int": INT,
     "ondalık_sayı": FLOAT, "to_float": FLOAT,
     "tür": TEXT, "type_of": TEXT,
-    "dosya_oku": TEXT, "read_text": TEXT,
+    "dosya_oku": TEXT, "read_text": TEXT, "web_al": TEXT, "http_get": TEXT, "simdi": INT, "now": INT,
     "dosya_yaz": BOOL, "write_text": BOOL,
     "dizin_listele": _ARRAY_TEXT, "list_directory": _ARRAY_TEXT,
     "satır_oku": TEXT, "read_line": TEXT,
     "tam_oku": INT, "read_int": INT,
     "ondalık_oku": FLOAT, "read_float": FLOAT,
     "istem": TEXT, "prompt": TEXT,
+    "bellek_metin": TEXT, "memory_text": TEXT, "kod_metin": TEXT, "text_from_code": TEXT,
+    "bayt_al": INT, "byte_at": INT, "bayt_say": INT, "byte_count": INT,
+    **{f"{p}_{r}{w}": INT for p in ("bellek", "port") for r in ("oku",) for w in (8, 16, 32)},
+    **{f"{p}_{r}{w}": INT for p in ("mem", "port") for r in ("read",) for w in (8, 16, 32)},
 }
 
 
@@ -81,6 +86,12 @@ class _Pass:
             if left is None or left != right:
                 return None
             return left
+        if k == "map":
+            ts = [self.expr(x, env) for x in e.args]
+            if not ts or any(t is None for t in ts) or any(t != ts[0] for t in ts[0::2]) \
+                    or any(t != ts[1] for t in ts[1::2]) or ts[0].kind not in (TypeKind.INT, TypeKind.STRING):
+                return None
+            return CANType(TypeKind.MAP, element=ts[1], key=ts[0])
         if k == "list":
             items = [self.expr(x, env) for x in e.args]
             if not items or any(t is None for t in items) or any(t != items[0] for t in items):
@@ -89,13 +100,30 @@ class _Pass:
         if k == "index":
             container = self.expr(e.left, env)
             self.expr(e.right, env)
-            return container.element if container is not None and container.kind is TypeKind.ARRAY else None
+            return container.element if container is not None and container.kind in (TypeKind.ARRAY, TypeKind.MAP) else None
         if k == "call":
             return self.call(e, env)
+        if k == "field":
+            container = self.expr(e.left, env)
+            if container is not None and container.kind is TypeKind.STRUCT:
+                return dict(container.fields).get(e.value)
+            return None
         return None
 
     def call(self, e, env):
         arg_types = [self.expr(x, env) for x in e.args]
+        if e.value in RESULT_FUNCS:
+            try:
+                return result_type(RESULT_FUNCS[e.value], arg_types)
+            except RuleError:
+                return None  # lowering reports it
+        if e.value in _RECORDS:
+            return _RECORDS[e.value]
+        if e.value in LIST_FUNCS:
+            try:
+                return builtin_type(e.value, arg_types)
+            except RuleError:
+                return None  # lowering reports it
         if e.value in _BUILTIN_RESULTS:
             return _BUILTIN_RESULTS[e.value]
         if e.value not in self.inf.fns:
@@ -123,6 +151,8 @@ class _Pass:
                 env[s.name] = t
         elif k == "index_assign":
             self.expr(s.index, env)
+            self.expr(s.expr, env)
+        elif k == "field_assign":
             self.expr(s.expr, env)
         elif k == "if":
             self.expr(s.expr, env)

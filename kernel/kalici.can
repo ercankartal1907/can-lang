@@ -1,0 +1,348 @@
+# RAM dosya sistemini diske kaydeder ve diskten yükler. Disk biçimi (sektör 0, sonra veri sektörleri):
+#   sektör 0: [0] sihir 0x43414E46 ("CANF") [4] sürüm 1 [8] dosya sayısı [12] veri bayt sayısı L [16] sağlama toplamı
+#   [20] sıra numarası (1.1.0, karar 0069): iki yuva, A sektör 0'da, B sektör 1024'te; kaydet hep eski yuvaya yazar, başlığı en son yazar
+#   sektör 1..: her dosya için 32 bayt ad, 4 bayt boyut (en üst bit 1: bu bir dizin, 0.103.0), içerik (4'ün katına tamamlanmış)
+# Sağlama toplamı, veri bölgesindeki 32 bitlik sözcüklerin toplamıdır (mod 2^32).
+içe_aktar "dosya.can"
+içe_aktar "disk.can"
+
+let SIHIR = 0x43414E46
+let SURUM = 1
+let KALICI_EN_FAZLA = 4194304
+let KALICI_ARABELLEK = 0x1400
+let YUVA_B = 1024
+let KUR_IZIN = 0x9A1960
+let KALICI_TB = 20480
+
+# Kurulu diskte (2.18.0, karar 0126) 0. sektör MBR'dir; dosya deposu EFI bölümünün (4096. sektör, OEM adı "CAN OS  ") arkasında
+# KALICI_TB'den başlar. Kurulu değilse 0 (eski düzen: depo diskin başında).
+fn kalici_tb(): tam
+  if disk_boyut() < KALICI_TB + 2048
+    return 0
+  end
+  değişken k = ayir(512)
+  if k == 0
+    return 0
+  end
+  değişken r = 0
+  if disk_oku(4096, k) == 0
+    if bellek_oku32(k + 3) == 0x204E4143 and bellek_oku32(k + 7) == 0x2020534F and bellek_oku8(k + 510) == 0x55 and bellek_oku8(k + 511) == 0xAA
+      r = KALICI_TB
+    end
+  end
+  birak(k)
+  return r
+end
+
+# Gerçek PC'de Windows diskinin başlığını ezmemek için (2.17.0, karar 0125): yazmaya yalnızca (a) diskte CAN başlığı varsa,
+# (b) 0. sektör bütünüyle sıfırsa ve 1. sektör GPT başlığı değilse, ya da (c) `kur EVET` ile açıkça izin verildiyse izin verilir.
+fn disk_yazilabilir(): tam
+  if bellek_oku32(KUR_IZIN) == 1
+    return 1
+  end
+  if kalici_tb() != 0
+    return 1
+  end
+  if baslik_sira(0, 0) >= 0
+    return 1
+  end
+  değişken k = ayir(512)
+  if k == 0
+    return 0
+  end
+  değişken tamam = 1
+  if disk_oku(0, k) != 0
+    tamam = 0
+  değilse
+    değişken i = 0
+    while i < 512
+      if bellek_oku8(k + i) != 0
+        tamam = 0
+      end
+      i = i + 1
+    end
+  end
+  if tamam == 1
+    if disk_oku(1, k) != 0
+      tamam = 0
+    değilse
+      if bellek_oku32(k) == 0x20494645 and bellek_oku32(k + 4) == 0x54524150
+        tamam = 0
+      end
+    end
+  end
+  birak(k)
+  return tamam
+end
+
+fn yuvarla4(n: tam): tam
+  return bit_ve(n + 3, 0xFFFFFFFC)
+end
+
+fn toplam_al(adres: tam, uzunluk_bayt: tam): tam
+  değişken s = 0
+  değişken i = 0
+  while i < uzunluk_bayt
+    s = bit_ve(s + bellek_oku32(adres + i), 0xFFFFFFFF)
+    i = i + 4
+  end
+  return s
+end
+
+fn sektor_sayisi(bayt: tam): tam
+  return sağa_kaydır(bayt + 511, 9)
+end
+
+# Bir yuvanın başlığını okur (derin: veriyi de doğrular): sıra numarası; -1 geçersiz, -2 okunamadı.
+fn baslik_sira(taban: tam, derin: tam): tam
+  if taban + 1 > disk_boyut()
+    return 0 - 2
+  end
+  if disk_oku(taban, KALICI_ARABELLEK) != 0
+    return 0 - 2
+  end
+  if bellek_oku32(KALICI_ARABELLEK) != SIHIR or bellek_oku32(KALICI_ARABELLEK + 4) != SURUM
+    return 0 - 1
+  end
+  if bellek_oku32(KALICI_ARABELLEK + 8) > KAYIT_SAYISI or bellek_oku32(KALICI_ARABELLEK + 12) > KALICI_EN_FAZLA or bit_ve(bellek_oku32(KALICI_ARABELLEK + 12), 3) != 0
+    return 0 - 1
+  end
+  değişken sira = bellek_oku32(KALICI_ARABELLEK + 20)
+  if derin == 0
+    return sira
+  end
+  # sağlama toplamı da tutuyor mu? (yazma yarıda kalmış ya da veri bozulmuş olabilir)
+  değişken sektorler = sektor_sayisi(bellek_oku32(KALICI_ARABELLEK + 12))
+  değişken beklenen = bellek_oku32(KALICI_ARABELLEK + 16)
+  değişken kazi = ayir(512)
+  if kazi == 0
+    return 0 - 1
+  end
+  değişken toplam = 0
+  değişken j = 1
+  while j <= sektorler
+    if disk_oku(taban + j, kazi) != 0
+      birak(kazi)
+      return 0 - 1
+    end
+    toplam = bit_ve(toplam + toplam_al(kazi, 512), 0xFFFFFFFF)
+    j = j + 1
+  end
+  birak(kazi)
+  if toplam != beklenen
+    return 0 - 1
+  end
+  return sira
+end
+
+# 0: kaydedildi, 1: disk yok, 2: çok büyük, 3: bellek yok, 4: disk hatası.
+fn kaydet(): tam
+  if disk_var() == 0
+    return 1
+  end
+  if disk_yazilabilir() == 0
+    return 5
+  end
+  değişken uzunluk = 0
+  değişken sayi = 0
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    değişken k = dizin_kaydi(i)
+    if bellek_oku32(k + 40) == 1
+      uzunluk = uzunluk + 36 + yuvarla4(bellek_oku32(k + 36))
+      sayi = sayi + 1
+    end
+    i = i + 1
+  end
+  if uzunluk > KALICI_EN_FAZLA
+    return 2
+  end
+  değişken sektorler = sektor_sayisi(uzunluk)
+  # hedef yuva: eski olan (B yoksa ya da veri 1023 sektörden büyükse A, yerinde)
+  değişken tb = kalici_tb()
+  değişken sa = baslik_sira(tb, 1)
+  değişken sb = baslik_sira(tb + YUVA_B, 1)
+  değişken yeni = sa
+  if sb > yeni
+    yeni = sb
+  end
+  if yeni < 0
+    yeni = 0
+  end
+  değişken taban = tb
+  if sb != 0 - 2 and sektorler <= 1023 and sb < sa
+    taban = tb + YUVA_B
+  end
+  if sb == 0 - 2 or sektorler > 1023
+    taban = tb
+  end
+  değişken tampon = ayir(sektorler * 512 + 512)
+  if tampon == 0
+    return 3
+  end
+  değişken yaz_adresi = tampon + 512
+  değişken j = 0
+  while j < sektorler * 512
+    bellek_yaz8(yaz_adresi + j, 0)
+    j = j + 1
+  end
+  değişken konum = yaz_adresi
+  i = 0
+  while i < KAYIT_SAYISI
+    değişken k = dizin_kaydi(i)
+    if bellek_oku32(k + 40) == 1
+      kopyala(k, konum, 32)
+      değişken boyut = bellek_oku32(k + 36)
+      bellek_yaz32(konum + 32, boyut + bellek_oku32(k + 44) * 0x80000000)
+      if boyut > 0
+        kopyala(bellek_oku32(k + 32), konum + 36, boyut)
+      end
+      konum = konum + 36 + yuvarla4(boyut)
+    end
+    i = i + 1
+  end
+  bellek_yaz32(tampon, SIHIR)
+  bellek_yaz32(tampon + 4, SURUM)
+  bellek_yaz32(tampon + 8, sayi)
+  bellek_yaz32(tampon + 12, uzunluk)
+  bellek_yaz32(tampon + 16, toplam_al(yaz_adresi, sektorler * 512))
+  bellek_yaz32(tampon + 20, yeni + 1)
+  değişken sonuc = 0
+  j = 1
+  while j <= sektorler and sonuc == 0
+    sonuc = disk_yaz_tamponlu(taban + j, tampon + j * 512)
+    j = j + 1
+  end
+  if sonuc == 0 and sektorler > 0
+    sonuc = disk_esitle()
+  end
+  if sonuc == 0
+    sonuc = disk_yaz(taban, tampon)
+  end
+  birak(tampon)
+  if sonuc != 0
+    return 4
+  end
+  return 0
+end
+
+# Tek yuvayı yükler (0: yüklendi, 2: geçersiz, 3: bellek yok, 4: disk hatası).
+fn yuva_yukle(taban: tam): tam
+  if disk_oku(taban, KALICI_ARABELLEK) != 0
+    return 4
+  end
+  if bellek_oku32(KALICI_ARABELLEK) != SIHIR or bellek_oku32(KALICI_ARABELLEK + 4) != SURUM
+    return 2
+  end
+  değişken sayi = bellek_oku32(KALICI_ARABELLEK + 8)
+  değişken uzunluk = bellek_oku32(KALICI_ARABELLEK + 12)
+  değişken toplam = bellek_oku32(KALICI_ARABELLEK + 16)
+  if sayi > KAYIT_SAYISI or uzunluk > KALICI_EN_FAZLA or bit_ve(uzunluk, 3) != 0
+    return 2
+  end
+  değişken sektorler = sektor_sayisi(uzunluk)
+  değişken tampon = ayir(sektorler * 512 + 512)
+  if tampon == 0
+    return 3
+  end
+  değişken j = 1
+  while j <= sektorler
+    if disk_oku(taban + j, tampon + j * 512) != 0
+      birak(tampon)
+      return 4
+    end
+    j = j + 1
+  end
+  değişken veri = tampon + 512
+  if toplam_al(veri, sektorler * 512) != toplam
+    birak(tampon)
+    return 2
+  end
+  # kayıtların kendisi tutarlı mı? (her adın bitiş sıfırı, boyutlar sığıyor mu)
+  değişken konum = 0
+  değişken g = 0
+  while g < sayi
+    if konum + 36 > uzunluk or bellek_oku8(veri + konum + 31) != 0
+      birak(tampon)
+      return 2
+    end
+    konum = konum + 36 + yuvarla4(bit_ve(bellek_oku32(veri + konum + 32), 0x7FFFFFFF))
+    if konum > uzunluk
+      birak(tampon)
+      return 2
+    end
+    g = g + 1
+  end
+  # her şey doğrulandı: mevcut dosyaları sil, diskteki dosyaları oluştur
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    değişken k = dizin_kaydi(i)
+    if bellek_oku32(k + 40) == 1
+      fs_sil(k, ad_uzunlugu(k))
+    end
+    i = i + 1
+  end
+  değişken hata = 0
+  konum = 0
+  g = 0
+  while g < sayi and hata == 0
+    değişken ad = veri + konum
+    değişken boyut = bit_ve(bellek_oku32(ad + 32), 0x7FFFFFFF)
+    hata = fs_yaz(ad, ad_uzunlugu(ad), ad + 36, boyut, 0)
+    if hata == 0 and bellek_oku32(ad + 32) != boyut
+      bellek_yaz32(dizin_kaydi(fs_bul(ad, ad_uzunlugu(ad))) + 44, 1)
+    end
+    konum = konum + 36 + yuvarla4(boyut)
+    g = g + 1
+  end
+  birak(tampon)
+  if hata != 0
+    return 3
+  end
+  return 0
+end
+
+# 0: yüklendi, 1: disk yok, 2: diskte geçerli bir dosya sistemi yok, 3: bellek yok, 4: disk hatası.
+# İki yuvadan geçerli olan en yenisi yüklenir; en yenisi bozuksa (yazma yarıda kesildiyse) öbürü denenir.
+fn yukle(): tam
+  if disk_var() == 0
+    return 1
+  end
+  değişken tb = kalici_tb()
+  değişken sa = baslik_sira(tb, 0)
+  değişken sb = baslik_sira(tb + YUVA_B, 0)
+  değişken ilk = tb
+  değişken ikinci = tb + YUVA_B
+  if sb > sa
+    ilk = tb + YUVA_B
+    ikinci = tb
+  end
+  değişken kod = 2
+  if sa == 0 - 2 and sb == 0 - 2
+    return 4
+  end
+  if (ilk == tb and sa >= 0) or (ilk == tb + YUVA_B and sb >= 0)
+    kod = yuva_yukle(ilk)
+    if kod == 0 or kod == 3
+      return kod
+    end
+  end
+  if (ikinci == tb and sa >= 0) or (ikinci == tb + YUVA_B and sb >= 0)
+    kod = yuva_yukle(ikinci)
+    if kod == 0 or kod == 3
+      return kod
+    end
+  end
+  if sa == 0 - 2
+    return 4
+  end
+  return 2
+end
+
+fn ad_uzunlugu(adres: tam): tam
+  değişken n = 0
+  while n < 32 and bellek_oku8(adres + n) != 0
+    n = n + 1
+  end
+  return n
+end

@@ -1,0 +1,30 @@
+# WASM arka ucu: kayıtlar ve kayıt listeleri doğrusal bellekte tutulur.
+kayıt Nokta
+  x: tam
+  y: tam
+son
+
+kayıt Kutu
+  ad: metin
+  sol: Nokta
+  sag: Nokta
+son
+
+fonksiyon alan(k: Kutu): tam
+  return (k.sag.x - k.sol.x) * (k.sag.y - k.sol.y)
+son
+
+fonksiyon genislet(k: Kutu, d: tam): Kutu
+  k.sag = Nokta(k.sag.x + d, k.sag.y + d)
+  return k
+son
+
+değişken k: Kutu = Kutu("kutu", Nokta(0, 0), Nokta(3, 4))
+değişken g: Kutu = genislet(k, 1)
+yazdır(k)
+yazdır(g)
+yazdır(alan(k))
+yazdır(alan(g))
+değişken ns: liste[Nokta] = [Nokta(1, 2), Nokta(3, 4)]
+ns[0] = Nokta(9, 9)
+yazdır(ns)

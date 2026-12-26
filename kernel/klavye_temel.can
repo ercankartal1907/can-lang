@@ -1,0 +1,50 @@
+# PS/2 klavye sürücüsü, temel kısım (2.2.0: kuyruk ve sabitler; döngüler klavye.can'da) (tarama kodu kümesi 1, yoklamalı). Değişim tuşu durumu 0x608 adresinde durur.
+let KLAVYE_VERI = 0x60
+let KLAVYE_DURUM = 0x64
+let DEGISIM_DURUMU = 0x608
+let DUZEN_TR = 0x9A1940
+let ALTGR_DURUMU = 0x9A1944
+let NORMAL_TR = "\x00\x1b1234567890*-\x08\tqwertyuiopgu\n\x00asdfghjklsi\"\x00,zxcvbnmoc.\x00*\x00 "
+let DEGISIMLI_TR = "\x00\x1b!'^+%&/()=?_\x08\tQWERTYUIOPGU\n\x00ASDFGHJKLSIe\x00;ZXCVBNMOC:\x00*\x00 "
+let ALTGR_TR = "\x00\x00>\x00#$\x00\x00{[]}\\|\x00\x00@\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00~\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00`\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00"
+let NORMAL = "\x00\x1b1234567890-=\x08\tqwertyuiop[]\n\x00asdfghjkl;'`\x00\\zxcvbnm,./\x00*\x00 "
+let DEGISIMLI = "\x00\x1b!@#$%^&*()_+\x08\tQWERTYUIOP{}\n\x00ASDFGHJKL:\"~\x00|ZXCVBNM<>?\x00*\x00 "
+
+# Bir tarama kodu bekliyorsa onu, yoksa -1 döndürür.
+# Önden okuma kuyruğu (0.108.0): program çalışırken okunan tarama kodları burada bekler, klavye_tara önce
+# bunları döndürür. 256 baytlık halka; baş/son sayaçları.
+let KUYRUK = 0x9B7000
+let KUYRUK_BAS = 0x9B6FF0
+let KUYRUK_SON = 0x9B6FF4
+
+# Fare baytları (0.113.0): 0x64 durumunun 5. biti "bu bayt fareden" der; klavye_tara onları bu halkaya koyar,
+# yorumlayıcının fare yerleşikleri işler. 0x9CDFF8: fare açıldı mı (yorumlayıcıdaki Y_FARE_ACIK).
+let FARE_HALKA = 0x9CE000
+let FARE_HALKA_BAS = 0x9CDFF0
+let FARE_HALKA_SON = 0x9CDFF4
+
+fn klavye_kuyruk_sifirla()
+  bellek_yaz32(KUYRUK_BAS, 0)
+  bellek_yaz32(KUYRUK_SON, 0)
+  bellek_yaz32(FARE_HALKA_BAS, 0)
+  bellek_yaz32(FARE_HALKA_SON, 0)
+  bellek_yaz32(0x9CDFF8, 0)
+end
+
+fn fare_halkaya(b: tam)
+  değişken son_ = bellek_oku32(FARE_HALKA_SON)
+  if son_ - bellek_oku32(FARE_HALKA_BAS) < 256
+    bellek_yaz8(FARE_HALKA + bit_ve(son_, 255), b)
+    bellek_yaz32(FARE_HALKA_SON, son_ + 1)
+  end
+end
+
+# Kuyruğa bir tarama kodu ekler (doluysa atar).
+fn klavye_kuyruga(kod: tam)
+  değişken son_ = bellek_oku32(KUYRUK_SON)
+  if son_ - bellek_oku32(KUYRUK_BAS) < 256
+    bellek_yaz8(KUYRUK + bit_ve(son_, 255), kod)
+    bellek_yaz32(KUYRUK_SON, son_ + 1)
+  end
+end
+

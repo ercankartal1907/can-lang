@@ -1,0 +1,60 @@
+@echo off
+setlocal EnableExtensions DisableDelayedExpansion
+chcp 65001 >nul
+pushd "%~dp0" || exit /b 1
+set "CAN_ISO=canos-@VERSION@-x86.iso"
+set "CAN_SHA=@SHA256@"
+set "CAN_CHECK=0"
+if /i "%~1"=="--check" set "CAN_CHECK=1"
+set "Q=%ProgramFiles%\qemu\qemu-system-x86_64.exe"
+if not exist "%Q%" for %%Q in (qemu-system-x86_64.exe) do set "Q=%%~$PATH:Q"
+echo CAN OS @VERSION@ - ISO dogrulaniyor...
+powershell.exe -NoLogo -NoProfile -NonInteractive -Command ^
+    "$ErrorActionPreference='Stop'; " ^
+    "try { " ^
+    "  $iso=Get-Item -LiteralPath $env:CAN_ISO; " ^
+    "  if ($iso.Attributes -band [IO.FileAttributes]::ReparsePoint) {throw 'ISO baglantisi yerine yerel kopyayi kullanin.'}; " ^
+    "  $stream=[IO.File]::OpenRead($iso.FullName); $hasher=[Security.Cryptography.SHA256]::Create(); try {$got=[BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-','')} finally {$stream.Dispose(); $hasher.Dispose()}; if ($got -ne $env:CAN_SHA) {throw 'ISO bozuk veya farkli surum. Arsivden tekrar cikarin.'}; " ^
+    "  Write-Host 'SHA-256 tamam.'; " ^
+    "  $data=Join-Path (Get-Location).Path 'CAN_Veri.img'; " ^
+    "  if ([IO.File]::Exists($data)) { " ^
+    "    $f=Get-Item -LiteralPath $data -Force; " ^
+    "    if (($f.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $f.Length -ne 1048576) {throw 'Beklenmeyen CAN_Veri.img. Dosya korunuyor. Ayri bir klasor kullanin.'}; " ^
+    "  } elseif ($env:CAN_CHECK -ne '1') { " ^
+    "    $s=[IO.File]::Open($data,'CreateNew','Write','None'); " ^
+    "    try {$s.SetLength(1048576)} finally {$s.Dispose()}; " ^
+    "    Write-Host '1 MiB CAN_Veri.img olusturuldu.'; " ^
+    "  } " ^
+    "} catch {Write-Host ('HATA - '+$_.Exception.Message); exit 1} "
+if errorlevel 1 goto fail
+if "%CAN_CHECK%"=="1" goto done
+if not exist "%Q%" (
+    echo QEMU bulunamadi. qemu-system-x86_64.exe gerekli.
+    goto fail
+)
+echo CAN OS basliyor. Dosyalariniz icin terminalde kaydet yazin.
+echo QEMU faresini serbest birakmak icin Ctrl+Alt+G kullanin.
+set "CAN_FW="
+set "CAN_HEAD="
+if /i "%~1"=="--test" set "CAN_HEAD=-display none -monitor stdio -serial file:CAN_Test.log -no-reboot"
+if /i "%~1"=="--test" if /i "%~2"=="--uefi" goto efi
+if /i "%~1"=="--uefi" goto efi
+goto boot
+:efi
+for %%Q in ("%Q%") do set "FW=%%~dpQshare"
+if not exist "%FW%\edk2-x86_64-code.fd" goto noefi
+if not exist "%FW%\edk2-i386-vars.fd" goto noefi
+set "CAN_FW=-drive if=pflash,format=raw,unit=0,readonly=on,file="%FW%\edk2-x86_64-code.fd" -drive if=pflash,format=raw,unit=1,snapshot=on,file="%FW%\edk2-i386-vars.fd""
+:boot
+"%Q%" -name "CAN OS @VERSION@" -accel tcg -m 512 -smp 1 -vga std -rtc base=localtime -nic none %CAN_FW% -cdrom "%CAN_ISO%" -boot order=d -drive file=CAN_Veri.img,format=raw,if=ide,index=0 %CAN_HEAD%
+if errorlevel 1 goto fail
+:done
+popd
+exit /b 0
+:noefi
+echo QEMU UEFI yazilimi bulunamadi. BIOS icin CAN_OS_Baslat.bat dosyasini acin.
+:fail
+popd
+if "%~1"=="" pause
+exit /b 1
+

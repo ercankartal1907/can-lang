@@ -1,0 +1,35 @@
+# WASM arka ucu: metin işlevleri (docs/decisions/0031-wasm-text-functions.md).
+fonksiyon baş_harf(ad: metin): metin
+    değişken t: metin = kırp(ad)
+    eğer uzunluk(t) == 0
+        döndür ""
+    son
+    değişken kalan: metin = ""
+    değişken i: tam = 1
+    while i < uzunluk(t)
+        kalan = kalan + t[i]
+        i = i + 1
+    son
+    döndür büyük_harf(t[0]) + küçük_harf(kalan)
+son
+
+for ad in ["  ayşe ", "İBRAHİM", "ıspanak", "", "çay"]
+    yazdır("[" + baş_harf(ad) + "]")
+son
+
+değişken dosyalar: liste[metin] = ["rapor.txt", "Foto.JPG", "not.md", "kapak.jpg"]
+değişken resim: tam = 0
+for d in dosyalar
+    eğer biter(küçük_harf(d), ".jpg") veya içerir(d, "Foto")
+        resim = resim + 1
+    son
+son
+yazdır("resim sayısı: " + metin_yap(resim))
+yazdır(başlar("çalışma", "ça"))
+
+değişken satır = " 12, 7.5 ,x"
+yazdır(tam_sayı(kırp("  42 ")) + 1)
+yazdır(ondalık_sayı(" 7.5 ") * 2.0)
+yazdır(metin_yap(0.1 + 0.2) + " " + metin_yap(1e20) + " " + metin_yap(doğru))
+yazdır(küçük_harf("ΑΣ"))
+yazdır(satır[1] + satır[2] + satır[3])

@@ -1,0 +1,532 @@
+# Tam ekran metin editörü (0.104.0, karar 0045): "edit AD". Ok tuşları, Home/End, PgUp/PgDn, Delete, Backspace,
+# Enter, Tab (iki boşluk). ESC kaydedip çıkar, F5 kaydedip programı çalıştırır, F10 kaydetmeden çıkar.
+# Metin tek parça bir arabellekte durur (en çok 256 KB); her tuşta ekran baştan çizilir.
+içe_aktar "konsol.can"
+içe_aktar "dosya.can"
+
+let E_UZ = 0x9BF000
+let E_IMLEC = 0x9BF004
+let E_UST = 0x9BF008
+let E_DEGISTI = 0x9BF00C
+let E_AD_UZ = 0x9BF010
+let E_AD = 0x9BF100
+# Ctrl+F arama ve Ctrl+G satıra git (1.4.0, karar 0073): Ctrl durumu, ileti bayrağı, aranan metin, satır numarası arabelleği.
+let E_CTRL = 0x9BF014
+let E_MESAJ = 0x9BF018
+let E_BUL_UZ = 0x9BF030
+let E_SATIR_UZ = 0x9BF034
+let E_SORU = 0x9BF040
+let E_BUL = 0x9BF080
+let E_SORU_EN_FAZLA = 30
+let TUS_CTRL_F = 300
+let TUS_CTRL_G = 301
+let E_TAMPON = 0x900000
+let E_EN_FAZLA = 262144
+let E_METIN_SATIRI = 24
+let E_RENK = 0x07
+let E_DURUM_RENK = 0x70
+
+fn e_bayt(p: tam): tam
+  return bellek_oku8(E_TAMPON + p)
+end
+
+# p'nin bulunduğu satırın başı.
+fn e_satir_basi(p: tam): tam
+  değişken k = p
+  while k > 0 and e_bayt(k - 1) != 10
+    k = k - 1
+  end
+  return k
+end
+
+# p'nin bulunduğu satırın sonu ('\n' konumu ya da metin sonu).
+fn e_satir_sonu(p: tam): tam
+  değişken n = bellek_oku32(E_UZ)
+  değişken k = p
+  while k < n and e_bayt(k) != 10
+    k = k + 1
+  end
+  return k
+end
+
+fn e_satir_no(p: tam): tam
+  değişken s = 0
+  değişken k = 0
+  while k < p
+    if e_bayt(k) == 10
+      s = s + 1
+    end
+    k = k + 1
+  end
+  return s
+end
+
+fn e_satir_sayisi(): tam
+  return e_satir_no(bellek_oku32(E_UZ)) + 1
+end
+
+# k. satırın başlangıcı (k satır sayısından büyükse metin sonu).
+fn e_satir_adresi(k: tam): tam
+  değişken n = bellek_oku32(E_UZ)
+  değişken s = 0
+  değişken p = 0
+  while s < k and p < n
+    if e_bayt(p) == 10
+      s = s + 1
+    end
+    p = p + 1
+  end
+  return p
+end
+
+# UTF-8 yardımcıları (2.16.0): devam baytı 0x80..0xBF; öncü 0xC3..0xC5 (Türkçe harfler).
+fn e_devam_mi(b: tam): mantıksal
+  return b >= 0x80 and b < 0xC0
+end
+
+# p konumundaki karakterin bayt uzunluğu (Türkçe iki baytlık harfse 2).
+fn e_kar_uz(p: tam): tam
+  değişken b = e_bayt(p)
+  if b >= 0xC3 and b <= 0xC5 and p + 1 < bellek_oku32(E_UZ) and e_devam_mi(e_bayt(p + 1))
+    return 2
+  end
+  return 1
+end
+
+# Satır başından p'ye karakter sayısı (devam baytları sayılmaz).
+fn e_sutun(bas: tam, p: tam): tam
+  değişken k = 0
+  değişken q = bas
+  while q < p
+    if not e_devam_mi(e_bayt(q))
+      k = k + 1
+    end
+    q = q + 1
+  end
+  return k
+end
+
+# Konum bir devam baytına denk geldiyse harfin başına çeker.
+fn e_hizala(p: tam): tam
+  if p > 0 and p < bellek_oku32(E_UZ) and e_devam_mi(e_bayt(p))
+    return p - 1
+  end
+  return p
+end
+
+fn e_hucre(satir: tam, sutun: tam, c: tam, renk: tam)
+  bellek_yaz16(ekran_taban() + (satir * SUTUN + sutun) * 2, renk * 256 + c)
+end
+
+# Durum satırına metni (sutun'dan başlayarak) yazar; yazılan son sütunu döndürür.
+fn e_durum_yaz(sutun: tam, s: metin): tam
+  değişken i = 0
+  değişken u = sutun
+  while i < bayt_say(s) and u < SUTUN
+    e_hucre(SATIR - 1, u, bayt_al(s, i), E_DURUM_RENK)
+    u = u + 1
+    i = i + 1
+  end
+  return u
+end
+
+fn e_ciz()
+  değişken imlec = bellek_oku32(E_IMLEC)
+  değişken n = bellek_oku32(E_UZ)
+  değişken cl = e_satir_no(imlec)
+  değişken cc = e_sutun(e_satir_basi(imlec), imlec)
+  değişken ust = bellek_oku32(E_UST)
+  if cl < ust
+    ust = cl
+  end
+  if cl >= ust + E_METIN_SATIRI
+    ust = cl - E_METIN_SATIRI + 1
+  end
+  bellek_yaz32(E_UST, ust)
+  değişken sol = 0
+  if cc >= SUTUN
+    sol = cc - SUTUN + 1
+  end
+  değişken p = e_satir_adresi(ust)
+  değişken r = 0
+  while r < E_METIN_SATIRI
+    değişken u = 0
+    if p > n
+      e_hucre(r, 0, 126, 0x08)
+      u = 1
+    değilse
+      değişken k = 0
+      while p < n and e_bayt(p) != 10
+        değişken c = e_bayt(p)
+        değişken adim = 1
+        if e_kar_uz(p) == 2
+          adim = 2
+          c = tr_hucre(c, e_bayt(p + 1))
+          if c == 0
+            c = 63
+          end
+        değilse
+          if c < 32 or c > 126
+            c = 63
+          end
+        end
+        if k >= sol and u < SUTUN
+          e_hucre(r, u, c, E_RENK)
+          u = u + 1
+        end
+        k = k + 1
+        p = p + adim
+      end
+      p = p + 1
+    end
+    while u < SUTUN
+      e_hucre(r, u, 32, E_RENK)
+      u = u + 1
+    end
+    r = r + 1
+  end
+  # durum satırı
+  değişken u2 = 0
+  while u2 < SUTUN
+    e_hucre(SATIR - 1, u2, 32, E_DURUM_RENK)
+    u2 = u2 + 1
+  end
+  değişken x = e_durum_yaz(1, bellek_metin(E_AD, bellek_oku32(E_AD_UZ)))
+  if bellek_oku32(E_DEGISTI) != 0
+    x = e_durum_yaz(x, "*")
+  end
+  x = e_durum_yaz(x + 2, metin_yap(cl + 1) + ":" + metin_yap(cc + 1))
+  x = e_durum_yaz(x + 2, metin_yap(n) + " bayt")
+  değişken adet = metin_yap(e_satir_sayisi()) + " satir"
+  if x + 2 + bayt_say(adet) <= 35
+    x = e_durum_yaz(x + 2, adet)
+  end
+  if bellek_oku32(E_MESAJ) != 0
+    x = e_durum_yaz(35, "bulunamadi")
+    bellek_yaz32(E_MESAJ, 0)
+  değilse
+    x = e_durum_yaz(35, "ESC kaydet  F5 calistir  F10 vazgec")
+  end
+  bellek_yaz32(IMLEC_SATIR, cl - ust)
+  bellek_yaz32(IMLEC_SUTUN, cc - sol)
+  ekran_imlec_goster()
+end
+
+# İmlece bir bayt ekler; yer yoksa yanlış.
+fn e_ekle(c: tam): mantıksal
+  değişken n = bellek_oku32(E_UZ)
+  if n >= E_EN_FAZLA
+    return false
+  end
+  değişken imlec = bellek_oku32(E_IMLEC)
+  değişken k = n
+  while k > imlec
+    bellek_yaz8(E_TAMPON + k, e_bayt(k - 1))
+    k = k - 1
+  end
+  bellek_yaz8(E_TAMPON + imlec, c)
+  bellek_yaz32(E_UZ, n + 1)
+  bellek_yaz32(E_IMLEC, imlec + 1)
+  bellek_yaz32(E_DEGISTI, 1)
+  return true
+end
+
+# p'deki baytı siler.
+fn e_sil(p: tam)
+  değişken n = bellek_oku32(E_UZ)
+  if p >= 0 and p < n
+    değişken k = p
+    while k < n - 1
+      bellek_yaz8(E_TAMPON + k, e_bayt(k + 1))
+      k = k + 1
+    end
+    bellek_yaz32(E_UZ, n - 1)
+    bellek_yaz32(E_DEGISTI, 1)
+  end
+end
+
+fn e_en_kucuk(a: tam, b: tam): tam
+  if a < b
+    return a
+  end
+  return b
+end
+
+fn e_yukari()
+  değişken imlec = bellek_oku32(E_IMLEC)
+  değişken s = e_satir_basi(imlec)
+  if s == 0
+    bellek_yaz32(E_IMLEC, 0)
+  değilse
+    değişken ps = e_satir_basi(s - 1)
+    bellek_yaz32(E_IMLEC, e_hizala(ps + e_en_kucuk(imlec - s, s - 1 - ps)))
+  end
+end
+
+fn e_asagi()
+  değişken imlec = bellek_oku32(E_IMLEC)
+  değişken s = e_satir_basi(imlec)
+  değişken e = e_satir_sonu(imlec)
+  if e >= bellek_oku32(E_UZ)
+    bellek_yaz32(E_IMLEC, e)
+  değilse
+    değişken ns = e + 1
+    bellek_yaz32(E_IMLEC, e_hizala(ns + e_en_kucuk(imlec - s, e_satir_sonu(ns) - ns)))
+  end
+end
+
+# Ctrl durumunu izleyen tuş okuyucu: Ctrl+F 300, Ctrl+G 301 döndürür; başka Ctrl bileşimleri yok sayılır.
+fn e_tus_oku(): tam
+  while true
+    değişken kod = klavye_tara()
+    if kod >= 0
+      if kod == 0x1D
+        bellek_yaz32(E_CTRL, 1)
+      end
+      if kod == 0x9D
+        bellek_yaz32(E_CTRL, 0)
+      end
+      değişken o = klavye_ozel(kod)
+      if o != 0
+        return o
+      end
+      değişken c = klavye_cevir(kod)
+      if c != 0
+        if bellek_oku32(E_CTRL) == 1
+          if c == 102
+            return TUS_CTRL_F
+          end
+          if c == 103
+            return TUS_CTRL_G
+          end
+        değilse
+          return c
+        end
+      end
+    end
+  end
+  return 0
+end
+
+# Durum satırında bir soru sorar: tampon/uzunluk adresindeki metin düzenlenir. Enter ya da kabul tuşu: 1, ESC: 0.
+fn e_sor(etiket: metin, tampon: tam, uzadres: tam, sayisal: tam, kabul: tam): tam
+  while true
+    e_ciz()
+    değişken u = 0
+    while u < SUTUN
+      e_hucre(SATIR - 1, u, 32, E_DURUM_RENK)
+      u = u + 1
+    end
+    değişken x = e_durum_yaz(1, etiket)
+    değişken uz = bellek_oku32(uzadres)
+    değişken i = 0
+    while i < uz
+      e_hucre(SATIR - 1, x + i, bellek_oku8(tampon + i), E_DURUM_RENK)
+      i = i + 1
+    end
+    bellek_yaz32(IMLEC_SATIR, SATIR - 1)
+    bellek_yaz32(IMLEC_SUTUN, x + uz)
+    ekran_imlec_goster()
+    değişken t = e_tus_oku()
+    if t == 27
+      return 0
+    end
+    if t == 10 or t == kabul
+      return 1
+    end
+    if t == 8 and uz > 0
+      bellek_yaz32(uzadres, uz - 1)
+    end
+    if t >= 32 and t < 127 and uz < E_SORU_EN_FAZLA
+      if sayisal == 0 or (t >= 48 and t <= 57)
+        bellek_yaz8(tampon + uz, t)
+        bellek_yaz32(uzadres, uz + 1)
+      end
+    end
+  end
+  return 0
+end
+
+# Aranan metni imlecten sonra arar (sona varınca baştan); bulursa imleci oraya koyar.
+fn e_ara()
+  değişken m = bellek_oku32(E_BUL_UZ)
+  değişken n = bellek_oku32(E_UZ)
+  değişken imlec = bellek_oku32(E_IMLEC)
+  değişken bulundu = false
+  değişken adim = 1
+  while adim <= n + 1 and m > 0 and not bulundu
+    değişken p = imlec + adim
+    if p > n
+      p = p - n - 1
+    end
+    if p + m <= n
+      değişken j = 0
+      while j < m and e_bayt(p + j) == bellek_oku8(E_BUL + j)
+        j = j + 1
+      end
+      if j == m
+        bellek_yaz32(E_IMLEC, p)
+        bulundu = true
+      end
+    end
+    adim = adim + 1
+  end
+  if not bulundu
+    bellek_yaz32(E_MESAJ, 1)
+  end
+end
+
+# Satır numarası (1'den başlar) sorar ve o satırın başına gider; büyükse son satıra.
+fn e_satira_git()
+  bellek_yaz32(E_SATIR_UZ, 0)
+  if e_sor("satira git: ", E_SORU, E_SATIR_UZ, 1, TUS_CTRL_G) == 1
+    değişken k = 0
+    değişken i = 0
+    while i < bellek_oku32(E_SATIR_UZ)
+      k = k * 10 + bellek_oku8(E_SORU + i) - 48
+      i = i + 1
+    end
+    if k < 1
+      k = 1
+    end
+    if k > e_satir_sayisi()
+      k = e_satir_sayisi()
+    end
+    bellek_yaz32(E_IMLEC, e_satir_adresi(k - 1))
+  end
+end
+
+# Bir tuşu işler: 0 sürüyor, 1 kaydet ve çık, 2 kaydet ve çalıştır, 3 kaydetmeden çık.
+fn e_tus(t: tam): tam
+  değişken imlec = bellek_oku32(E_IMLEC)
+  if t == 27
+    return 1
+  end
+  if t == TUS_F5
+    return 2
+  end
+  if t == TUS_CTRL_F
+    if e_sor("ara: ", E_BUL, E_BUL_UZ, 0, TUS_CTRL_F) == 1
+      e_ara()
+    end
+    return 0
+  end
+  if t == TUS_CTRL_G
+    e_satira_git()
+    return 0
+  end
+  if t == TUS_F10
+    return 3
+  end
+  if t == TUS_SOL
+    if imlec > 0
+      bellek_yaz32(E_IMLEC, e_hizala(imlec - 1))
+    end
+    return 0
+  end
+  if t == TUS_SAG
+    if imlec < bellek_oku32(E_UZ)
+      bellek_yaz32(E_IMLEC, imlec + e_kar_uz(imlec))
+    end
+    return 0
+  end
+  if t == TUS_YUKARI
+    e_yukari()
+    return 0
+  end
+  if t == TUS_ASAGI
+    e_asagi()
+    return 0
+  end
+  if t == TUS_SAYFA_YUKARI or t == TUS_SAYFA_ASAGI
+    değişken i = 0
+    while i < E_METIN_SATIRI - 1
+      if t == TUS_SAYFA_YUKARI
+        e_yukari()
+      değilse
+        e_asagi()
+      end
+      i = i + 1
+    end
+    return 0
+  end
+  if t == TUS_BAS
+    bellek_yaz32(E_IMLEC, e_satir_basi(imlec))
+    return 0
+  end
+  if t == TUS_SONA
+    bellek_yaz32(E_IMLEC, e_satir_sonu(imlec))
+    return 0
+  end
+  if t == TUS_SIL
+    değişken ul = e_kar_uz(imlec)
+    e_sil(imlec)
+    if ul == 2
+      e_sil(imlec)
+    end
+    return 0
+  end
+  if t == 8
+    if imlec > 0
+      değişken bas = e_hizala(imlec - 1)
+      e_sil(imlec - 1)
+      if bas < imlec - 1
+        e_sil(bas)
+      end
+      bellek_yaz32(E_IMLEC, bas)
+    end
+    return 0
+  end
+  if t >= 0x300 and t < 0x30C
+    if bellek_oku32(E_UZ) + 2 <= E_EN_FAZLA
+      e_ekle(tr_bayt(t - 0x300, 0))
+      e_ekle(tr_bayt(t - 0x300, 1))
+    end
+    return 0
+  end
+  if t == 9
+    e_ekle(32)
+    e_ekle(32)
+    return 0
+  end
+  if t == 10 or (t >= 32 and t < 127)
+    e_ekle(t)
+  end
+  return 0
+end
+
+# ad[0..uz) dosyasını düzenler (yoksa boş başlar). Dönüş: 0 çıkıldı, 1 kaydedip çık, 2 kaydedip çalıştır,
+# 3 vazgeçildi; negatif: dosya hatası (-kod) ya da -9 dosya editöre sığmıyor.
+fn editor(ad: tam, uz: tam): tam
+  değişken boyut = fs_boyut(ad, uz)
+  if boyut > E_EN_FAZLA
+    return 0 - 9
+  end
+  kopyala(ad, E_AD, uz)
+  bellek_yaz32(E_AD_UZ, uz)
+  bellek_yaz32(E_UZ, 0)
+  if boyut > 0
+    kopyala(fs_veri(ad, uz), E_TAMPON, boyut)
+    bellek_yaz32(E_UZ, boyut)
+  end
+  bellek_yaz32(E_IMLEC, 0)
+  bellek_yaz32(E_UST, 0)
+  bellek_yaz32(E_DEGISTI, 0)
+  bellek_yaz32(E_CTRL, 0)
+  bellek_yaz32(E_MESAJ, 0)
+  bellek_yaz32(E_BUL_UZ, 0)
+  değişken sonuc = 0
+  while sonuc == 0
+    e_ciz()
+    sonuc = e_tus(e_tus_oku())
+  end
+  ekran_temizle()
+  if sonuc == 3
+    return 3
+  end
+  değişken kod = fs_yaz(E_AD, uz, E_TAMPON, bellek_oku32(E_UZ), 0)
+  if kod != 0
+    return 0 - kod
+  end
+  return sonuc
+end

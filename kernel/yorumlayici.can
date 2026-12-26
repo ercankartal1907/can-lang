@@ -1,0 +1,3236 @@
+# CAN OS içinde program yazıp çalıştırma (0.102.0, karar 0043; 0.105.0, karar 0046): küçük bir CAN alt kümesi
+# yorumlayıcısı. Program bir RAM dosyasıdır. Satırlar: "ad = ifade", "a[i] = ifade", "yaz ...", "harf ifade",
+# "while ifade", "if ifade", "degilse", "end" (ya da "son"), "fn ad(p, q)" ... "return ifade" ... "end", "# yorum".
+# Değerler: tam sayı, metin ("..."), dizi ([1, 2, 3]). Durum sabit adreslerde; işlevler genel değişkeni değiştiremez.
+içe_aktar "konsol.can"
+içe_aktar "dizinler.can"
+içe_aktar "saat.can"
+içe_aktar "vga_mod.can"
+içe_aktar "fare.can"
+
+let Y_IMLEC = 0x980000
+let Y_SON = 0x980004
+let Y_HATA = 0x980008
+let Y_ADIM = 0x98000C
+let Y_SATIR_SAYISI = 0x980010
+let Y_YIGIN_UST = 0x980014
+let Y_DEG_SAYISI = 0x980018
+let Y_GECERLI_SATIR = 0x98001C
+let Y_TUR = 0x980030
+let Y_CERCEVE = 0x980034
+let Y_GLOBAL = 0x980038
+let Y_DERINLIK = 0x98003C
+let Y_DONDU = 0x980040
+let Y_DONUS = 0x980044
+let Y_DONUS_TUR = 0x980048
+let Y_ARENA = 0x98004C
+let Y_FN_SAYISI = 0x980050
+let Y_TABAN = 0x980054
+let Y_SESSIZ = 0x980058
+let Y_RASTGELE = 0x98005C
+let Y_AD = 0x980100
+let Y_SATIRLAR = 0x981000
+let Y_YIGIN = 0x983000
+let Y_DEGISKENLER = 0x984000
+let Y_FONKSIYONLAR = 0x988000
+let Y_EN_FAZLA_SATIR = 1024
+let Y_EN_FAZLA_DEGISKEN = 1024
+let Y_EN_FAZLA_FONKSIYON = 64
+let Y_EN_FAZLA_BLOK = 256
+let Y_EN_DERIN = 100
+let Y_EN_FAZLA_ADIM = 3000000
+let Y_ARENA_BAS = 0x1000000
+let Y_ARENA_SON = 0x1800000
+
+# Değer türleri
+let T_SAYI = 0
+let T_METIN = 1
+let T_DIZI = 2
+let T_SOZLUK = 3
+
+fn y_hata(kod: tam)
+  if bellek_oku32(Y_HATA) == 0 and bellek_oku32(Y_SESSIZ) == 0
+    bellek_yaz32(Y_HATA, kod)
+  end
+end
+
+fn y_hata_metni(kod: tam): metin
+  if kod == 1
+    return "ifade beklendi"
+  end
+  if kod == 2
+    return "sifira bolme"
+  end
+  if kod == 3
+    return "tanimsiz degisken"
+  end
+  if kod == 4
+    return "cok fazla ya da cok uzun ad (en cok 8 harf)"
+  end
+  if kod == 5
+    return "')' ya da ']' ya da tirnak eksik"
+  end
+  if kod == 6
+    return "'=' beklendi"
+  end
+  if kod == 7
+    return "end eksik ya da fazla"
+  end
+  if kod == 8
+    return "adim siniri asildi (sonsuz dongu mu?)"
+  end
+  if kod == 9
+    return "cok fazla satir ya da ic ice blok"
+  end
+  if kod == 10
+    return "tur uyusmuyor"
+  end
+  if kod == 11
+    return "sira disi (dizi ya da metin sinirinin disinda)"
+  end
+  if kod == 12
+    return "bellek doldu"
+  end
+  if kod == 13
+    return "tanimsiz fonksiyon"
+  end
+  if kod == 14
+    return "arguman sayisi ya da turu yanlis"
+  end
+  if kod == 15
+    return "cok derin cagri (sonsuz ozyineleme mi?)"
+  end
+  if kod == 16
+    return "return yalniz fonksiyon icinde"
+  end
+  if kod == 17
+    return "dosya yok"
+  end
+  if kod == 18
+    return "dosya yazilamadi"
+  end
+  if kod == 19
+    return "break / continue yalniz dongu icinde"
+  end
+  if kod == 20
+    return "for AD in IFADE bekleniyordu"
+  end
+  if kod == 21
+    return "ESC ile durduruldu"
+  end
+  if kod == 22
+    return "sozlukte boyle bir anahtar yok"
+  end
+  if kod == 23
+    return "':' beklendi"
+  end
+  if kod == 24
+    return "once grafik() cagrilmali"
+  end
+  if kod == 25
+    return "en cok 8 kitaplik kullanilabilir"
+  end
+  if kod == 27
+    return "ag hatasi (ag karti yok, ad cozulemedi ya da baglanti kurulamadi)"
+  end
+  if kod == 26
+    return "bu cozunurluk yok (320x200, 640x480, 800x600, 1024x768; ilk ucu icin VBE ekran karti gerekir)"
+  end
+  return "bilinmeyen hata"
+end
+
+fn y_hata_yaz(kod: tam)
+  konsol_yaz(y_hata_metni(kod))
+end
+
+fn y_bak(): tam
+  değişken p = bellek_oku32(Y_IMLEC)
+  if p >= bellek_oku32(Y_SON)
+    return 0
+  end
+  return bellek_oku8(p)
+end
+
+fn y_sonraki(): tam
+  değişken p = bellek_oku32(Y_IMLEC) + 1
+  if p >= bellek_oku32(Y_SON)
+    return 0
+  end
+  return bellek_oku8(p)
+end
+
+fn y_ilerle()
+  bellek_yaz32(Y_IMLEC, bellek_oku32(Y_IMLEC) + 1)
+end
+
+fn y_bosluk()
+  while y_bak() == 32 or y_bak() == 9 or y_bak() == 13
+    y_ilerle()
+  end
+end
+
+fn y_harf_mi(c: tam): mantıksal
+  return (c >= 97 and c <= 122) or (c >= 65 and c <= 90) or c == 95
+end
+
+fn y_rakam_mi(c: tam): mantıksal
+  return c >= 48 and c <= 57
+end
+
+fn y_esit(bas: tam, uz: tam, s: metin): mantıksal
+  if bayt_say(s) != uz
+    return false
+  end
+  değişken i = 0
+  while i < uz
+    if bellek_oku8(bas + i) != bayt_al(s, i)
+      return false
+    end
+    i = i + 1
+  end
+  return true
+end
+
+fn y_bellek_esit(a: tam, b: tam, n: tam): mantıksal
+  değişken i = 0
+  while i < n
+    if bellek_oku8(a + i) != bellek_oku8(b + i)
+      return false
+    end
+    i = i + 1
+  end
+  return true
+end
+
+# İmleçte s sözcüğü (ardından harf/rakam gelmeyen) varsa onu geçer ve doğru döndürür.
+fn y_sozcuk_var(s: metin): mantıksal
+  değişken p = bellek_oku32(Y_IMLEC)
+  değişken n = bayt_say(s)
+  if p + n > bellek_oku32(Y_SON)
+    return false
+  end
+  if not y_esit(p, n, s)
+    return false
+  end
+  if p + n < bellek_oku32(Y_SON)
+    değişken c = bellek_oku8(p + n)
+    if y_harf_mi(c) or y_rakam_mi(c)
+      return false
+    end
+  end
+  bellek_yaz32(Y_IMLEC, p + n)
+  return true
+end
+
+fn y_deger_oku(adres: tam): tam
+  değişken v = bellek_oku32(adres)
+  if v >= 0x80000000
+    return v - 0x100000000
+  end
+  return v
+end
+
+# 64 bitlik ara sonucu işaretli 32 bite sarar (taşma çekirdeği durdurmasın; kuralı karar 0067).
+fn y_sar(v: tam): tam
+  değişken u = bit_ve(v, 0xFFFFFFFF)
+  if u >= 0x80000000
+    return u - 0x100000000
+  end
+  return u
+end
+
+fn y_deger_yaz(adres: tam, v: tam)
+  bellek_yaz32(adres, bit_ve(v, 0xFFFFFFFF))
+end
+
+# ---- bellek (her çalıştırmada baştan başlayan basit bir alan, 16 MB'tan sonra 8 MB) ----
+
+fn y_ayir(n: tam): tam
+  değişken p = bellek_oku32(Y_ARENA)
+  değişken yeni = bit_ve(p + n + 3, 0xFFFFFFFC)
+  if yeni > Y_ARENA_SON
+    bellek_yaz32(Y_HATA, 12)
+    return 0
+  end
+  bellek_yaz32(Y_ARENA, yeni)
+  return p
+end
+
+# Metin: [uzunluk 4][baytlar]
+fn y_metin_yeni(kaynak: tam, n: tam): tam
+  değişken m = y_ayir(4 + n)
+  if m == 0
+    return 0
+  end
+  bellek_yaz32(m, n)
+  değişken i = 0
+  while i < n
+    bellek_yaz8(m + 4 + i, bellek_oku8(kaynak + i))
+    i = i + 1
+  end
+  return m
+end
+
+fn y_metin_uz(m: tam): tam
+  if m == 0
+    return 0
+  end
+  return bellek_oku32(m)
+end
+
+# Tam sayının ondalık yazımını 0x980060'a koyar, uzunluğunu döndürür.
+fn y_sayi_metne(v: tam): tam
+  değişken a = v
+  değişken eksi = 0
+  if a < 0
+    eksi = 1
+    a = 0 - a
+  end
+  değişken tmp = 0x980080
+  değişken k = 0
+  if a == 0
+    bellek_yaz8(tmp, 48)
+    k = 1
+  end
+  while a > 0
+    değişken q = y_bol(a, 10)
+    bellek_yaz8(tmp + k, 48 + bellek_oku32(0x980020))
+    k = k + 1
+    a = q
+  end
+  değişken n = 0
+  if eksi == 1
+    bellek_yaz8(0x980060, 45)
+    n = 1
+  end
+  while k > 0
+    k = k - 1
+    bellek_yaz8(0x980060 + n, bellek_oku8(tmp + k))
+    n = n + 1
+  end
+  return n
+end
+
+# Bir değeri metne çevirir (metin olarak döner).
+fn y_metne(v: tam, tur: tam): tam
+  if tur == T_METIN
+    return v
+  end
+  if tur == T_SAYI
+    değişken n = y_sayi_metne(v)
+    return y_metin_yeni(0x980060, n)
+  end
+  y_hata(10)
+  return y_metin_yeni(0x980060, 0)
+end
+
+fn y_metin_birlestir(a: tam, b: tam): tam
+  değişken na = y_metin_uz(a)
+  değişken nb = y_metin_uz(b)
+  değişken m = y_ayir(4 + na + nb)
+  if m == 0
+    return 0
+  end
+  bellek_yaz32(m, na + nb)
+  değişken i = 0
+  while i < na
+    bellek_yaz8(m + 4 + i, bellek_oku8(a + 4 + i))
+    i = i + 1
+  end
+  i = 0
+  while i < nb
+    bellek_yaz8(m + 4 + na + i, bellek_oku8(b + 4 + i))
+    i = i + 1
+  end
+  return m
+end
+
+fn y_metin_esit(a: tam, b: tam): mantıksal
+  değişken n = y_metin_uz(a)
+  if n != y_metin_uz(b)
+    return false
+  end
+  return y_bellek_esit(a + 4, b + 4, n)
+end
+
+# Dizi: [eleman sayısı 4][sığa 4][veri adresi 4]; veri: eleman başına [tür 4][değer 4].
+fn y_dizi_yeni(n: tam, v: tam, tur: tam): tam
+  değişken sig = n
+  if sig < 4
+    sig = 4
+  end
+  değişken d = y_ayir(12)
+  değişken veri = y_ayir(sig * 8)
+  if d == 0 or veri == 0
+    return 0
+  end
+  bellek_yaz32(d, n)
+  bellek_yaz32(d + 4, sig)
+  bellek_yaz32(d + 8, veri)
+  değişken i = 0
+  while i < n
+    bellek_yaz32(veri + i * 8, tur)
+    y_deger_yaz(veri + i * 8 + 4, v)
+    i = i + 1
+  end
+  return d
+end
+
+fn y_dizi_ekle(d: tam, v: tam, tur: tam)
+  değişken n = bellek_oku32(d)
+  değişken sig = bellek_oku32(d + 4)
+  değişken tamam = 1
+  if n >= sig
+    değişken yeni = y_ayir(sig * 16)
+    if yeni == 0
+      tamam = 0
+    değilse
+      değişken i = 0
+      while i < n * 8
+        bellek_yaz32(yeni + i, bellek_oku32(bellek_oku32(d + 8) + i))
+        i = i + 4
+      end
+      bellek_yaz32(d + 4, sig * 2)
+      bellek_yaz32(d + 8, yeni)
+    end
+  end
+  if tamam == 1
+    değişken veri = bellek_oku32(d + 8)
+    bellek_yaz32(veri + n * 8, tur)
+    y_deger_yaz(veri + n * 8 + 4, v)
+    bellek_yaz32(d, n + 1)
+  end
+end
+
+# Dizinin i. elemanının adresi (sınır dışıysa hata ve 0).
+fn y_dizi_eleman(d: tam, i: tam): tam
+  if d == 0 or i < 0 or i >= bellek_oku32(d)
+    y_hata(11)
+    return 0
+  end
+  return bellek_oku32(d + 8) + i * 8
+end
+
+# Sözlük: dizi ile aynı başlık [sayı][sığa][veri]; kayıt başına [anahtar türü][anahtar][değer türü][değer].
+fn y_sozluk_yeni(): tam
+  değişken d = y_ayir(12)
+  değişken veri = y_ayir(64)
+  if d == 0 or veri == 0
+    return 0
+  end
+  bellek_yaz32(d, 0)
+  bellek_yaz32(d + 4, 4)
+  bellek_yaz32(d + 8, veri)
+  return d
+end
+
+fn y_anahtar_esit(at: tam, av: tam, bt: tam, bv: tam): mantıksal
+  if at != bt
+    return false
+  end
+  if at == T_METIN
+    return y_metin_esit(av, bv)
+  end
+  return av == bv
+end
+
+# Anahtarın kaydının adresi; yoksa 0 (hata vermez).
+fn y_sozluk_bul(d: tam, kt: tam, kv: tam): tam
+  değişken n = bellek_oku32(d)
+  değişken veri = bellek_oku32(d + 8)
+  değişken i = 0
+  while i < n
+    değişken e = veri + i * 16
+    if y_anahtar_esit(bellek_oku32(e), y_deger_oku(e + 4), kt, kv)
+      return e
+    end
+    i = i + 1
+  end
+  return 0
+end
+
+fn y_anahtar_gecerli(kt: tam): mantıksal
+  if kt != T_SAYI and kt != T_METIN
+    y_hata(10)
+    return false
+  end
+  return true
+end
+
+fn y_sozluk_ata(d: tam, kt: tam, kv: tam, vt: tam, vv: tam)
+  if y_anahtar_gecerli(kt)
+    değişken e = y_sozluk_bul(d, kt, kv)
+    if e == 0
+      değişken n = bellek_oku32(d)
+      değişken sig = bellek_oku32(d + 4)
+      if n >= sig
+        değişken yeni = y_ayir(sig * 32)
+        if yeni != 0
+          değişken i = 0
+          while i < n * 16
+            bellek_yaz32(yeni + i, bellek_oku32(bellek_oku32(d + 8) + i))
+            i = i + 4
+          end
+          bellek_yaz32(d + 4, sig * 2)
+          bellek_yaz32(d + 8, yeni)
+        end
+      end
+      if bellek_oku32(Y_HATA) == 0
+        e = bellek_oku32(d + 8) + n * 16
+        bellek_yaz32(e, kt)
+        y_deger_yaz(e + 4, kv)
+        bellek_yaz32(d, n + 1)
+      end
+    end
+    if e != 0
+      bellek_yaz32(e + 8, vt)
+      y_deger_yaz(e + 12, vv)
+    end
+  end
+end
+
+fn y_sozluk_sil(d: tam, kt: tam, kv: tam): tam
+  değişken e = y_sozluk_bul(d, kt, kv)
+  if e == 0
+    return 0
+  end
+  değişken son_e = bellek_oku32(d + 8) + (bellek_oku32(d) - 1) * 16
+  while e < son_e
+    bellek_yaz32(e, bellek_oku32(e + 16))
+    e = e + 4
+  end
+  bellek_yaz32(d, bellek_oku32(d) - 1)
+  return 1
+end
+
+# kap[anahtar]: değeri döndürür, türünü Y_TUR'a yazar (yoksa hata).
+fn y_eleman_al(v: tam, tur: tam, i: tam, it: tam): tam
+  if tur == T_SOZLUK
+    if not y_anahtar_gecerli(it)
+      return y_sonuc(0, T_SAYI)
+    end
+    değişken e = y_sozluk_bul(v, it, i)
+    if e == 0
+      y_hata(22)
+      return y_sonuc(0, T_SAYI)
+    end
+    return y_sonuc(y_deger_oku(e + 12), bellek_oku32(e + 8))
+  end
+  if it != T_SAYI
+    y_hata(10)
+    return y_sonuc(0, T_SAYI)
+  end
+  if tur == T_DIZI
+    değişken el = y_dizi_eleman(v, i)
+    if el == 0
+      return y_sonuc(0, T_SAYI)
+    end
+    return y_sonuc(y_deger_oku(el + 4), bellek_oku32(el))
+  end
+  if tur == T_METIN
+    if i >= 0 and i < y_metin_uz(v)
+      return y_sonuc(y_metin_yeni(v + 4 + i, 1), T_METIN)
+    end
+    y_hata(11)
+    return y_sonuc(0, T_SAYI)
+  end
+  y_hata(10)
+  return y_sonuc(0, T_SAYI)
+end
+
+# ---- yazdırma ----
+
+fn y_metin_bas(m: tam)
+  değişken n = y_metin_uz(m)
+  değişken i = 0
+  while i < n
+    konsol_harf(bellek_oku8(m + 4 + i))
+    i = i + 1
+  end
+end
+
+# Bir öğeyi kap içinde yazar (metinler tırnaklı).
+fn y_oge_bas(v: tam, tur: tam)
+  if tur == T_METIN
+    konsol_harf(34)
+    y_metin_bas(v)
+    konsol_harf(34)
+  değilse
+    y_bas(v, tur)
+  end
+end
+
+fn y_bas(v: tam, tur: tam)
+  if tur == T_SOZLUK
+    konsol_harf(123)
+    değişken sn = bellek_oku32(v)
+    değişken si = 0
+    while si < sn
+      if si > 0
+        konsol_harf(44)
+        konsol_harf(32)
+      end
+      değişken se = bellek_oku32(v + 8) + si * 16
+      y_oge_bas(y_deger_oku(se + 4), bellek_oku32(se))
+      konsol_harf(58)
+      konsol_harf(32)
+      y_oge_bas(y_deger_oku(se + 12), bellek_oku32(se + 8))
+      si = si + 1
+    end
+    konsol_harf(125)
+  değilse
+  if tur == T_METIN
+    y_metin_bas(v)
+  değilse
+    if tur == T_DIZI
+      konsol_harf(91)
+      değişken n = bellek_oku32(v)
+      değişken i = 0
+      while i < n
+        if i > 0
+          konsol_harf(44)
+          konsol_harf(32)
+        end
+        değişken e = bellek_oku32(v + 8) + i * 8
+        değişken et = bellek_oku32(e)
+        if et == T_METIN
+          konsol_harf(34)
+          y_metin_bas(bellek_oku32(e + 4))
+          konsol_harf(34)
+        değilse
+          y_bas(y_deger_oku(e + 4), et)
+        end
+        i = i + 1
+      end
+      konsol_harf(93)
+    değilse
+      değişken n2 = y_sayi_metne(v)
+      değişken k = 0
+      while k < n2
+        konsol_harf(bellek_oku8(0x980060 + k))
+        k = k + 1
+      end
+    end
+  end
+  end
+end
+
+# ---- değişkenler ----
+# Değişken kaydı: [uzunluk | tür * 256][8 bayt ad][değer] = 16 bayt. Uzunluğu 0 olan kayıt adsızdır (argüman).
+
+fn y_kayit_ara(bas: tam, uz: tam, ilk: tam, bitis: tam): tam
+  değişken i = ilk
+  while i < bitis
+    değişken e = Y_DEGISKENLER + i * 16
+    if bit_ve(bellek_oku32(e), 255) == uz and y_bellek_esit(e + 4, bas, uz)
+      return e
+    end
+    i = i + 1
+  end
+  return 0
+end
+
+# Adsız yeni kayıt ekler (değer ve türüyle); dolu ise hata ve 0.
+fn y_kayit_yeni(v: tam, tur: tam): tam
+  değişken n = bellek_oku32(Y_DEG_SAYISI)
+  if n >= Y_EN_FAZLA_DEGISKEN
+    y_hata(4)
+    return 0
+  end
+  değişken e = Y_DEGISKENLER + n * 16
+  bellek_yaz32(e, tur * 256)
+  bellek_yaz32(e + 4, 0)
+  bellek_yaz32(e + 8, 0)
+  y_deger_yaz(e + 12, v)
+  bellek_yaz32(Y_DEG_SAYISI, n + 1)
+  return e
+end
+
+# Önce geçerli çerçevede, fonksiyon içindeyken sonra genel değişkenlerde arar. Bulamazsa olustur != 0 ise
+# geçerli çerçevede oluşturur.
+fn y_deg_bul(bas: tam, uz: tam, olustur: tam): tam
+  if uz > 8 or uz == 0
+    y_hata(4)
+    return 0
+  end
+  değişken n = bellek_oku32(Y_DEG_SAYISI)
+  değişken e = y_kayit_ara(bas, uz, bellek_oku32(Y_CERCEVE), n)
+  if e != 0
+    return e
+  end
+  if olustur == 0
+    if bellek_oku32(Y_CERCEVE) > 0
+      e = y_kayit_ara(bas, uz, 0, bellek_oku32(Y_GLOBAL))
+      if e != 0
+        return e
+      end
+    end
+    y_hata(3)
+    return 0
+  end
+  değişken yeni = y_kayit_yeni(0, T_SAYI)
+  if yeni == 0
+    return 0
+  end
+  bellek_yaz32(yeni, uz)
+  değişken j = 0
+  while j < uz
+    bellek_yaz8(yeni + 4 + j, bellek_oku8(bas + j))
+    j = j + 1
+  end
+  return yeni
+end
+
+fn y_kayit_tur(e: tam): tam
+  return sağa_kaydır(bellek_oku32(e), 8)
+end
+
+fn y_kayit_ata(e: tam, v: tam, tur: tam)
+  bellek_yaz32(e, bit_ve(bellek_oku32(e), 255) + tur * 256)
+  y_deger_yaz(e + 12, v)
+end
+
+# ---- sayılar ----
+
+# İşaretsiz bölme (kaydırmalı); sonuç bölüm, kalan 0x980020'ye yazılır.
+fn y_bol(a: tam, b: tam): tam
+  değişken q = 0
+  değişken r = 0
+  değişken i = 62
+  while i >= 0
+    r = r * 2 + bit_ve(sağa_kaydır(a, i), 1)
+    if r >= b
+      r = r - b
+      q = bit_veya(q, sola_kaydır(1, i))
+    end
+    i = i - 1
+  end
+  bellek_yaz32(0x980020, r)
+  return q
+end
+
+fn y_sonuc(v: tam, tur: tam): tam
+  bellek_yaz32(Y_TUR, tur)
+  return v
+end
+
+# ---- ifadeler ----
+# Her ifade işlevi değeri döndürür ve türünü Y_TUR'a yazar.
+
+# En alt düzey: and / or (ve / veya), kısa devreli: gereksiz yan "sessiz" çözümlenir (hata ve çağrı yok).
+fn y_ifade(): tam
+  değişken v = y_karsilastir()
+  değişken vt = bellek_oku32(Y_TUR)
+  değişken surer = 1
+  while surer == 1
+    y_bosluk()
+    değişken islem = 0
+    if y_sozcuk_var("and") or y_sozcuk_var("ve")
+      islem = 1
+    değilse
+      if y_sozcuk_var("or") or y_sozcuk_var("veya")
+        islem = 2
+      değilse
+        surer = 0
+      end
+    end
+    if surer == 1
+      değişken atla = (islem == 1 and v == 0) or (islem == 2 and v != 0)
+      değişken eski = bellek_oku32(Y_SESSIZ)
+      if atla
+        bellek_yaz32(Y_SESSIZ, 1)
+      end
+      değişken r = y_karsilastir()
+      bellek_yaz32(Y_SESSIZ, eski)
+      if not atla
+        v = r
+      end
+      if v != 0
+        v = 1
+      end
+      vt = T_SAYI
+    end
+  end
+  return y_sonuc(v, vt)
+end
+
+fn y_karsilastir(): tam
+  değişken v = y_toplam()
+  değişken lt = bellek_oku32(Y_TUR)
+  y_bosluk()
+  değişken c = y_bak()
+  değişken s = y_sonraki()
+  değişken op = 0
+  if c == 61 and s == 61
+    op = 1
+  end
+  if c == 33 and s == 61
+    op = 2
+  end
+  if c == 60 and s == 61
+    op = 3
+  end
+  if c == 62 and s == 61
+    op = 4
+  end
+  if op != 0
+    y_ilerle()
+    y_ilerle()
+  değilse
+    if c == 60
+      op = 5
+      y_ilerle()
+    end
+    if c == 62
+      op = 6
+      y_ilerle()
+    end
+  end
+  if op == 0
+    return y_sonuc(v, lt)
+  end
+  değişken r = y_toplam()
+  değişken rt = bellek_oku32(Y_TUR)
+  değişken sonuc = 0
+  if op <= 2
+    değişken esit = false
+    if lt == rt
+      if lt == T_METIN
+        esit = y_metin_esit(v, r)
+      değilse
+        esit = v == r
+      end
+    end
+    if (op == 1 and esit) or (op == 2 and not esit)
+      sonuc = 1
+    end
+    return y_sonuc(sonuc, T_SAYI)
+  end
+  if lt != T_SAYI or rt != T_SAYI
+    y_hata(10)
+    return y_sonuc(0, T_SAYI)
+  end
+  if (op == 3 and v <= r) or (op == 4 and v >= r) or (op == 5 and v < r) or (op == 6 and v > r)
+    sonuc = 1
+  end
+  return y_sonuc(sonuc, T_SAYI)
+end
+
+fn y_toplam(): tam
+  değişken v = y_carpim()
+  değişken vt = bellek_oku32(Y_TUR)
+  y_bosluk()
+  değişken c = y_bak()
+  while c == 43 or c == 45
+    y_ilerle()
+    değişken r = y_carpim()
+    değişken rt = bellek_oku32(Y_TUR)
+    if c == 43 and (vt == T_METIN or rt == T_METIN)
+      v = y_metin_birlestir(y_metne(v, vt), y_metne(r, rt))
+      vt = T_METIN
+    değilse
+      if vt != T_SAYI or rt != T_SAYI
+        y_hata(10)
+        v = 0
+        vt = T_SAYI
+      değilse
+        if c == 43
+          v = y_sar(v + r)
+        değilse
+          v = y_sar(v - r)
+        end
+      end
+    end
+    y_bosluk()
+    c = y_bak()
+  end
+  return y_sonuc(v, vt)
+end
+
+fn y_carpim(): tam
+  değişken v = y_birli()
+  değişken vt = bellek_oku32(Y_TUR)
+  y_bosluk()
+  değişken c = y_bak()
+  while c == 42 or c == 47 or c == 37
+    y_ilerle()
+    değişken r = y_birli()
+    if vt != T_SAYI or bellek_oku32(Y_TUR) != T_SAYI
+      y_hata(10)
+      return y_sonuc(0, T_SAYI)
+    end
+    if c == 42
+      v = y_sar(v * r)
+    değilse
+      if r == 0
+        y_hata(2)
+        return y_sonuc(0, T_SAYI)
+      end
+      değişken a = v
+      değişken b = r
+      if a < 0
+        a = 0 - a
+      end
+      if b < 0
+        b = 0 - b
+      end
+      değişken q = y_bol(a, b)
+      değişken kalan = bellek_oku32(0x980020)
+      if c == 47
+        if (v < 0) != (r < 0)
+          q = 0 - q
+        end
+        v = q
+      değilse
+        if v < 0
+          kalan = 0 - kalan
+        end
+        v = kalan
+      end
+    end
+    y_bosluk()
+    c = y_bak()
+  end
+  return y_sonuc(v, vt)
+end
+
+fn y_birli(): tam
+  y_bosluk()
+  if y_bak() == 45
+    y_ilerle()
+    değişken v = y_birli()
+    if bellek_oku32(Y_TUR) != T_SAYI
+      y_hata(10)
+    end
+    return y_sonuc(0 - v, T_SAYI)
+  end
+  if y_sozcuk_var("not") or y_sozcuk_var("degil")
+    değişken v2 = y_birli()
+    if v2 == 0
+      return y_sonuc(1, T_SAYI)
+    end
+    return y_sonuc(0, T_SAYI)
+  end
+  return y_temel()
+end
+
+# Virgülle ayrılmış ifadeleri kapatan karaktere (41 ya da 93) kadar okur; her birini adsız kayıt olarak ekler.
+# Okunan sayıyı döndürür.
+fn y_liste_oku(kapat: tam): tam
+  değişken n = 0
+  y_bosluk()
+  if y_bak() == kapat
+    y_ilerle()
+    return 0
+  end
+  değişken surer = 1
+  while surer == 1 and bellek_oku32(Y_HATA) == 0
+    değişken v = y_ifade()
+    y_kayit_yeni(v, bellek_oku32(Y_TUR))
+    n = n + 1
+    y_bosluk()
+    if y_bak() == 44
+      y_ilerle()
+    değilse
+      surer = 0
+    end
+  end
+  if y_bak() == kapat
+    y_ilerle()
+  değilse
+    y_hata(5)
+  end
+  return n
+end
+
+fn y_temel(): tam
+  y_bosluk()
+  değişken c = y_bak()
+  değişken v = 0
+  değişken tur = T_SAYI
+  if c == 40
+    y_ilerle()
+    v = y_ifade()
+    tur = bellek_oku32(Y_TUR)
+    y_bosluk()
+    if y_bak() == 41
+      y_ilerle()
+    değilse
+      y_hata(5)
+    end
+  değilse
+    if y_rakam_mi(c)
+      while y_rakam_mi(y_bak())
+        v = y_sar(v * 10 + (y_bak() - 48))
+        y_ilerle()
+      end
+    değilse
+      if c == 34
+        y_ilerle()
+        değişken bas = bellek_oku32(Y_IMLEC)
+        while y_bak() != 34 and bellek_oku32(Y_IMLEC) < bellek_oku32(Y_SON)
+          y_ilerle()
+        end
+        if y_bak() != 34
+          y_hata(5)
+        end
+        v = y_metin_yeni(bas, bellek_oku32(Y_IMLEC) - bas)
+        tur = T_METIN
+        y_ilerle()
+      değilse
+        if c == 123
+          y_ilerle()
+          v = y_sozluk_yeni()
+          tur = T_SOZLUK
+          y_bosluk()
+          if y_bak() == 125
+            y_ilerle()
+          değilse
+            değişken surer = 1
+            while surer == 1 and bellek_oku32(Y_HATA) == 0
+              değişken k = y_ifade()
+              değişken kt = bellek_oku32(Y_TUR)
+              y_bosluk()
+              if y_bak() != 58
+                y_hata(23)
+              değilse
+                y_ilerle()
+                değişken d = y_ifade()
+                değişken dt = bellek_oku32(Y_TUR)
+                if bellek_oku32(Y_HATA) == 0 and v != 0
+                  y_sozluk_ata(v, kt, k, dt, d)
+                end
+              end
+              y_bosluk()
+              if y_bak() == 44
+                y_ilerle()
+              değilse
+                surer = 0
+              end
+            end
+            if y_bak() == 125
+              y_ilerle()
+            değilse
+              y_hata(5)
+            end
+          end
+        değilse
+        if c == 91
+          y_ilerle()
+          değişken taban = bellek_oku32(Y_DEG_SAYISI)
+          değişken n = y_liste_oku(93)
+          v = y_dizi_yeni(0, 0, T_SAYI)
+          tur = T_DIZI
+          değişken i = 0
+          while i < n and v != 0
+            değişken e = Y_DEGISKENLER + (taban + i) * 16
+            y_dizi_ekle(v, y_deger_oku(e + 12), y_kayit_tur(e))
+            i = i + 1
+          end
+          bellek_yaz32(Y_DEG_SAYISI, taban)
+        değilse
+          if y_harf_mi(c)
+            değişken bas2 = bellek_oku32(Y_IMLEC)
+            while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+              y_ilerle()
+            end
+            değişken uz = bellek_oku32(Y_IMLEC) - bas2
+            if y_bak() == 40
+              v = y_cagri(bas2, uz)
+              tur = bellek_oku32(Y_TUR)
+            değilse
+              değişken e2 = y_deg_bul(bas2, uz, 0)
+              if e2 != 0
+                v = y_deger_oku(e2 + 12)
+                tur = y_kayit_tur(e2)
+              end
+            end
+          değilse
+            y_hata(1)
+          end
+        end
+      end
+    end
+  end
+  end
+  # sıra: a[i], s[i], d[k]
+  while y_bak() == 91 and bellek_oku32(Y_HATA) == 0
+    y_ilerle()
+    değişken i2 = y_ifade()
+    değişken it = bellek_oku32(Y_TUR)
+    y_bosluk()
+    if y_bak() == 93
+      y_ilerle()
+    değilse
+      y_hata(5)
+    end
+    v = y_eleman_al(v, tur, i2, it)
+    tur = bellek_oku32(Y_TUR)
+  end
+  return y_sonuc(v, tur)
+end
+
+# ---- fonksiyonlar ----
+
+fn y_fn_bul(bas: tam, uz: tam): tam
+  değişken n = bellek_oku32(Y_FN_SAYISI)
+  değişken i = 0
+  while i < n
+    değişken e = Y_FONKSIYONLAR + i * 16
+    if bellek_oku32(e) == uz and y_bellek_esit(e + 4, bas, uz)
+      return bellek_oku32(e + 12)
+    end
+    i = i + 1
+  end
+  return 0 - 1
+end
+
+fn y_arg(taban: tam, k: tam): tam
+  return y_deger_oku(Y_DEGISKENLER + (taban + k) * 16 + 12)
+end
+
+fn y_arg_tur(taban: tam, k: tam): tam
+  return y_kayit_tur(Y_DEGISKENLER + (taban + k) * 16)
+end
+
+# Metni tam sayıya çevirir (başta - olabilir); geçersizse hata ve 0.
+fn y_metin_sayi(m: tam): tam
+  değişken n = y_metin_uz(m)
+  değişken i = 0
+  değişken eksi = 0
+  if n > 0 and bellek_oku8(m + 4) == 45
+    eksi = 1
+    i = 1
+  end
+  if i >= n
+    y_hata(10)
+    return 0
+  end
+  değişken v = 0
+  while i < n
+    değişken c = bellek_oku8(m + 4 + i)
+    if not y_rakam_mi(c)
+      y_hata(10)
+      return 0
+    end
+    v = y_sar(v * 10 + (c - 48))
+    i = i + 1
+  end
+  if eksi == 1
+    return 0 - v
+  end
+  return v
+end
+
+# Yerleşik fonksiyonlar. Yerleşikse 1 döndürür ve sonucu 0x980068 / Y_TUR'a koyar; değilse 0.
+fn y_yerlesik(bas: tam, uz: tam, taban: tam, n: tam): tam
+  değişken v = 0
+  değişken tur = T_SAYI
+  değişken bulundu = 1
+  değişken t0 = y_arg_tur(taban, 0)
+  değişken a0 = y_arg(taban, 0)
+  if y_esit(bas, uz, "uzunluk") or y_esit(bas, uz, "len")
+    if n != 1 or t0 == T_SAYI
+      y_hata(14)
+    değilse
+      v = bellek_oku32(a0)
+    end
+  değilse
+    if y_esit(bas, uz, "dizi")
+      if n < 1 or n > 2 or t0 != T_SAYI or a0 < 0 or a0 > 100000
+        y_hata(14)
+      değilse
+        if n == 2
+          v = y_dizi_yeni(a0, y_arg(taban, 1), y_arg_tur(taban, 1))
+        değilse
+          v = y_dizi_yeni(a0, 0, T_SAYI)
+        end
+        tur = T_DIZI
+      end
+    değilse
+      if y_esit(bas, uz, "ekle")
+        if n != 2 or t0 != T_DIZI
+          y_hata(14)
+        değilse
+          y_dizi_ekle(a0, y_arg(taban, 1), y_arg_tur(taban, 1))
+        end
+      değilse
+        if y_esit(bas, uz, "metin") or y_esit(bas, uz, "str")
+          if n != 1
+            y_hata(14)
+          değilse
+            v = y_metne(a0, t0)
+            tur = T_METIN
+          end
+        değilse
+          if y_esit(bas, uz, "sayi") or y_esit(bas, uz, "int")
+            if n != 1 or t0 != T_METIN
+              y_hata(14)
+            değilse
+              v = y_metin_sayi(a0)
+            end
+          değilse
+            if y_esit(bas, uz, "kod") or y_esit(bas, uz, "ord")
+              if n != 1 or t0 != T_METIN or y_metin_uz(a0) == 0
+                y_hata(14)
+              değilse
+                v = bellek_oku8(a0 + 4)
+              end
+            değilse
+              if y_esit(bas, uz, "karakter") or y_esit(bas, uz, "chr")
+                if n != 1 or t0 != T_SAYI
+                  y_hata(14)
+                değilse
+                  bellek_yaz8(0x980060, bit_ve(a0, 255))
+                  v = y_metin_yeni(0x980060, 1)
+                  tur = T_METIN
+                end
+              değilse
+                if y_esit(bas, uz, "parca")
+                  if n != 3 or t0 != T_METIN or y_arg_tur(taban, 1) != T_SAYI or y_arg_tur(taban, 2) != T_SAYI
+                    y_hata(14)
+                  değilse
+                    değişken a = y_arg(taban, 1)
+                    değişken k = y_arg(taban, 2)
+                    değişken mu = y_metin_uz(a0)
+                    if a < 0
+                      a = 0
+                    end
+                    if a > mu
+                      a = mu
+                    end
+                    if k < 0
+                      k = 0
+                    end
+                    if a + k > mu
+                      k = mu - a
+                    end
+                    v = y_metin_yeni(a0 + 4 + a, k)
+                    tur = T_METIN
+                  end
+                değilse
+                  if y_esit(bas, uz, "oku") or y_esit(bas, uz, "input")
+                    if n != 0
+                      y_hata(14)
+                    değilse
+                      if bellek_oku32(Y_SESSIZ) == 0
+                        değişken satir = konsol_satir_oku()
+                        bellek_yaz32(Y_ADIM, 0)
+                        v = y_metin_yeni(SATIR_ARABELLEK, bayt_say(satir))
+                      değilse
+                        v = y_metin_yeni(0x980060, 0)
+                      end
+                      tur = T_METIN
+                    end
+                  değilse
+                    bulundu = y_yerlesik2(bas, uz, taban, n)
+                    v = y_deger_oku(0x980070)
+                    tur = bellek_oku32(0x980074)
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  if bulundu == 1
+    y_deger_yaz(0x980068, v)
+    bellek_yaz32(Y_TUR, tur)
+  end
+  return bulundu
+end
+
+# Metin olarak verilen dosya adını çalışma dizinine göre çözer (YOL); uzunluğu ya da 0.
+fn y_dosya_yolu(m: tam): tam
+  değişken uz = y_metin_uz(m)
+  if uz == 0
+    return 0
+  end
+  return yol_coz(m + 4, uz)
+end
+
+fn y_rastgele(): tam
+  değişken x = bit_ve(bellek_oku32(Y_RASTGELE) * 1103515245 + 12345, 0x7FFFFFFF)
+  bellek_yaz32(Y_RASTGELE, x)
+  return sağa_kaydır(x, 8)
+end
+
+# Dosya, metin ve sayı yerleşikleri (0.106.0). Sonuç 0x980070 / 0x980074'e; bulunduysa 1.
+fn y_yerlesik2(bas: tam, uz: tam, taban: tam, n: tam): tam
+  değişken v = 0
+  değişken tur = T_SAYI
+  değişken t0 = y_arg_tur(taban, 0)
+  değişken a0 = y_arg(taban, 0)
+  değişken t1 = y_arg_tur(taban, 1)
+  değişken a1 = y_arg(taban, 1)
+  değişken bulundu = 1
+  if y_esit(bas, uz, "dosya_oku") or y_esit(bas, uz, "dosya_var")
+    if n != 1 or t0 != T_METIN
+      y_hata(14)
+    değilse
+      değişken yu = y_dosya_yolu(a0)
+      değişken boyut = 0 - 1
+      if yu > 0
+        boyut = fs_boyut(YOL, yu)
+        if boyut >= 0 and fs_dizin_mi(YOL, yu)
+          boyut = 0 - 1
+        end
+      end
+      if y_esit(bas, uz, "dosya_var")
+        if boyut >= 0
+          v = 1
+        end
+      değilse
+        if boyut < 0
+          y_hata(17)
+        değilse
+          v = y_metin_yeni(fs_veri(YOL, yu), boyut)
+          tur = T_METIN
+        end
+      end
+    end
+  değilse
+    if y_esit(bas, uz, "dosya_yaz") or y_esit(bas, uz, "dosya_ekle")
+      if n != 2 or t0 != T_METIN
+        y_hata(14)
+      değilse
+        değişken icerik = y_metne(a1, t1)
+        değişken yu2 = y_dosya_yolu(a0)
+        if bellek_oku32(Y_SESSIZ) == 0 and bellek_oku32(Y_HATA) == 0
+          değişken ekle_mi = 0
+          if y_esit(bas, uz, "dosya_ekle")
+            ekle_mi = 1
+          end
+          if yu2 == 0 or fs_dizin_mi(YOL, yu2)
+            y_hata(18)
+          değilse
+            if fs_yaz(YOL, yu2, icerik + 4, y_metin_uz(icerik), ekle_mi) != 0
+              y_hata(18)
+            end
+          end
+        end
+      end
+    değilse
+      if y_esit(bas, uz, "bol")
+        if n != 2 or t0 != T_METIN or t1 != T_METIN or y_metin_uz(a1) != 1
+          y_hata(14)
+        değilse
+          değişken ayr = bellek_oku8(a1 + 4)
+          v = y_dizi_yeni(0, 0, T_SAYI)
+          tur = T_DIZI
+          değişken mu = y_metin_uz(a0)
+          değişken bas2 = 0
+          değişken k = 0
+          while k <= mu and v != 0
+            if k == mu or bellek_oku8(a0 + 4 + k) == ayr
+              y_dizi_ekle(v, y_metin_yeni(a0 + 4 + bas2, k - bas2), T_METIN)
+              bas2 = k + 1
+            end
+            k = k + 1
+          end
+        end
+      değilse
+        if y_esit(bas, uz, "bul")
+          if n != 2 or t0 != T_METIN or t1 != T_METIN
+            y_hata(14)
+          değilse
+            v = 0 - 1
+            değişken mu2 = y_metin_uz(a0)
+            değişken au = y_metin_uz(a1)
+            değişken k2 = 0
+            while k2 + au <= mu2 and v < 0
+              if y_bellek_esit(a0 + 4 + k2, a1 + 4, au)
+                v = k2
+              end
+              k2 = k2 + 1
+            end
+          end
+        değilse
+          if y_esit(bas, uz, "rastgele") or y_esit(bas, uz, "random")
+            if n != 1 or t0 != T_SAYI or a0 <= 0
+              y_hata(14)
+            değilse
+              v = y_rastgele() % a0
+            end
+          değilse
+            if y_esit(bas, uz, "aralik") or y_esit(bas, uz, "range")
+              if n != 2 or t0 != T_SAYI or t1 != T_SAYI or a1 - a0 > 100000
+                y_hata(14)
+              değilse
+                değişken say = a1 - a0
+                if say < 0
+                  say = 0
+                end
+                v = y_dizi_yeni(say, 0, T_SAYI)
+                tur = T_DIZI
+                değişken k3 = 0
+                while k3 < say and v != 0
+                  y_deger_yaz(bellek_oku32(v + 8) + k3 * 8 + 4, a0 + k3)
+                  k3 = k3 + 1
+                end
+              end
+            değilse
+              bulundu = y_yerlesik3(bas, uz, taban, n)
+              v = y_deger_oku(0x980070)
+              tur = bellek_oku32(0x980074)
+            end
+          end
+        end
+      end
+    end
+  end
+  y_deger_yaz(0x980070, v)
+  bellek_yaz32(0x980074, tur)
+  return bulundu
+end
+
+# PIT sayacı (kanal 0, BIOS'un bıraktığı 65536 periyodu ile 1193182 Hz).
+fn y_pit(): tam
+  port_yaz8(0x43, 0)
+  değişken lo = port_oku8(0x40)
+  değişken hi = port_oku8(0x40)
+  return lo + hi * 256
+end
+
+fn y_bekle(ms: tam)
+  değişken kalan = ms * 1193
+  değişken once = y_pit()
+  while kalan > 0
+    değişken simdi = y_pit()
+    değişken d = once - simdi
+    if d < 0
+      d = d + 65536
+    end
+    kalan = kalan - d
+    once = simdi
+  end
+end
+
+# Bekletmeden bir tuş: karakter, özel tuş kodu (257..) ya da 0.
+fn y_tus(): tam
+  değişken kod = klavye_tara()
+  if kod < 0
+    return 0
+  end
+  if kod == 1
+    y_hata(21)
+    return 0
+  end
+  değişken o = klavye_ozel(kod)
+  if o != 0
+    return o
+  end
+  return klavye_cevir(kod)
+end
+
+# Ekran, tuş ve zaman yerleşikleri (0.107.0). Sonuç 0x980070 / 0x980074'e; bulunduysa 1.
+# Tuş bekleyen ya da uyuyan program etkileşimlidir: adım sayacı sıfırlanır.
+fn y_yerlesik3(bas: tam, uz: tam, taban: tam, n: tam): tam
+  değişken v = 0
+  değişken tur = T_SAYI
+  değişken t0 = y_arg_tur(taban, 0)
+  değişken a0 = y_arg(taban, 0)
+  değişken a1 = y_arg(taban, 1)
+  değişken bulundu = 1
+  değişken etkin = bellek_oku32(Y_SESSIZ) == 0
+  if y_esit(bas, uz, "temizle") or y_esit(bas, uz, "clear")
+    if n != 0
+      y_hata(14)
+    değilse
+      if etkin
+        ekran_temizle()
+      end
+    end
+  değilse
+    if y_esit(bas, uz, "konum")
+      if n != 2 or t0 != T_SAYI or y_arg_tur(taban, 1) != T_SAYI
+        y_hata(14)
+      değilse
+        if etkin and a0 >= 0 and a0 < SATIR and a1 >= 0 and a1 < SUTUN
+          bellek_yaz32(IMLEC_SATIR, a0)
+          bellek_yaz32(IMLEC_SUTUN, a1)
+          ekran_imlec_goster()
+        end
+      end
+    değilse
+      if y_esit(bas, uz, "ciz")
+        değişken renk = 7
+        if n == 4
+          renk = bit_ve(y_arg(taban, 3), 255)
+        end
+        if (n != 3 and n != 4) or t0 != T_SAYI or y_arg_tur(taban, 1) != T_SAYI
+          y_hata(14)
+        değilse
+          if etkin
+            değişken t2 = y_arg_tur(taban, 2)
+            değişken a2 = y_arg(taban, 2)
+            if t2 == T_SAYI
+              y_hucre(a0, a1, a2, renk)
+            değilse
+              değişken m = y_metne(a2, t2)
+              değişken k = 0
+              while k < y_metin_uz(m)
+                y_hucre(a0, a1 + k, bellek_oku8(m + 4 + k), renk)
+                k = k + 1
+              end
+            end
+          end
+        end
+      değilse
+        if y_esit(bas, uz, "tus") or y_esit(bas, uz, "tus_bekle")
+          if n != 0
+            y_hata(14)
+          değilse
+            if etkin
+              bellek_yaz32(Y_ADIM, 0)
+              if y_esit(bas, uz, "tus")
+                v = y_tus()
+              değilse
+                v = klavye_tus_oku()
+                if v == 27
+                  y_hata(21)
+                end
+              end
+            end
+          end
+        değilse
+          if y_esit(bas, uz, "bekle") or y_esit(bas, uz, "sleep")
+            if n != 1 or t0 != T_SAYI or a0 < 0 or a0 > 10000
+              y_hata(14)
+            değilse
+              if etkin
+                bellek_yaz32(Y_ADIM, 0)
+                y_bekle(a0)
+              end
+            end
+          değilse
+            if y_esit(bas, uz, "saat") or y_esit(bas, uz, "tarih")
+              if n != 0
+                y_hata(14)
+              değilse
+                if y_esit(bas, uz, "saat")
+                  saat_bellege(0x980090)
+                  v = y_metin_yeni(0x980090, 8)
+                değilse
+                  tarih_bellege(0x980090)
+                  v = y_metin_yeni(0x980090, 10)
+                end
+                tur = T_METIN
+              end
+            değilse
+            if y_esit(bas, uz, "cikar") or y_esit(bas, uz, "pop")
+              if n != 1 or t0 != T_DIZI or bellek_oku32(a0) == 0
+                y_hata(14)
+              değilse
+                değişken son_el = bellek_oku32(a0 + 8) + (bellek_oku32(a0) - 1) * 8
+                v = y_deger_oku(son_el + 4)
+                tur = bellek_oku32(son_el)
+                if etkin
+                  bellek_yaz32(a0, bellek_oku32(a0) - 1)
+                end
+              end
+            değilse
+              bulundu = y_yerlesik4(bas, uz, taban, n)
+              v = y_deger_oku(0x980070)
+              tur = bellek_oku32(0x980074)
+            end
+            end
+          end
+        end
+      end
+    end
+  end
+  y_deger_yaz(0x980070, v)
+  bellek_yaz32(0x980074, tur)
+  return bulundu
+end
+
+# Sözlük ve içerme yerleşikleri (0.111.0). Sonuç 0x980070 / 0x980074'e; bulunduysa 1.
+fn y_yerlesik4(bas: tam, uz: tam, taban: tam, n: tam): tam
+  değişken v = 0
+  değişken tur = T_SAYI
+  değişken t0 = y_arg_tur(taban, 0)
+  değişken a0 = y_arg(taban, 0)
+  değişken t1 = y_arg_tur(taban, 1)
+  değişken a1 = y_arg(taban, 1)
+  değişken bulundu = 1
+  if y_esit(bas, uz, "anahtarlar") or y_esit(bas, uz, "degerler")
+    if n != 1 or t0 != T_SOZLUK
+      y_hata(14)
+    değilse
+      değişken say = bellek_oku32(a0)
+      v = y_dizi_yeni(0, 0, T_SAYI)
+      tur = T_DIZI
+      değişken k = 0
+      değişken kayma = 4
+      if y_esit(bas, uz, "degerler")
+        kayma = 12
+      end
+      while k < say and v != 0
+        değişken e = bellek_oku32(a0 + 8) + k * 16
+        y_dizi_ekle(v, y_deger_oku(e + kayma), bellek_oku32(e + kayma - 4))
+        k = k + 1
+      end
+    end
+  değilse
+    if y_esit(bas, uz, "icerir")
+      if n != 2
+        y_hata(14)
+      değilse
+        if t0 == T_SOZLUK
+          if y_sozluk_bul(a0, t1, a1) != 0
+            v = 1
+          end
+        değilse
+          if t0 == T_METIN and t1 == T_METIN
+            değişken mu = y_metin_uz(a0)
+            değişken au = y_metin_uz(a1)
+            değişken k2 = 0
+            while k2 + au <= mu and v == 0
+              if y_bellek_esit(a0 + 4 + k2, a1 + 4, au)
+                v = 1
+              end
+              k2 = k2 + 1
+            end
+          değilse
+            if t0 == T_DIZI
+              değişken k3 = 0
+              while k3 < bellek_oku32(a0) and v == 0
+                değişken el = bellek_oku32(a0 + 8) + k3 * 8
+                if y_anahtar_esit(bellek_oku32(el), y_deger_oku(el + 4), t1, a1) or (t1 == T_DIZI and bellek_oku32(el) == T_DIZI and y_deger_oku(el + 4) == a1)
+                  v = 1
+                end
+                k3 = k3 + 1
+              end
+            değilse
+              y_hata(14)
+            end
+          end
+        end
+      end
+    değilse
+      if y_esit(bas, uz, "sil")
+        if n != 2 or t0 != T_SOZLUK
+          y_hata(14)
+        değilse
+          if bellek_oku32(Y_SESSIZ) == 0
+            v = y_sozluk_sil(a0, t1, a1)
+          end
+        end
+      değilse
+        if y_esit(bas, uz, "sozluk") or y_esit(bas, uz, "dict")
+          if n != 0
+            y_hata(14)
+          değilse
+            v = y_sozluk_yeni()
+            tur = T_SOZLUK
+          end
+        değilse
+          bulundu = y_yerlesik5(bas, uz, taban, n)
+          v = y_deger_oku(0x980070)
+          tur = bellek_oku32(0x980074)
+        end
+      end
+    end
+  end
+  y_deger_yaz(0x980070, v)
+  bellek_yaz32(0x980074, tur)
+  return bulundu
+end
+
+fn y_hepsi_sayi(taban: tam, n: tam): mantıksal
+  değişken k = 0
+  while k < n
+    if y_arg_tur(taban, k) != T_SAYI
+      return false
+    end
+    k = k + 1
+  end
+  return true
+end
+
+# Grafik yerleşikleri (0.112.0, karar 0053). Sonuç 0x980070 / 0x980074'e; bulunduysa 1.
+fn y_yerlesik5(bas: tam, uz: tam, taban: tam, n: tam): tam
+  değişken v = 0
+  değişken tur = T_SAYI
+  değişken bulundu = 1
+  değişken etkin = bellek_oku32(Y_SESSIZ) == 0
+  değişken a0 = y_arg(taban, 0)
+  değişken a1 = y_arg(taban, 1)
+  değişken a2 = y_arg(taban, 2)
+  değişken a3 = y_arg(taban, 3)
+  değişken a4 = y_arg(taban, 4)
+  değişken beklenen = 0 - 1
+  değişken cizim = true
+  if y_esit(bas, uz, "grafik")
+    beklenen = n
+    if n == 2 or n > 3
+      beklenen = 1
+    end
+    cizim = false
+  end
+  if y_esit(bas, uz, "genislik") or y_esit(bas, uz, "yukseklik")
+    beklenen = 0
+    cizim = false
+  end
+  if y_esit(bas, uz, "metin_modu") or y_esit(bas, uz, "fare_x") or y_esit(bas, uz, "fare_y") or y_esit(bas, uz, "fare_tus")
+    beklenen = 0
+    cizim = false
+  end
+  if y_esit(bas, uz, "goster")
+    beklenen = 0
+  end
+  if y_esit(bas, uz, "ses") or y_esit(bas, uz, "sessiz")
+    beklenen = 0
+    if y_esit(bas, uz, "ses")
+      beklenen = 2
+    end
+    cizim = false
+  end
+  if y_esit(bas, uz, "nokta") or y_esit(bas, uz, "rgb")
+    beklenen = 3
+  end
+  if y_esit(bas, uz, "nokta_oku")
+    beklenen = 2
+  end
+  if y_esit(bas, uz, "kutu") or y_esit(bas, uz, "cerceve") or y_esit(bas, uz, "cizgi")
+    beklenen = 5
+  end
+  if y_esit(bas, uz, "daire") or y_esit(bas, uz, "dolu_daire")
+    beklenen = 4
+  end
+  if y_esit(bas, uz, "yazi")
+    beklenen = 4
+  end
+  if y_esit(bas, uz, "rgb")
+    cizim = false
+  end
+  if beklenen < 0
+    bulundu = y_yerlesik6(bas, uz, taban, n)
+    v = y_deger_oku(0x980070)
+    tur = bellek_oku32(0x980074)
+  değilse
+    değişken uygun = n == beklenen
+    if uygun
+      if y_esit(bas, uz, "yazi")
+        uygun = y_arg_tur(taban, 0) == T_SAYI and y_arg_tur(taban, 1) == T_SAYI and y_arg_tur(taban, 3) == T_SAYI
+      değilse
+        uygun = y_hepsi_sayi(taban, n)
+      end
+    end
+    if not uygun
+      y_hata(14)
+    değilse
+      if cizim and not grafik_acik()
+        y_hata(24)
+      değilse
+        if etkin
+          if y_esit(bas, uz, "grafik")
+            gui_askiya()
+            değişken tamponlu = 0
+            if n == 1 and a0 != 0
+              tamponlu = 1
+            end
+            if n == 3
+              if grafige_gec_boyut(tamponlu, a1, a2) != 0
+                y_hata(26)
+              end
+            değilse
+              grafige_gec(tamponlu)
+            end
+          end
+          if y_esit(bas, uz, "genislik")
+            v = g_gen()
+          end
+          if y_esit(bas, uz, "yukseklik")
+            v = g_yuk()
+          end
+          if y_esit(bas, uz, "goster")
+            grafik_goster()
+          end
+          if y_esit(bas, uz, "metin_modu")
+            gui_metne_don()
+          end
+          if y_esit(bas, uz, "nokta")
+            g_nokta(a0, a1, bit_ve(a2, 255))
+          end
+          if y_esit(bas, uz, "nokta_oku")
+            v = g_nokta_oku(a0, a1)
+          end
+          if y_esit(bas, uz, "kutu")
+            g_kutu(a0, a1, a2, a3, bit_ve(a4, 255))
+          end
+          if y_esit(bas, uz, "cerceve")
+            değişken r = bit_ve(a4, 255)
+            g_kutu(a0, a1, a2, 1, r)
+            g_kutu(a0, a1 + a3 - 1, a2, 1, r)
+            g_kutu(a0, a1, 1, a3, r)
+            g_kutu(a0 + a2 - 1, a1, 1, a3, r)
+          end
+          if y_esit(bas, uz, "cizgi")
+            g_cizgi(a0, a1, a2, a3, bit_ve(a4, 255))
+          end
+          if y_esit(bas, uz, "daire") or y_esit(bas, uz, "dolu_daire")
+            değişken dolu = 0
+            if y_esit(bas, uz, "dolu_daire")
+              dolu = 1
+            end
+            if a2 >= 0 and a2 <= 400
+              g_daire(a0, a1, a2, bit_ve(a3, 255), dolu)
+            end
+          end
+          if y_esit(bas, uz, "yazi")
+            değişken m = y_metne(a2, y_arg_tur(taban, 2))
+            değişken k = 0
+            while k < y_metin_uz(m)
+              g_harf(a0 + k * 8, a1, bellek_oku8(m + 4 + k), bit_ve(a3, 255))
+              k = k + 1
+            end
+          end
+        end
+        if etkin and y_esit(bas, uz, "sessiz")
+          y_sessiz()
+        end
+        if etkin and y_esit(bas, uz, "ses")
+          if a0 < 20 or a0 > 20000 or a1 < 0 or a1 > 10000
+            y_hata(14)
+          değilse
+            y_ses(a0, a1)
+          end
+        end
+        if y_esit(bas, uz, "rgb")
+          v = 16 + y_kup(a0) * 36 + y_kup(a1) * 6 + y_kup(a2)
+        end
+        if y_esit(bas, uz, "fare_x") or y_esit(bas, uz, "fare_y") or y_esit(bas, uz, "fare_tus")
+          y_fare_guncelle()
+          if y_esit(bas, uz, "fare_x")
+            v = bellek_oku32(FARE_X)
+          end
+          if y_esit(bas, uz, "fare_y")
+            v = bellek_oku32(FARE_Y)
+          end
+          if y_esit(bas, uz, "fare_tus")
+            v = bellek_oku32(FARE_DUGME)
+          end
+        end
+      end
+    end
+  end
+  y_deger_yaz(0x980070, v)
+  bellek_yaz32(0x980074, tur)
+  return bulundu
+end
+
+# Fare (0.113.0): ilk kullanımda açılır; bekleyen baytlar işlenir (klavye baytları klavye kuyruğuna gider).
+# Konum grafik ekranının ölçüsünde: x 0-319, y 0-199; tuş: 1 sol düğme basılı.
+let Y_FARE_ACIK = 0x9CDFF8
+
+fn y_fare_guncelle()
+  if bellek_oku32(Y_FARE_ACIK) != 1
+    fare_hazirla()
+    bellek_yaz32(Y_FARE_ACIK, 1)
+  end
+  değişken n = 0
+  while n < 64 and bit_ve(port_oku8(0x64), 1) != 0
+    değişken durum = port_oku8(0x64)
+    değişken b = port_oku8(0x60)
+    if bit_ve(durum, 0x20) != 0
+      fare_halkaya(b)
+    değilse
+      klavye_kuyruga(b)
+    end
+    n = n + 1
+  end
+  değişken bas_ = bellek_oku32(FARE_HALKA_BAS)
+  while bas_ != bellek_oku32(FARE_HALKA_SON)
+    fare_bayti(bellek_oku8(FARE_HALKA + bit_ve(bas_, 255)))
+    bas_ = bas_ + 1
+  end
+  bellek_yaz32(FARE_HALKA_BAS, bas_)
+end
+
+# PC hoparlörü (0.114.0, karar 0055): PIT kanal 2 kare dalga üretir, 0x61'in 0. ve 1. bitleri hoparlöre bağlar.
+fn y_sessiz()
+  port_yaz8(0x61, bit_ve(port_oku8(0x61), 0xFC))
+end
+
+# f Hz'lik sesi ms milisaniye çalar ve susar; ms 0 ise ses sessiz() çağrılana dek sürer.
+fn y_ses(f: tam, ms: tam)
+  değişken bolen = y_bol(1193182, f)
+  port_yaz8(0x43, 0xB6)
+  port_yaz8(0x42, bit_ve(bolen, 255))
+  port_yaz8(0x42, bit_ve(sağa_kaydır(bolen, 8), 255))
+  port_yaz8(0x61, bit_veya(port_oku8(0x61), 3))
+  if ms > 0
+    bellek_yaz32(Y_ADIM, 0)
+    y_bekle(ms)
+    y_sessiz()
+  end
+end
+
+# Standart kitaplık (0.116.0, karar 0057): sıralama, metin ve sayı işlevleri, dosya listesi.
+let Y_GECICI = 0x9F0000
+let Y_GECICI_BOY = 65536
+
+fn y_eleman_tur(d: tam, i: tam): tam
+  return bellek_oku32(bellek_oku32(d + 8) + i * 8)
+end
+
+fn y_eleman_deger(d: tam, i: tam): tam
+  return y_deger_oku(bellek_oku32(d + 8) + i * 8 + 4)
+end
+
+# a, b'den önce mi gelir? Sayılar değerle, metinler bayt bayt karşılaştırılır; karışıksa hata.
+fn y_once_mi(at: tam, av: tam, bt: tam, bv: tam): mantıksal
+  if at == T_SAYI and bt == T_SAYI
+    return av < bv
+  end
+  if at == T_METIN and bt == T_METIN
+    değişken na = y_metin_uz(av)
+    değişken nb = y_metin_uz(bv)
+    değişken i = 0
+    while i < na and i < nb
+      değişken ca = bellek_oku8(av + 4 + i)
+      değişken cb = bellek_oku8(bv + 4 + i)
+      if ca != cb
+        return ca < cb
+      end
+      i = i + 1
+    end
+    return na < nb
+  end
+  y_hata(14)
+  return false
+end
+
+# Dizinin sıralanmış bir kopyası (eklemeli sıralama; kararlı).
+fn y_sirala(d: tam): tam
+  değişken n = bellek_oku32(d)
+  değişken y = y_dizi_yeni(0, 0, T_SAYI)
+  değişken i = 0
+  while i < n and y != 0
+    y_dizi_ekle(y, y_eleman_deger(d, i), y_eleman_tur(d, i))
+    i = i + 1
+  end
+  if y == 0
+    return 0
+  end
+  değişken veri = bellek_oku32(y + 8)
+  i = 1
+  while i < n and bellek_oku32(Y_HATA) == 0
+    değişken tt = bellek_oku32(veri + i * 8)
+    değişken tv = y_deger_oku(veri + i * 8 + 4)
+    değişken j = i
+    while j > 0 and y_once_mi(tt, tv, bellek_oku32(veri + (j - 1) * 8), y_deger_oku(veri + (j - 1) * 8 + 4))
+      bellek_yaz32(veri + j * 8, bellek_oku32(veri + (j - 1) * 8))
+      bellek_yaz32(veri + j * 8 + 4, bellek_oku32(veri + (j - 1) * 8 + 4))
+      j = j - 1
+    end
+    bellek_yaz32(veri + j * 8, tt)
+    y_deger_yaz(veri + j * 8 + 4, tv)
+    i = i + 1
+  end
+  return y
+end
+
+# Geçici alana n bayt yazılabilir mi? Değilse hata 12 (bellek yetmedi).
+fn y_gecici_sigar(n: tam): mantıksal
+  if n > Y_GECICI_BOY
+    y_hata(12)
+    return false
+  end
+  return true
+end
+
+fn y_bosluk_mu(c: tam): mantıksal
+  return c == 32 or c == 9 or c == 10 or c == 13
+end
+
+fn y_isqrt(n: tam): tam
+  if n < 2
+    return n
+  end
+  değişken lo = 1
+  değişken hi = n
+  if hi > 46341
+    hi = 46341
+  end
+  while lo < hi
+    değişken orta = sağa_kaydır(lo + hi + 1, 1)
+    if orta * orta <= n
+      lo = orta
+    değilse
+      hi = orta - 1
+    end
+  end
+  return lo
+end
+
+# Çalışma dizinindeki adlar (dizinler "/" ile biter).
+fn y_dosya_listesi(): tam
+  değişken d = y_dizi_yeni(0, 0, T_SAYI)
+  değişken c = bellek_oku32(CWD_UZ)
+  değişken bas = 0
+  if c > 0
+    bas = c + 1
+  end
+  değişken i = 0
+  while i < KAYIT_SAYISI and d != 0
+    değişken kayit = dizin_kaydi(i)
+    if bellek_oku32(kayit + 40) == 1 and (c == 0 or on_ek_mi(kayit, CWD, c))
+      değişken n = 0
+      değişken alt = 0
+      while bellek_oku8(kayit + bas + n) != 0
+        if bellek_oku8(kayit + bas + n) == 47
+          alt = 1
+        end
+        n = n + 1
+      end
+      if alt == 0 and n > 0
+        kopyala(kayit + bas, Y_GECICI, n)
+        if bellek_oku32(kayit + 44) == 1
+          bellek_yaz8(Y_GECICI + n, 47)
+          n = n + 1
+        end
+        y_dizi_ekle(d, y_metin_yeni(Y_GECICI, n), T_METIN)
+      end
+    end
+    i = i + 1
+  end
+  return d
+end
+
+fn y_yerlesik6(bas: tam, uz: tam, taban: tam, n: tam): tam
+  değişken v = 0
+  değişken tur = T_SAYI
+  değişken bulundu = 1
+  değişken t0 = y_arg_tur(taban, 0)
+  değişken a0 = y_arg(taban, 0)
+  değişken t1 = y_arg_tur(taban, 1)
+  değişken a1 = y_arg(taban, 1)
+  değişken t2 = y_arg_tur(taban, 2)
+  değişken a2 = y_arg(taban, 2)
+  if y_esit(bas, uz, "sirala") or y_esit(bas, uz, "sort")
+    if n != 1 or t0 != T_DIZI
+      y_hata(14)
+    değilse
+      v = y_sirala(a0)
+      tur = T_DIZI
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "ters")
+    if n != 1 or (t0 != T_DIZI and t0 != T_METIN)
+      y_hata(14)
+    değilse
+      if t0 == T_DIZI
+        v = y_dizi_yeni(0, 0, T_SAYI)
+        değişken k = bellek_oku32(a0)
+        while k > 0 and v != 0
+          k = k - 1
+          y_dizi_ekle(v, y_eleman_deger(a0, k), y_eleman_tur(a0, k))
+        end
+        tur = T_DIZI
+      değilse
+        değişken m = y_metin_uz(a0)
+        v = y_metin_yeni(a0 + 4, m)
+        değişken k2 = 0
+        while k2 < m and v != 0
+          bellek_yaz8(v + 4 + k2, bellek_oku8(a0 + 4 + m - 1 - k2))
+          k2 = k2 + 1
+        end
+        tur = T_METIN
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "birlestir") or y_esit(bas, uz, "join")
+    if (n != 1 and n != 2) or t0 != T_DIZI or (n == 2 and t1 != T_METIN)
+      y_hata(14)
+    değilse
+      değişken ayrac = 0
+      if n == 2
+        ayrac = a1
+      end
+      v = y_metin_yeni(0x980060, 0)
+      değişken k3 = 0
+      while k3 < bellek_oku32(a0) and bellek_oku32(Y_HATA) == 0
+        if k3 > 0 and ayrac != 0
+          v = y_metin_birlestir(v, ayrac)
+        end
+        v = y_metin_birlestir(v, y_metne(y_eleman_deger(a0, k3), y_eleman_tur(a0, k3)))
+        k3 = k3 + 1
+      end
+      tur = T_METIN
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "buyuk") or y_esit(bas, uz, "kucuk") or y_esit(bas, uz, "kirp")
+    if n != 1 or t0 != T_METIN
+      y_hata(14)
+    değilse
+      değişken m2 = y_metin_uz(a0)
+      if y_esit(bas, uz, "kirp")
+        değişken b = 0
+        değişken e = m2
+        while b < e and y_bosluk_mu(bellek_oku8(a0 + 4 + b))
+          b = b + 1
+        end
+        while e > b and y_bosluk_mu(bellek_oku8(a0 + 4 + e - 1))
+          e = e - 1
+        end
+        v = y_metin_yeni(a0 + 4 + b, e - b)
+      değilse
+        v = y_metin_yeni(a0 + 4, m2)
+        değişken k4 = 0
+        while k4 < m2 and v != 0
+          değişken c = bellek_oku8(v + 4 + k4)
+          if y_esit(bas, uz, "buyuk") and c >= 97 and c <= 122
+            bellek_yaz8(v + 4 + k4, c - 32)
+          end
+          if y_esit(bas, uz, "kucuk") and c >= 65 and c <= 90
+            bellek_yaz8(v + 4 + k4, c + 32)
+          end
+          k4 = k4 + 1
+        end
+      end
+      tur = T_METIN
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "baslar") or y_esit(bas, uz, "biter")
+    if n != 2 or t0 != T_METIN or t1 != T_METIN
+      y_hata(14)
+    değilse
+      değişken ma = y_metin_uz(a0)
+      değişken mb = y_metin_uz(a1)
+      if mb <= ma
+        değişken kay = 0
+        if y_esit(bas, uz, "biter")
+          kay = ma - mb
+        end
+        if y_bellek_esit(a0 + 4 + kay, a1 + 4, mb)
+          v = 1
+        end
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "degistir") or y_esit(bas, uz, "replace")
+    if n != 3 or t0 != T_METIN or t1 != T_METIN or t2 != T_METIN or y_metin_uz(a1) == 0
+      y_hata(14)
+    değilse
+      değişken ms = y_metin_uz(a0)
+      değişken me = y_metin_uz(a1)
+      değişken my = y_metin_uz(a2)
+      değişken o = 0
+      değişken k5 = 0
+      while k5 < ms and bellek_oku32(Y_HATA) == 0
+        if k5 + me <= ms and y_bellek_esit(a0 + 4 + k5, a1 + 4, me)
+          if y_gecici_sigar(o + my)
+            kopyala(a2 + 4, Y_GECICI + o, my)
+          end
+          o = o + my
+          k5 = k5 + me
+        değilse
+          if y_gecici_sigar(o + 1)
+            bellek_yaz8(Y_GECICI + o, bellek_oku8(a0 + 4 + k5))
+          end
+          o = o + 1
+          k5 = k5 + 1
+        end
+      end
+      if bellek_oku32(Y_HATA) == 0
+        v = y_metin_yeni(Y_GECICI, o)
+        tur = T_METIN
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "mutlak") or y_esit(bas, uz, "abs") or y_esit(bas, uz, "karekok") or y_esit(bas, uz, "sqrt")
+    if n != 1 or t0 != T_SAYI
+      y_hata(14)
+    değilse
+      v = a0
+      if (y_esit(bas, uz, "mutlak") or y_esit(bas, uz, "abs")) and a0 < 0
+        v = 0 - a0
+      end
+      if y_esit(bas, uz, "karekok") or y_esit(bas, uz, "sqrt")
+        if a0 < 0
+          y_hata(14)
+        değilse
+          v = y_isqrt(a0)
+        end
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "us") or y_esit(bas, uz, "pow")
+    if n != 2 or t0 != T_SAYI or t1 != T_SAYI or a1 < 0
+      y_hata(14)
+    değilse
+      v = 1
+      değişken k6 = 0
+      while k6 < a1 and k6 < 64
+        v = y_sar(v * a0)
+        k6 = k6 + 1
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "en_kucuk") or y_esit(bas, uz, "en_buyuk") or y_esit(bas, uz, "min") or y_esit(bas, uz, "max")
+    değişken buyuk_mu = y_esit(bas, uz, "en_buyuk") or y_esit(bas, uz, "max")
+    değişken d = 0
+    if n == 1 and t0 == T_DIZI
+      d = a0
+    değilse
+      d = y_dizi_yeni(0, 0, T_SAYI)
+      değişken k7 = 0
+      while k7 < n and d != 0
+        y_dizi_ekle(d, y_arg(taban, k7), y_arg_tur(taban, k7))
+        k7 = k7 + 1
+      end
+    end
+    if d == 0 or bellek_oku32(d) == 0
+      y_hata(14)
+    değilse
+      tur = y_eleman_tur(d, 0)
+      v = y_eleman_deger(d, 0)
+      değişken k8 = 1
+      while k8 < bellek_oku32(d)
+        değişken et = y_eleman_tur(d, k8)
+        değişken ev = y_eleman_deger(d, k8)
+        if buyuk_mu
+          if y_once_mi(tur, v, et, ev)
+            tur = et
+            v = ev
+          end
+        değilse
+          if y_once_mi(et, ev, tur, v)
+            tur = et
+            v = ev
+          end
+        end
+        k8 = k8 + 1
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "dosya_sil")
+    if n != 1 or t0 != T_METIN
+      y_hata(14)
+    değilse
+      değişken yu = y_dosya_yolu(a0)
+      if yu > 0 and bellek_oku32(Y_SESSIZ) == 0 and not fs_dizin_mi(YOL, yu)
+        if fs_sil(YOL, yu) == 0
+          v = 1
+        end
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "dosya_satirlar") or y_esit(bas, uz, "dosya_satir") or y_esit(bas, uz, "dosya_sozler") or y_esit(bas, uz, "dosya_ara")
+    değişken gerek = 1
+    if y_esit(bas, uz, "dosya_satir") or y_esit(bas, uz, "dosya_ara")
+      gerek = 2
+    end
+    if n != gerek or t0 != T_METIN
+      y_hata(14)
+    değilse
+      değişken ys = y_dosya_yolu(a0)
+      değişken bs = 0 - 1
+      if ys > 0 and not fs_dizin_mi(YOL, ys)
+        bs = fs_boyut(YOL, ys)
+      end
+      if bs < 0
+        y_hata(17)
+      değilse
+        değişken vs = fs_veri(YOL, ys)
+        if y_esit(bas, uz, "dosya_satirlar") or y_esit(bas, uz, "dosya_sozler")
+          değişken say = 0
+          değişken ic = 0
+          değişken q = 0
+          while q < bs
+            değişken cc = bellek_oku8(vs + q)
+            if y_esit(bas, uz, "dosya_satirlar")
+              if cc == 10
+                say = say + 1
+              end
+            değilse
+              if cc == 32 or cc == 10 or cc == 9 or cc == 13
+                ic = 0
+              değilse
+                if ic == 0
+                  say = say + 1
+                end
+                ic = 1
+              end
+            end
+            q = q + 1
+          end
+          if y_esit(bas, uz, "dosya_satirlar") and bs > 0 and bellek_oku8(vs + bs - 1) != 10
+            say = say + 1
+          end
+          v = say
+        değilse
+          if y_esit(bas, uz, "dosya_satir")
+            if t1 != T_SAYI
+              y_hata(14)
+            değilse
+              değişken no = 0
+              değişken sb = 0
+              değişken q2 = 0
+              değişken bulundu_s = 0
+              while q2 <= bs and bulundu_s == 0
+                if q2 == bs or bellek_oku8(vs + q2) == 10
+                  if no == a1
+                    bulundu_s = 1
+                  değilse
+                    no = no + 1
+                    sb = q2 + 1
+                  end
+                end
+                q2 = q2 + 1
+              end
+              v = y_metin_yeni(vs + sb, 0)
+              if bulundu_s == 1 and (q2 - 1 > sb or q2 - 1 == sb)
+                v = y_metin_yeni(vs + sb, q2 - 1 - sb)
+              end
+              tur = T_METIN
+            end
+          değilse
+            if t1 != T_METIN
+              y_hata(14)
+            değilse
+              değişken pl = y_metin_uz(a1)
+              v = y_dizi_yeni(0, 0, T_SAYI)
+              tur = T_DIZI
+              değişken ln = 1
+              değişken lb = 0
+              değişken q3 = 0
+              while q3 <= bs and v != 0 and pl > 0
+                if q3 == bs or bellek_oku8(vs + q3) == 10
+                  if q3 > lb
+                    değişken kk = lb
+                    değişken var = 0
+                    while kk + pl <= q3 and var == 0
+                      if y_bellek_esit(vs + kk, a1 + 4, pl)
+                        var = 1
+                      end
+                      kk = kk + 1
+                    end
+                    if var == 1
+                      y_dizi_ekle(v, ln, T_SAYI)
+                    end
+                  end
+                  ln = ln + 1
+                  lb = q3 + 1
+                end
+                q3 = q3 + 1
+              end
+            end
+          end
+        end
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "dosya_boyut")
+    if n != 1 or t0 != T_METIN
+      y_hata(14)
+    değilse
+      değişken yb = y_dosya_yolu(a0)
+      v = 0 - 1
+      if yb > 0 and not fs_dizin_mi(YOL, yb)
+        v = fs_boyut(YOL, yb)
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, T_SAYI)
+    return 1
+  end
+  if y_esit(bas, uz, "indir")
+    if n != 2 or t0 != T_METIN or y_arg_tur(taban, 1) != T_METIN
+      y_hata(14)
+    değilse
+      değişken im = y_metne(a0, T_METIN)
+      değişken iy = y_metne(y_arg(taban, 1), T_METIN)
+      değişken iad = y_metin_uz(im)
+      değişken iyn = y_metin_uz(iy)
+      if iad < 1 or iyn < 1 or iad + iyn > 900
+        y_hata(14)
+      değilse
+        değişken cikti = ayir(AG_CIKTI_EN + 16)
+        if cikti == 0
+          y_hata(12)
+        değilse
+          değişken durum = ag_indir(im + 4, iad, iy + 4, iyn, cikti)
+          if durum == 0 or durum == 3
+            değişken alinan = bellek_oku32(AG_CIKTI_N)
+            değişken g0 = http_govde(cikti, alinan)
+            v = y_metin_yeni(cikti + g0, alinan - g0)
+            tur = T_METIN
+          değilse
+            y_hata(27)
+          end
+          birak(cikti)
+        end
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "dosya_parca")
+    if n != 3 or t0 != T_METIN or y_arg_tur(taban, 1) != T_SAYI or y_arg_tur(taban, 2) != T_SAYI
+      y_hata(14)
+    değilse
+      değişken yp = y_dosya_yolu(a0)
+      değişken bp = 0 - 1
+      if yp > 0 and not fs_dizin_mi(YOL, yp)
+        bp = fs_boyut(YOL, yp)
+      end
+      if bp < 0
+        y_hata(17)
+      değilse
+        değişken ofs = a1
+        değişken adet = y_arg(taban, 2)
+        if ofs < 0 or adet < 0 or ofs > bp
+          y_hata(14)
+        değilse
+          if ofs + adet > bp
+            adet = bp - ofs
+          end
+          v = y_metin_yeni(fs_veri(YOL, yp) + ofs, adet)
+          tur = T_METIN
+        end
+      end
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  if y_esit(bas, uz, "dosya_listesi") or y_esit(bas, uz, "dosyalar")
+    if n != 0
+      y_hata(14)
+    değilse
+      v = y_dosya_listesi()
+      tur = T_DIZI
+    end
+    y_deger_yaz(0x980070, v)
+    bellek_yaz32(0x980074, tur)
+    return 1
+  end
+  y_deger_yaz(0x980070, 0)
+  bellek_yaz32(0x980074, T_SAYI)
+  return 0
+end
+
+# 0-255 renk bileşenini 0-5 küp düzeyine çevirir.
+fn y_kup(c: tam): tam
+  if c < 0
+    return 0
+  end
+  if c > 255
+    return 5
+  end
+  return sağa_kaydır(c * 6, 8)
+end
+
+# Ekranda (satır, sütun) hücresine karakter yazar; ekran dışıysa bir şey yapmaz.
+fn y_hucre(s: tam, u: tam, c: tam, renk: tam)
+  if s >= 0 and s < SATIR and u >= 0 and u < SUTUN
+    bellek_yaz16(ekran_taban() + (s * SUTUN + u) * 2, renk * 256 + bit_ve(c, 255))
+  end
+end
+
+# ad(...) çağrısı; imleç '(' üzerinde.
+fn y_cagri(bas: tam, uz: tam): tam
+  y_ilerle()
+  değişken taban = bellek_oku32(Y_DEG_SAYISI)
+  değişken n = y_liste_oku(41)
+  if bellek_oku32(Y_HATA) != 0
+    bellek_yaz32(Y_DEG_SAYISI, taban)
+    return y_sonuc(0, T_SAYI)
+  end
+  if y_yerlesik(bas, uz, taban, n) == 1
+    bellek_yaz32(Y_DEG_SAYISI, taban)
+    return y_sonuc(y_deger_oku(0x980068), bellek_oku32(Y_TUR))
+  end
+  değişken satir = y_fn_bul(bas, uz)
+  if satir < 0
+    y_hata(13)
+    bellek_yaz32(Y_DEG_SAYISI, taban)
+    return y_sonuc(0, T_SAYI)
+  end
+  if bellek_oku32(Y_SESSIZ) != 0
+    bellek_yaz32(Y_DEG_SAYISI, taban)
+    return y_sonuc(0, T_SAYI)
+  end
+  if bellek_oku32(Y_DERINLIK) >= Y_EN_DERIN
+    y_hata(15)
+    return y_sonuc(0, T_SAYI)
+  end
+  # ayrıştırma durumunu sakla
+  değişken imlec = bellek_oku32(Y_IMLEC)
+  değişken bitis = bellek_oku32(Y_SON)
+  değişken gecerli = bellek_oku32(Y_GECERLI_SATIR)
+  değişken eski_taban = bellek_oku32(Y_TABAN)
+  değişken eski_cerceve = bellek_oku32(Y_CERCEVE)
+  değişken eski_global = bellek_oku32(Y_GLOBAL)
+  # parametre adlarını tanım satırından oku: fn ad(p, q)
+  bellek_yaz32(Y_GECERLI_SATIR, satir)
+  y_sozcuk(satir)
+  y_bosluk()
+  while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+    y_ilerle()
+  end
+  y_bosluk()
+  değişken k = 0
+  if y_bak() == 40
+    y_ilerle()
+    y_bosluk()
+    while bellek_oku32(Y_HATA) == 0 and y_harf_mi(y_bak())
+      değişken pb = bellek_oku32(Y_IMLEC)
+      while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+        y_ilerle()
+      end
+      değişken pu = bellek_oku32(Y_IMLEC) - pb
+      if k >= n or pu > 8
+        y_hata(14)
+      değilse
+        değişken e = Y_DEGISKENLER + (taban + k) * 16
+        bellek_yaz32(e, bit_ve(bellek_oku32(e), 0xFFFFFF00) + pu)
+        değişken j = 0
+        while j < pu
+          bellek_yaz8(e + 4 + j, bellek_oku8(pb + j))
+          j = j + 1
+        end
+      end
+      k = k + 1
+      y_bosluk()
+      if y_bak() == 44
+        y_ilerle()
+        y_bosluk()
+      end
+    end
+  end
+  if k != n
+    bellek_yaz32(Y_GECERLI_SATIR, gecerli)
+    y_hata(14)
+  end
+  if bellek_oku32(Y_HATA) != 0
+    return y_sonuc(0, T_SAYI)
+  end
+  if bellek_oku32(Y_DERINLIK) == 0
+    bellek_yaz32(Y_GLOBAL, taban)
+  end
+  bellek_yaz32(Y_DERINLIK, bellek_oku32(Y_DERINLIK) + 1)
+  bellek_yaz32(Y_CERCEVE, taban)
+  bellek_yaz32(Y_TABAN, bellek_oku32(Y_YIGIN_UST))
+  bellek_yaz32(Y_DONDU, 0)
+  bellek_yaz32(Y_DONUS, 0)
+  bellek_yaz32(Y_DONUS_TUR, T_SAYI)
+  değişken pc = satir + 1
+  while bellek_oku32(Y_HATA) == 0 and bellek_oku32(Y_DONDU) == 0 and pc >= 0
+    if pc >= bellek_oku32(Y_SATIR_SAYISI)
+      y_hata(7)
+    değilse
+      pc = y_satir_calistir(pc)
+    end
+  end
+  if bellek_oku32(Y_HATA) != 0
+    return y_sonuc(0, T_SAYI)
+  end
+  değişken v = y_deger_oku(Y_DONUS)
+  değişken tur = bellek_oku32(Y_DONUS_TUR)
+  bellek_yaz32(Y_YIGIN_UST, bellek_oku32(Y_TABAN))
+  bellek_yaz32(Y_TABAN, eski_taban)
+  bellek_yaz32(Y_CERCEVE, eski_cerceve)
+  bellek_yaz32(Y_GLOBAL, eski_global)
+  bellek_yaz32(Y_DEG_SAYISI, taban)
+  bellek_yaz32(Y_DERINLIK, bellek_oku32(Y_DERINLIK) - 1)
+  bellek_yaz32(Y_DONDU, 0)
+  bellek_yaz32(Y_IMLEC, imlec)
+  bellek_yaz32(Y_SON, bitis)
+  bellek_yaz32(Y_GECERLI_SATIR, gecerli)
+  return y_sonuc(v, tur)
+end
+
+# ---- satırlar ----
+
+fn y_sifirla()
+  bellek_yaz32(Y_HATA, 0)
+  bellek_yaz32(Y_ADIM, 0)
+  bellek_yaz32(Y_YIGIN_UST, 0)
+  bellek_yaz32(Y_DEG_SAYISI, 0)
+  bellek_yaz32(Y_CERCEVE, 0)
+  bellek_yaz32(Y_GLOBAL, 0)
+  bellek_yaz32(Y_DERINLIK, 0)
+  bellek_yaz32(Y_DONDU, 0)
+  bellek_yaz32(Y_TABAN, 0)
+  bellek_yaz32(Y_SESSIZ, 0)
+  bellek_yaz32(Y_FN_SAYISI, 0)
+  bellek_yaz32(Y_SATIR_SAYISI, 0)
+  bellek_yaz32(Y_GECERLI_SATIR, 0)
+  bellek_yaz32(Y_ARENA, Y_ARENA_BAS)
+  port_yaz8(0x43, 0)
+  bellek_yaz32(Y_RASTGELE, port_oku8(0x40) + port_oku8(0x40) * 256 + 12345)
+end
+
+# Satırın ilk sözcüğünü ayarlar: sonuç adresi ve uzunluğu 0x980024 / 0x980028'e yazılır, imleç sözcükten sonraya gider.
+fn y_sozcuk(i: tam)
+  bellek_yaz32(Y_IMLEC, bellek_oku32(Y_SATIRLAR + i * 8))
+  bellek_yaz32(Y_SON, bellek_oku32(Y_SATIRLAR + i * 8) + bellek_oku32(Y_SATIRLAR + i * 8 + 4))
+  y_bosluk()
+  değişken bas = bellek_oku32(Y_IMLEC)
+  while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+    y_ilerle()
+  end
+  bellek_yaz32(0x980024, bas)
+  bellek_yaz32(0x980028, bellek_oku32(Y_IMLEC) - bas)
+end
+
+fn y_fn_mi(bas: tam, uz: tam): mantıksal
+  return y_esit(bas, uz, "fn") or y_esit(bas, uz, "islev")
+end
+
+fn y_blok_acar(bas: tam, uz: tam): mantıksal
+  return y_esit(bas, uz, "while") or y_esit(bas, uz, "if") or y_esit(bas, uz, "for") or y_fn_mi(bas, uz)
+end
+
+fn y_blok_kapar(bas: tam, uz: tam): mantıksal
+  return y_esit(bas, uz, "end") or y_esit(bas, uz, "son")
+end
+
+fn y_degilse_mi(bas: tam, uz: tam): mantıksal
+  return y_esit(bas, uz, "degilse") or y_esit(bas, uz, "else")
+end
+
+# Dosya içeriğini satırlara böler: her satır için (başlangıç adresi, uzunluk); fonksiyonları kaydeder.
+# Metni satırlara böler ve satır tablosunun sonuna ekler; yeni satır sayısını döndürür.
+fn y_satirlara_bol(adres: tam, boyut: tam, ilk: tam): tam
+  değişken sayi = ilk
+  değişken bas = 0
+  değişken i = 0
+  while i <= boyut
+    if i == boyut or bellek_oku8(adres + i) == 10
+      if i > bas or i < boyut
+        if sayi < Y_EN_FAZLA_SATIR
+          bellek_yaz32(Y_SATIRLAR + sayi * 8, adres + bas)
+          bellek_yaz32(Y_SATIRLAR + sayi * 8 + 4, i - bas)
+          sayi = sayi + 1
+        değilse
+          y_hata(9)
+        end
+      end
+      bas = i + 1
+    end
+    i = i + 1
+  end
+  return sayi
+end
+
+# Kitaplıklar (0.117.0, karar 0058): `kullan "ad"` satırı ad dosyasının satırlarını programın sonuna ekler.
+# Program yalnız kendi satırlarını (Y_ANA_SAYI) çalıştırır; kitaplıktan fn tanımları kullanılır.
+# Y_KITAPLIK: [sayı] sonra kayıt başına [ilk satır][ad uzunluğu][ad adresi] (en çok Y_EN_FAZLA_KITAPLIK).
+let Y_ANA_SAYI = 0x98007C
+let Y_KITAPLIK = 0x980300
+let Y_EN_FAZLA_KITAPLIK = 8
+
+# k. satır `kullan "ad"` ise adın adresini 0x980068'e, uzunluğunu döndürür; değilse 0.
+fn y_kullan_mi(k: tam): tam
+  y_sozcuk(k)
+  if not y_esit(bellek_oku32(0x980024), bellek_oku32(0x980028), "kullan")
+    return 0
+  end
+  y_bosluk()
+  if y_bak() != 34
+    return 0
+  end
+  y_ilerle()
+  değişken ab = bellek_oku32(Y_IMLEC)
+  while y_bak() != 34 and y_bak() != 0
+    y_ilerle()
+  end
+  bellek_yaz32(0x980068, ab)
+  return bellek_oku32(Y_IMLEC) - ab
+end
+
+fn y_kitaplik_yukle(sayi: tam): tam
+  bellek_yaz32(Y_KITAPLIK, 0)
+  değişken toplam = sayi
+  değişken k = 0
+  while k < toplam and bellek_oku32(Y_HATA) == 0
+    değişken au = y_kullan_mi(k)
+    if au > 0
+      değişken ad = bellek_oku32(0x980068)
+      değişken kac = bellek_oku32(Y_KITAPLIK)
+      değişken yu = yol_coz(ad, au)
+      değişken boyut = 0 - 1
+      if yu > 0 and not fs_dizin_mi(YOL, yu)
+        boyut = fs_boyut(YOL, yu)
+      end
+      bellek_yaz32(Y_GECERLI_SATIR, k)
+      if boyut < 0
+        y_hata(17)
+      değilse
+        if kac >= Y_EN_FAZLA_KITAPLIK
+          y_hata(25)
+        değilse
+          değişken kopya = y_metin_yeni(fs_veri(YOL, yu), boyut)
+          değişken adk = y_metin_yeni(ad, au)
+          if kopya != 0 and adk != 0
+            değişken e = Y_KITAPLIK + 4 + kac * 12
+            bellek_yaz32(e, toplam)
+            bellek_yaz32(e + 4, au)
+            bellek_yaz32(e + 8, adk + 4)
+            bellek_yaz32(Y_KITAPLIK, kac + 1)
+            toplam = y_satirlara_bol(kopya + 4, boyut, toplam)
+          end
+        end
+      end
+    end
+    k = k + 1
+  end
+  return toplam
+end
+
+# Hata satırını yazar: programın kendi satırıysa "satir N", kitaplıktansa "AD satir N".
+fn y_hata_yeri()
+  değişken s = bellek_oku32(Y_GECERLI_SATIR)
+  değişken kac = bellek_oku32(Y_KITAPLIK)
+  değişken bul = 0 - 1
+  değişken k = 0
+  while k < kac
+    if s >= bellek_oku32(Y_KITAPLIK + 4 + k * 12)
+      bul = k
+    end
+    k = k + 1
+  end
+  if bul < 0
+    konsol_yaz("satir " + metin_yap(s + 1))
+  değilse
+    değişken e = Y_KITAPLIK + 4 + bul * 12
+    değişken j = 0
+    while j < bellek_oku32(e + 4)
+      konsol_harf(bellek_oku8(bellek_oku32(e + 8) + j))
+      j = j + 1
+    end
+    konsol_yaz(" satir " + metin_yap(s - bellek_oku32(e) + 1))
+  end
+end
+
+fn y_hazirla(adres: tam, boyut: tam)
+  y_sifirla()
+  bellek_yaz32(Y_KITAPLIK, 0)
+  değişken sayi = y_satirlara_bol(adres, boyut, 0)
+  bellek_yaz32(Y_ANA_SAYI, sayi)
+  if bellek_oku32(Y_HATA) == 0
+    sayi = y_kitaplik_yukle(sayi)
+  end
+  bellek_yaz32(Y_SATIR_SAYISI, sayi)
+  değişken k = 0
+  while k < sayi and bellek_oku32(Y_HATA) == 0
+    y_sozcuk(k)
+    if y_fn_mi(bellek_oku32(0x980024), bellek_oku32(0x980028))
+      y_bosluk()
+      değişken ab = bellek_oku32(Y_IMLEC)
+      while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+        y_ilerle()
+      end
+      değişken au = bellek_oku32(Y_IMLEC) - ab
+      değişken f = bellek_oku32(Y_FN_SAYISI)
+      if au == 0 or au > 8 or f >= Y_EN_FAZLA_FONKSIYON
+        bellek_yaz32(Y_GECERLI_SATIR, k)
+        y_hata(4)
+      değilse
+        değişken e = Y_FONKSIYONLAR + f * 16
+        bellek_yaz32(e, au)
+        değişken j = 0
+        while j < au
+          bellek_yaz8(e + 4 + j, bellek_oku8(ab + j))
+          j = j + 1
+        end
+        bellek_yaz32(e + 12, k)
+        bellek_yaz32(Y_FN_SAYISI, f + 1)
+      end
+    end
+    k = k + 1
+  end
+end
+
+# i. satırdaki bloğun eşleşen end satırının (degilse_de == 1 ise aynı düzeydeki degilse'nin de) sırası; yoksa hata.
+fn y_eslesen(i: tam, degilse_de: tam): tam
+  değişken derinlik = 1
+  değişken j = i + 1
+  değişken n = bellek_oku32(Y_SATIR_SAYISI)
+  while j < n
+    y_sozcuk(j)
+    değişken bas = bellek_oku32(0x980024)
+    değişken uz = bellek_oku32(0x980028)
+    if y_blok_acar(bas, uz)
+      derinlik = derinlik + 1
+    değilse
+      if y_blok_kapar(bas, uz)
+        derinlik = derinlik - 1
+        if derinlik == 0
+          return j
+        end
+      değilse
+        if degilse_de == 1 and derinlik == 1 and y_degilse_mi(bas, uz)
+          return j
+        end
+      end
+    end
+    j = j + 1
+  end
+  y_hata(7)
+  return n
+end
+
+fn y_it(tur: tam, satir: tam)
+  değişken ust = bellek_oku32(Y_YIGIN_UST)
+  if ust >= Y_EN_FAZLA_BLOK
+    y_hata(9)
+  değilse
+    bellek_yaz32(Y_YIGIN + ust * 16, tur)
+    bellek_yaz32(Y_YIGIN + ust * 16 + 4, satir)
+    bellek_yaz32(Y_YIGIN + ust * 16 + 8, 0)
+    bellek_yaz32(Y_YIGIN + ust * 16 + 12, 0)
+    bellek_yaz32(Y_YIGIN_UST, ust + 1)
+  end
+end
+
+fn y_yaz_ogeleri()
+  y_bosluk()
+  değişken surer = 1
+  değişken basildi = 0
+  if y_bak() == 0
+    surer = 0
+  end
+  while surer == 1 and bellek_oku32(Y_HATA) == 0
+    değişken v = y_ifade()
+    değişken tur = bellek_oku32(Y_TUR)
+    if bellek_oku32(Y_HATA) == 0
+      y_bas(v, tur)
+      basildi = 1
+    end
+    y_bosluk()
+    if y_bak() == 44
+      y_ilerle()
+      konsol_harf(32)
+    değilse
+      surer = 0
+      if y_bak() != 0
+        y_hata(1)
+      end
+    end
+  end
+  if bellek_oku32(Y_HATA) == 0 or basildi == 1
+    konsol_harf(10)
+  end
+end
+
+# ad[i][j] = ifade; imleç adın hemen sonrasında, ilk '[' üzerinde. e: değişkenin kaydı.
+fn y_sira_ata(e: tam)
+  değişken v = y_deger_oku(e + 12)
+  değişken tur = y_kayit_tur(e)
+  değişken kap = 0
+  değişken kap_tur = T_SAYI
+  değişken anahtar = 0
+  değişken anahtar_tur = T_SAYI
+  değişken ilk = 1
+  while y_bak() == 91 and bellek_oku32(Y_HATA) == 0
+    if ilk == 0
+      v = y_eleman_al(kap, kap_tur, anahtar, anahtar_tur)
+      tur = bellek_oku32(Y_TUR)
+    end
+    ilk = 0
+    y_ilerle()
+    anahtar = y_ifade()
+    anahtar_tur = bellek_oku32(Y_TUR)
+    kap = v
+    kap_tur = tur
+    y_bosluk()
+    if y_bak() == 93
+      y_ilerle()
+    değilse
+      y_hata(5)
+    end
+  end
+  y_bosluk()
+  if y_bak() != 61
+    y_hata(6)
+  end
+  if bellek_oku32(Y_HATA) == 0
+    y_ilerle()
+    değişken deger = y_ifade()
+    değişken dt = bellek_oku32(Y_TUR)
+    y_bosluk()
+    if y_bak() != 0
+      y_hata(1)
+    end
+    if bellek_oku32(Y_HATA) == 0
+      if kap_tur == T_SOZLUK
+        y_sozluk_ata(kap, anahtar_tur, anahtar, dt, deger)
+      değilse
+        if kap_tur == T_DIZI and anahtar_tur == T_SAYI
+          değişken hedef = y_dizi_eleman(kap, anahtar)
+          if hedef != 0
+            bellek_yaz32(hedef, dt)
+            y_deger_yaz(hedef + 4, deger)
+          end
+        değilse
+          y_hata(10)
+        end
+      end
+    end
+  end
+end
+
+# ---- for döngüsü ----
+# Blok yığını kaydı: [tür][satır][değer][sıra]; for için tür 3, değer yinelenen şey (dizi, metin ya da sayı),
+# türü 0x980070'teki geçici yerde değil kayıt satırından yeniden okunur: sayı için sıra < değer.
+
+# for satırının değişkenine sıradaki elemanı atar (değişken satırdan okunur).
+fn y_for_ata(kayit: tam)
+  değişken satir = bellek_oku32(kayit + 4)
+  y_sozcuk(satir)
+  y_bosluk()
+  değişken ab = bellek_oku32(Y_IMLEC)
+  while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+    y_ilerle()
+  end
+  değişken e = y_deg_bul(ab, bellek_oku32(Y_IMLEC) - ab, 1)
+  if e != 0
+    değişken d = bellek_oku32(kayit + 8)
+    değişken k = bellek_oku32(kayit + 12)
+    değişken tur = bit_ve(sağa_kaydır(d, 30), 3)
+    değişken deger = bit_ve(d, 0x3FFFFFFF)
+    if tur == T_SOZLUK
+      değişken se = bellek_oku32(deger + 8) + k * 16
+      y_kayit_ata(e, y_deger_oku(se + 4), bellek_oku32(se))
+    değilse
+    if tur == T_DIZI
+      değişken el = bellek_oku32(deger + 8) + k * 8
+      y_kayit_ata(e, y_deger_oku(el + 4), bellek_oku32(el))
+    değilse
+      if tur == T_METIN
+        y_kayit_ata(e, y_metin_yeni(deger + 4 + k, 1), T_METIN)
+      değilse
+        y_kayit_ata(e, k, T_SAYI)
+      end
+    end
+    end
+  end
+end
+
+fn y_for_uzunluk(d: tam): tam
+  değişken tur = bit_ve(sağa_kaydır(d, 30), 3)
+  değişken deger = bit_ve(d, 0x3FFFFFFF)
+  if tur == T_DIZI or tur == T_METIN or tur == T_SOZLUK
+    return bellek_oku32(deger)
+  end
+  return deger
+end
+
+# for AD in IFADE: IFADE bir dizi, metin ya da sayıdır (sayı n: 0 .. n-1).
+fn y_for_bas(i: tam): tam
+  y_bosluk()
+  değişken ab = bellek_oku32(Y_IMLEC)
+  while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+    y_ilerle()
+  end
+  değişken au = bellek_oku32(Y_IMLEC) - ab
+  y_bosluk()
+  if au == 0 or not (y_sozcuk_var("in") or y_sozcuk_var("icinde"))
+    y_hata(20)
+    return i + 1
+  end
+  değişken v = y_ifade()
+  değişken tur = bellek_oku32(Y_TUR)
+  y_bosluk()
+  if y_bak() != 0
+    y_hata(1)
+  end
+  if bellek_oku32(Y_HATA) != 0
+    return i + 1
+  end
+  if tur == T_SAYI and (v < 0 or v >= 0x40000000)
+    v = 0
+  end
+  değişken d = bit_veya(sola_kaydır(tur, 30), v)
+  if y_for_uzunluk(d) == 0
+    return y_eslesen(i, 0) + 1
+  end
+  y_it(3, i)
+  if bellek_oku32(Y_HATA) != 0
+    return i + 1
+  end
+  değişken kayit = Y_YIGIN + (bellek_oku32(Y_YIGIN_UST) - 1) * 16
+  bellek_yaz32(kayit + 8, d)
+  bellek_yaz32(kayit + 12, 0)
+  y_for_ata(kayit)
+  return i + 1
+end
+
+# for bloğunun end satırında: sıradaki elemana geç ya da döngüden çık.
+fn y_for_sonraki(kayit: tam, i: tam): tam
+  değişken k = bellek_oku32(kayit + 12) + 1
+  if k >= y_for_uzunluk(bellek_oku32(kayit + 8))
+    bellek_yaz32(Y_YIGIN_UST, bellek_oku32(Y_YIGIN_UST) - 1)
+    return i + 1
+  end
+  bellek_yaz32(kayit + 12, k)
+  y_for_ata(kayit)
+  return bellek_oku32(kayit + 4) + 1
+end
+
+# break (kir == true) ya da continue: en içteki while / for döngüsüne göre atlar.
+fn y_dongu_atla(i: tam, kir: mantıksal): tam
+  değişken ust = bellek_oku32(Y_YIGIN_UST)
+  değişken taban = bellek_oku32(Y_TABAN)
+  değişken k = ust - 1
+  while k >= taban and bellek_oku32(Y_YIGIN + k * 16) == 2
+    k = k - 1
+  end
+  if k < taban
+    y_hata(19)
+    return i + 1
+  end
+  değişken kayit = Y_YIGIN + k * 16
+  değişken satir = bellek_oku32(kayit + 4)
+  değişken m = y_eslesen(satir, 0)
+  if kir
+    bellek_yaz32(Y_YIGIN_UST, k)
+    return m + 1
+  end
+  if bellek_oku32(kayit) == 1
+    bellek_yaz32(Y_YIGIN_UST, k)
+    return satir
+  end
+  bellek_yaz32(Y_YIGIN_UST, k + 1)
+  return m
+end
+
+# Bir satırı çalıştırır, sıradaki satırın sırasını döndürür (fonksiyonun sonuna gelindiyse -1).
+fn y_adim(i: tam): tam
+  y_sozcuk(i)
+  değişken bas = bellek_oku32(0x980024)
+  değişken uz = bellek_oku32(0x980028)
+  if uz == 0
+    if bellek_oku8(bas) == 35 or y_bak() == 0
+      return i + 1
+    end
+    y_hata(1)
+    return i + 1
+  end
+  if y_esit(bas, uz, "yaz")
+    y_yaz_ogeleri()
+    return i + 1
+  end
+  if y_esit(bas, uz, "kullan") and y_kullan_mi(i) > 0
+    return i + 1
+  end
+  if y_esit(bas, uz, "harf")
+    konsol_harf(y_ifade())
+    return i + 1
+  end
+  if y_fn_mi(bas, uz)
+    return y_eslesen(i, 0) + 1
+  end
+  if y_esit(bas, uz, "return") or y_esit(bas, uz, "don")
+    if bellek_oku32(Y_DERINLIK) == 0
+      y_hata(16)
+      return i + 1
+    end
+    y_bosluk()
+    değişken v = 0
+    değişken vt = T_SAYI
+    if y_bak() != 0
+      v = y_ifade()
+      vt = bellek_oku32(Y_TUR)
+    end
+    y_deger_yaz(Y_DONUS, v)
+    bellek_yaz32(Y_DONUS_TUR, vt)
+    bellek_yaz32(Y_DONDU, 1)
+    return i + 1
+  end
+  if y_esit(bas, uz, "for")
+    return y_for_bas(i)
+  end
+  if y_esit(bas, uz, "break") or y_esit(bas, uz, "kir") or y_esit(bas, uz, "continue") or y_esit(bas, uz, "devam")
+    return y_dongu_atla(i, y_esit(bas, uz, "break") or y_esit(bas, uz, "kir"))
+  end
+  if y_esit(bas, uz, "while") or y_esit(bas, uz, "if")
+    değişken tur = 2
+    if y_esit(bas, uz, "while")
+      tur = 1
+    end
+    değişken kosul = y_ifade()
+    if bellek_oku32(Y_HATA) != 0
+      return i + 1
+    end
+    if kosul != 0
+      y_it(tur, i)
+      return i + 1
+    end
+    değişken m = y_eslesen(i, 1)
+    if bellek_oku32(Y_HATA) != 0
+      return m
+    end
+    y_sozcuk(m)
+    if tur == 2 and y_degilse_mi(bellek_oku32(0x980024), bellek_oku32(0x980028))
+      y_it(2, i)
+    end
+    return m + 1
+  end
+  if y_degilse_mi(bas, uz)
+    değişken m2 = y_eslesen(i, 1)
+    değişken ust = bellek_oku32(Y_YIGIN_UST)
+    if ust <= bellek_oku32(Y_TABAN)
+      y_hata(7)
+      return m2
+    end
+    bellek_yaz32(Y_YIGIN_UST, ust - 1)
+    return m2 + 1
+  end
+  if y_blok_kapar(bas, uz)
+    değişken ust2 = bellek_oku32(Y_YIGIN_UST)
+    if ust2 <= bellek_oku32(Y_TABAN)
+      if bellek_oku32(Y_DERINLIK) > 0
+        return 0 - 1
+      end
+      y_hata(7)
+      return i + 1
+    end
+    değişken ust_kayit = Y_YIGIN + (ust2 - 1) * 16
+    if bellek_oku32(ust_kayit) == 3
+      return y_for_sonraki(ust_kayit, i)
+    end
+    bellek_yaz32(Y_YIGIN_UST, ust2 - 1)
+    if bellek_oku32(ust_kayit) == 1
+      return bellek_oku32(ust_kayit + 4)
+    end
+    return i + 1
+  end
+  # fonksiyon çağrısı tek başına: ad(...)
+  if y_bak() == 40
+    bellek_yaz32(Y_IMLEC, bas)
+    y_ifade()
+    y_bosluk()
+    if y_bak() != 0
+      y_hata(1)
+    end
+    return i + 1
+  end
+  # sıra ataması: ad[i] = ifade
+  if y_bak() == 91
+    değişken e0 = y_deg_bul(bas, uz, 0)
+    if e0 != 0
+      y_sira_ata(e0)
+    end
+    return i + 1
+  end
+  # atama: ad = ifade
+  y_bosluk()
+  if y_bak() != 61
+    y_hata(6)
+    return i + 1
+  end
+  y_ilerle()
+  değişken deger = y_ifade()
+  değişken dt = bellek_oku32(Y_TUR)
+  y_bosluk()
+  if y_bak() != 0
+    y_hata(1)
+  end
+  if bellek_oku32(Y_HATA) == 0
+    değişken e = y_deg_bul(bas, uz, 1)
+    if e != 0
+      y_kayit_ata(e, deger, dt)
+    end
+  end
+  return i + 1
+end
+
+# Adım sayacıyla bir satır çalıştırır.
+fn y_satir_calistir(pc: tam): tam
+  bellek_yaz32(Y_GECERLI_SATIR, pc)
+  bellek_yaz32(Y_ADIM, bellek_oku32(Y_ADIM) + 1)
+  # her 256 satırda bir klavyeye bak: ESC programı durdurur, başka kodlar programın (ya da kabuğun) okuması için
+  # kuyruğa girer
+  bellek_yaz32(0x980078, bellek_oku32(0x980078) + 1)
+  if bit_ve(bellek_oku32(0x980078), 255) == 0
+    değişken k = 0
+    while k < 16 and bit_ve(port_oku8(KLAVYE_DURUM), 1) != 0
+      değişken durum = port_oku8(KLAVYE_DURUM)
+      değişken kod = port_oku8(KLAVYE_VERI)
+      if bit_ve(durum, 0x20) != 0
+        fare_halkaya(kod)
+      değilse
+        if kod == 1
+          y_hata(21)
+          return pc
+        end
+        klavye_kuyruga(kod)
+      end
+      k = k + 1
+    end
+  end
+  if bellek_oku32(Y_ADIM) > Y_EN_FAZLA_ADIM
+    y_hata(8)
+    return pc
+  end
+  return y_adim(pc)
+end
+
+# Dosyayı çalıştırır; hata kodunu (0: sorunsuz) döndürür, hatalı satırın sırası Y_GECERLI_SATIR'dadır.
+# Program grafik kipinde bittiyse: hatasız bittiyse bir tuş bekler (çizim görünsün), sonra metin kipine döner.
+fn y_grafigi_kapat()
+  if grafik_acik()
+    if bellek_oku32(Y_HATA) == 0
+      klavye_tus_oku()
+    end
+    gui_metne_don()
+  end
+end
+
+fn y_calistir(adres: tam, boyut: tam): tam
+  y_hazirla(adres, boyut)
+  değişken pc = 0
+  while pc < bellek_oku32(Y_ANA_SAYI) and bellek_oku32(Y_HATA) == 0
+    pc = y_satir_calistir(pc)
+  end
+  if bellek_oku32(Y_HATA) == 0 and bellek_oku32(Y_YIGIN_UST) != 0
+    y_hata(7)
+  end
+  y_sessiz()
+  y_grafigi_kapat()
+  return bellek_oku32(Y_HATA)
+end

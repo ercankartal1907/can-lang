@@ -83,8 +83,8 @@ class TopLevelRejectTests(unittest.TestCase):
             lower_source(src)
 
     def test_function_cannot_read_globals(self):
-        # the interpreter would let this work; IR has no global access from functions
-        src = "let g = 5\nfn f(): tam\n return g\nend\n"
+        # IR has no global access from functions; only literal, never-assigned lets are inlined as constants (0035)
+        src = "let g = 2 + 3\nfn f(): tam\n return g\nend\n"
         with self.assertRaisesRegex(LowerError, "Tanımsız değişken"):
             lower_source(src)
 

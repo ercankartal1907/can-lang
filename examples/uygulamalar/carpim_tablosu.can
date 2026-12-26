@@ -1,0 +1,7 @@
+# Girdiğin sayının 1'den 10'a çarpım tablosunu yazar. (izin: console.read, console.write)
+let sayi = tam_sayı(istem("Sayı: "))
+let i = 1
+while i <= 10
+    yazdır(metin_yap(sayi) + " x " + metin_yap(i) + " = " + metin_yap(sayi * i))
+    i = i + 1
+end

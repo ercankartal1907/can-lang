@@ -1,0 +1,228 @@
+# CAN standart kütüphanesi: liste (tam sayı listeleri)
+# Kullanım: içe_aktar "std/liste.can"
+
+fn liste_topla(xs: liste[tam]): tam
+    let t: tam = 0
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        t = t + xs[i]
+        i = i + 1
+    son
+    döndür t
+son
+
+fn liste_ortalama(xs: liste[tam]): ondalık
+    eğer uzunluk(xs) == 0
+        döndür 0.0
+    son
+    döndür ondalık_sayı(liste_topla(xs)) / ondalık_sayı(uzunluk(xs))
+son
+
+fn liste_en_buyuk(xs: liste[tam]): tam
+    let m: tam = xs[0]
+    let i: tam = 1
+    iken i < uzunluk(xs)
+        eğer xs[i] > m
+            m = xs[i]
+        son
+        i = i + 1
+    son
+    döndür m
+son
+
+fn liste_en_kucuk(xs: liste[tam]): tam
+    let m: tam = xs[0]
+    let i: tam = 1
+    iken i < uzunluk(xs)
+        eğer xs[i] < m
+            m = xs[i]
+        son
+        i = i + 1
+    son
+    döndür m
+son
+
+# aranan değerin ilk yeri; yoksa -1
+fn liste_ara(xs: liste[tam], v: tam): tam
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer xs[i] == v
+            döndür i
+        son
+        i = i + 1
+    son
+    döndür 0 - 1
+son
+
+fn liste_icerir(xs: liste[tam], v: tam): mantıksal
+    döndür liste_ara(xs, v) >= 0
+son
+
+fn liste_say(xs: liste[tam], v: tam): tam
+    let say: tam = 0
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer xs[i] == v
+            say = say + 1
+        son
+        i = i + 1
+    son
+    döndür say
+son
+
+# küçükten büyüğe sıralar (verilen listeyi değiştirir)
+fn liste_sirala(xs: liste[tam]): liste[tam]
+    let n: tam = uzunluk(xs)
+    let i: tam = 0
+    iken i < n
+        let j: tam = 0
+        iken j < n - 1 - i
+            eğer xs[j] > xs[j + 1]
+                let t: tam = xs[j]
+                xs[j] = xs[j + 1]
+                xs[j + 1] = t
+            son
+            j = j + 1
+        son
+        i = i + 1
+    son
+    döndür xs
+son
+
+fn liste_ters(xs: liste[tam]): liste[tam]
+    let i: tam = 0
+    let j: tam = uzunluk(xs) - 1
+    iken i < j
+        let t: tam = xs[i]
+        xs[i] = xs[j]
+        xs[j] = t
+        i = i + 1
+        j = j - 1
+    son
+    döndür xs
+son
+
+fn liste_sirali_mi(xs: liste[tam]): mantıksal
+    let i: tam = 1
+    iken i < uzunluk(xs)
+        eğer xs[i - 1] > xs[i]
+            döndür yanlış
+        son
+        i = i + 1
+    son
+    döndür doğru
+son
+
+# ---- 2.8.0: büyüyen listeler (liste_yap / ekle ile) ----
+
+# liste_araligi(2, 6) -> [2, 3, 4, 5]
+fn liste_araligi(bas: tam, bitis: tam): liste[tam]
+    let xs: liste[tam] = liste_yap(0, 0)
+    let i: tam = bas
+    iken i < bitis
+        xs = liste_ekle(xs, i)
+        i = i + 1
+    son
+    döndür xs
+son
+
+fn liste_birlestir(a: liste[tam], b: liste[tam]): liste[tam]
+    let xs: liste[tam] = a
+    let i: tam = 0
+    iken i < uzunluk(b)
+        xs = liste_ekle(xs, b[i])
+        i = i + 1
+    son
+    döndür xs
+son
+
+# liste_dilim([1,2,3,4], 1, 3) -> [2, 3]
+fn liste_dilim(xs: liste[tam], bas: tam, bitis: tam): liste[tam]
+    let r: liste[tam] = liste_yap(0, 0)
+    let i: tam = bas
+    iken i < bitis
+        eğer i >= 0
+            eğer i < uzunluk(xs)
+                r = liste_ekle(r, xs[i])
+            son
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+fn liste_tekrarsiz(xs: liste[tam]): liste[tam]
+    let r: liste[tam] = liste_yap(0, 0)
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer değil liste_icerir(r, xs[i])
+            r = liste_ekle(r, xs[i])
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# yerden bir eleman çıkarır
+fn liste_sil_yer(xs: liste[tam], yer: tam): liste[tam]
+    let r: liste[tam] = liste_yap(0, 0)
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer i != yer
+            r = liste_ekle(r, xs[i])
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+fn liste_ekle_yer(xs: liste[tam], yer: tam, v: tam): liste[tam]
+    let r: liste[tam] = liste_yap(0, 0)
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer i == yer
+            r = liste_ekle(r, v)
+        son
+        r = liste_ekle(r, xs[i])
+        i = i + 1
+    son
+    eğer yer >= uzunluk(xs)
+        r = liste_ekle(r, v)
+    son
+    döndür r
+son
+
+# her elemanın başka bir listedeki karşılığını toplar: [1,2] + [10,20] -> [11, 22]
+fn liste_topla_cift(a: liste[tam], b: liste[tam]): liste[tam]
+    let r: liste[tam] = liste_yap(0, 0)
+    let i: tam = 0
+    iken i < uzunluk(a)
+        eğer i < uzunluk(b)
+            r = liste_ekle(r, a[i] + b[i])
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+fn liste_cift_olanlar(xs: liste[tam]): liste[tam]
+    let r: liste[tam] = liste_yap(0, 0)
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer xs[i] % 2 == 0
+            r = liste_ekle(r, xs[i])
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+fn liste_kareleri(xs: liste[tam]): liste[tam]
+    let r: liste[tam] = liste_yap(0, 0)
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        r = liste_ekle(r, xs[i] * xs[i])
+        i = i + 1
+    son
+    döndür r
+son

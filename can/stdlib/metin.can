@@ -1,0 +1,268 @@
+# CAN standart kütüphanesi: metin
+# Kullanım: içe_aktar "std/metin.can"
+
+fn ters_metin(s: metin): metin
+    let r: metin = ""
+    let i: tam = uzunluk(s) - 1
+    iken i >= 0
+        r = r + s[i]
+        i = i - 1
+    son
+    döndür r
+son
+
+fn palindrom_mu(s: metin): mantıksal
+    döndür s == ters_metin(s)
+son
+
+fn tekrarla(s: metin, n: tam): metin
+    let r: metin = ""
+    let i: tam = 0
+    iken i < n
+        r = r + s
+        i = i + 1
+    son
+    döndür r
+son
+
+fn sol_doldur(s: metin, genislik: tam, dolgu: metin): metin
+    let r: metin = s
+    iken uzunluk(r) < genislik
+        r = dolgu + r
+    son
+    döndür r
+son
+
+fn sag_doldur(s: metin, genislik: tam, dolgu: metin): metin
+    let r: metin = s
+    iken uzunluk(r) < genislik
+        r = r + dolgu
+    son
+    döndür r
+son
+
+fn harf_say(s: metin, harf: metin): tam
+    let say: tam = 0
+    let i: tam = 0
+    iken i < uzunluk(s)
+        eğer s[i] == harf
+            say = say + 1
+        son
+        i = i + 1
+    son
+    döndür say
+son
+
+fn sesli_mi(c: metin): mantıksal
+    döndür içerir("aeıioöuüAEIİOÖUÜ", c) ve uzunluk(c) == 1
+son
+
+fn sesli_say(s: metin): tam
+    let say: tam = 0
+    let i: tam = 0
+    iken i < uzunluk(s)
+        eğer sesli_mi(s[i])
+            say = say + 1
+        son
+        i = i + 1
+    son
+    döndür say
+son
+
+fn kelime_say(s: metin): tam
+    let say: tam = 0
+    let icerde: mantıksal = yanlış
+    let i: tam = 0
+    iken i < uzunluk(s)
+        eğer s[i] == " "
+            icerde = yanlış
+        değilse
+            eğer değil icerde
+                say = say + 1
+            son
+            icerde = doğru
+        son
+        i = i + 1
+    son
+    döndür say
+son
+
+fn bos_mu(s: metin): mantıksal
+    döndür uzunluk(kırp(s)) == 0
+son
+
+fn ilk_harf_buyuk(s: metin): metin
+    eğer uzunluk(s) == 0
+        döndür s
+    son
+    let r: metin = büyük_harf(s[0])
+    let i: tam = 1
+    iken i < uzunluk(s)
+        r = r + s[i]
+        i = i + 1
+    son
+    döndür r
+son
+
+fn say_metin_icinde(s: metin, aranan: metin): tam
+    let say: tam = 0
+    let n: tam = uzunluk(aranan)
+    eğer n == 0
+        döndür 0
+    son
+    let i: tam = 0
+    iken i + n <= uzunluk(s)
+        let parca: metin = ""
+        let j: tam = 0
+        iken j < n
+            parca = parca + s[i + j]
+            j = j + 1
+        son
+        eğer parca == aranan
+            say = say + 1
+        son
+        i = i + 1
+    son
+    döndür say
+son
+
+# ---- 2.8.0: metin <-> liste (ayir / birlestir) ----
+
+# kes("merhaba", 1, 4) -> "erh"
+fn kes(s: metin, bas: tam, bitis: tam): metin
+    let r: metin = ""
+    let i: tam = bas
+    iken i < bitis
+        eğer i >= 0
+            eğer i < uzunluk(s)
+                r = r + s[i]
+            son
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# metnin içinde aranan ilk yer; yoksa -1
+fn metin_ara(s: metin, aranan: metin): tam
+    let n: tam = uzunluk(aranan)
+    let i: tam = 0
+    iken i + n <= uzunluk(s)
+        eğer kes(s, i, i + n) == aranan
+            döndür i
+        son
+        i = i + 1
+    son
+    döndür 0 - 1
+son
+
+# ayir("a,b,c", ",") -> ["a", "b", "c"]
+fn ayir(s: metin, ayrac: metin): liste[metin]
+    let parcalar: liste[metin] = liste_yap(0, "")
+    let n: tam = uzunluk(ayrac)
+    eğer n == 0
+        döndür liste_ekle(parcalar, s)
+    son
+    let bas: tam = 0
+    let i: tam = 0
+    iken i + n <= uzunluk(s)
+        eğer kes(s, i, i + n) == ayrac
+            parcalar = liste_ekle(parcalar, kes(s, bas, i))
+            i = i + n
+            bas = i
+        değilse
+            i = i + 1
+        son
+    son
+    parcalar = liste_ekle(parcalar, kes(s, bas, uzunluk(s)))
+    döndür parcalar
+son
+
+fn kelimeler(s: metin): liste[metin]
+    let r: liste[metin] = liste_yap(0, "")
+    let kelime: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(s)
+        eğer s[i] == " "
+            eğer uzunluk(kelime) > 0
+                r = liste_ekle(r, kelime)
+                kelime = ""
+            son
+        değilse
+            kelime = kelime + s[i]
+        son
+        i = i + 1
+    son
+    eğer uzunluk(kelime) > 0
+        r = liste_ekle(r, kelime)
+    son
+    döndür r
+son
+
+fn birlestir(parcalar: liste[metin], ayrac: metin): metin
+    let r: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(parcalar)
+        eğer i > 0
+            r = r + ayrac
+        son
+        r = r + parcalar[i]
+        i = i + 1
+    son
+    döndür r
+son
+
+fn degistir(s: metin, eski: metin, yeni: metin): metin
+    döndür birlestir(ayir(s, eski), yeni)
+son
+
+fn metin_liste_ara(xs: liste[metin], v: metin): tam
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer xs[i] == v
+            döndür i
+        son
+        i = i + 1
+    son
+    döndür 0 - 1
+son
+
+fn metin_liste_sirala(xs: liste[metin]): liste[metin]
+    let n: tam = uzunluk(xs)
+    let i: tam = 0
+    iken i < n
+        let j: tam = 0
+        iken j < n - 1 - i
+            eğer xs[j] > xs[j + 1]
+                let t: metin = xs[j]
+                xs[j] = xs[j + 1]
+                xs[j + 1] = t
+            son
+            j = j + 1
+        son
+        i = i + 1
+    son
+    döndür xs
+son
+
+fn en_uzun_metin(xs: liste[metin]): metin
+    let en: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        eğer uzunluk(xs[i]) > uzunluk(en)
+            en = xs[i]
+        son
+        i = i + 1
+    son
+    döndür en
+son
+
+fn harfleri(s: metin): liste[metin]
+    let r: liste[metin] = liste_yap(0, "")
+    let i: tam = 0
+    iken i < uzunluk(s)
+        r = liste_ekle(r, s[i])
+        i = i + 1
+    son
+    döndür r
+son

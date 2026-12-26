@@ -1,0 +1,16 @@
+# Virgülle ayrılmış sayıları toplar; sayı olmayanları atlar. (izin: console.read, console.write)
+içe_aktar "std/metin.can"
+
+let satir = istem("Sayılar (a,b,c): ")
+let toplam = 0
+let atlanan = 0
+for parca içinde ayir(satir, ",")
+    let s = tam_dene(kırp(parca))
+    eğer başarılı(s)
+        toplam = toplam + değer(s)
+    değilse
+        atlanan = atlanan + 1
+    son
+son
+yazdır("Toplam: " + metin_yap(toplam))
+yazdır("Atlanan: " + metin_yap(atlanan))

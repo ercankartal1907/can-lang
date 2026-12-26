@@ -1,0 +1,263 @@
+# CAN OS'u iç diske kurar (2.18.0, karar 0126). Güvenlik kuralları:
+#   - Windows görünen bir diske ASLA yazılmaz (MBR'de NTFS/FAT/exFAT/WinRE/dinamik disk türü, GPT'de Microsoft bölüm türleri, NTFS/BitLocker/exFAT açılış sektörü); geçersiz kılma yolu yoktur.
+#   - Tamamen boş (ilk iki sektör sıfır) ya da zaten CAN OS olan diske `kurulum EVET` ile yazılır.
+#   - Başka her disk (örn. Linux) ancak diskin MB cinsinden boyutu da yazılırsa: `kurulum EVET <MB>`.
+# Yazılan her sektör geri okunup karşılaştırılır. Çekirdek RAM'deki kendi kopyasından (0x100000, 1 MB) yazılır; BIOS ve UEFI için
+# önyükleme sektörleri ile FAT16 EFI bölümü tools/kurulum_veri_uret.py'nin ürettiği kernel/kurulum_veri.can'dadır.
+içe_aktar "konsol.can"
+içe_aktar "disk.can"
+içe_aktar "kalici.can"
+içe_aktar "kurulum_veri.can"
+
+let KK_CEKIRDEK = 0x100000
+let KK_EN_AZ = 131072
+
+fn kk_hexd(c: tam): tam
+  if c >= 48 and c <= 57
+    return c - 48
+  end
+  if c >= 97 and c <= 102
+    return c - 87
+  end
+  return 0
+end
+
+# i. sabit sektörü 512 baytlık hedefe çözer.
+fn kv_coz(i: tam, hedef: tam)
+  değişken s = kv_hex(i)
+  değişken j = 0
+  while j < 512
+    bellek_yaz8(hedef + j, kk_hexd(bayt_al(s, j * 2)) * 16 + kk_hexd(bayt_al(s, j * 2 + 1)))
+    j = j + 1
+  end
+end
+
+fn kv_indeks(lba: tam): tam
+  değişken i = 0
+  while i < KV_SAYI
+    if kv_lba(i) == lba
+      return i
+    end
+    i = i + 1
+  end
+  return 0 - 1
+end
+
+fn kk_sifir_mi(adres: tam): tam
+  değişken j = 0
+  while j < 512
+    if bellek_oku32(adres + j) != 0
+      return 0
+    end
+    j = j + 4
+  end
+  return 1
+end
+
+# Bir MBR bölüm türü Windows'a (ya da Windows'un okuyabildiği bir dosya sistemine) mi ait?
+fn kk_mbr_windows(t: tam): tam
+  if t == 7 or t == 11 or t == 12 or t == 14 or t == 6 or t == 4 or t == 1 or t == 0x27 or t == 0x42 or t == 0x17 or t == 0x1B or t == 0x1C
+    return 1
+  end
+  return 0
+end
+
+# GUID'in ilk 8 baytı (16 bitlik dörder parça): Microsoft temel veri, Microsoft ayrılmış, Windows kurtarma.
+fn kk_gpt_windows(a: tam): tam
+  değişken p0 = bellek_oku16(a)
+  değişken p1 = bellek_oku16(a + 2)
+  değişken p2 = bellek_oku16(a + 4)
+  değişken p3 = bellek_oku16(a + 6)
+  if p0 == 0xA0A2 and p1 == 0xEBD0 and p2 == 0xB9E5 and p3 == 0x4433
+    return 1
+  end
+  if p0 == 0xE316 and p1 == 0xE3C9 and p2 == 0x0B5C and p3 == 0x4DB8
+    return 1
+  end
+  if p0 == 0xBBA4 and p1 == 0xDE94 and p2 == 0x06D1 and p3 == 0x4D40
+    return 1
+  end
+  return 0
+end
+
+# Diski inceler ve özetini yazar. 0: boş, 1: zaten CAN OS, 2: başka (boş değil), 3: Windows, 4: okunamadı.
+fn kurulum_incele(): tam
+  değişken b0 = ayir(1024)
+  if b0 == 0
+    return 4
+  end
+  değişken b1 = b0 + 512
+  if disk_oku(0, b0) != 0 or disk_oku(1, b1) != 0
+    birak(b0)
+    return 4
+  end
+  değişken win = 0
+  değişken bilinmez = 0
+  if bellek_oku8(b0 + 510) == 0x55 and bellek_oku8(b0 + 511) == 0xAA
+    değişken p = 0
+    while p < 4
+      değişken tur = bellek_oku8(b0 + 446 + p * 16 + 4)
+      if tur != 0
+        konsol_yaz("  MBR bolum " + metin_yap(p + 1) + ": tur 0x")
+        onaltilik_yaz(tur, 2)
+        konsol_yaz(", " + metin_yap(sağa_kaydır(bellek_oku32(b0 + 446 + p * 16 + 12), 11)) + " MB\n")
+        if kk_mbr_windows(tur) == 1
+          win = 1
+        end
+      end
+      p = p + 1
+    end
+  end
+  if bellek_oku32(b0 + 3) == 0x5346544E or bellek_oku32(b0 + 3) == 0x4556462D or bellek_oku32(b0 + 3) == 0x41465845
+    konsol_yaz("  0. sektor bir NTFS / BitLocker / exFAT acilis sektoru\n")
+    win = 1
+  end
+  if bellek_oku32(b1) == 0x20494645 and bellek_oku32(b1 + 4) == 0x54524150
+    değişken sayi = bellek_oku32(b1 + 80)
+    değişken boy = bellek_oku32(b1 + 84)
+    değişken ilk = bellek_oku32(b1 + 72)
+    if boy != 128 or sayi > 128 or ilk < 2 or ilk > 1000000
+      konsol_yaz("  GPT basligi alisilmadik, icerigi anlasilamadi\n")
+      bilinmez = 1
+    değilse
+      değişken dolu = 0
+      değişken s = 0
+      while s * 4 < sayi
+        if disk_oku(ilk + s, b0) != 0
+          bilinmez = 1
+        değilse
+          değişken e = 0
+          while e < 4 and s * 4 + e < sayi
+            değişken g = b0 + e * 128
+            if bellek_oku32(g) != 0 or bellek_oku32(g + 4) != 0 or bellek_oku32(g + 8) != 0 or bellek_oku32(g + 12) != 0
+              dolu = dolu + 1
+              if kk_gpt_windows(g) == 1
+                win = 1
+              end
+            end
+            e = e + 1
+          end
+        end
+        s = s + 1
+      end
+      konsol_yaz("  GPT: " + metin_yap(dolu) + " bolum\n")
+    end
+  end
+  # 0 ve 1. sektörleri yeniden oku (GPT taraması b0'ı ezdi)
+  if disk_oku(0, b0) != 0
+    birak(b0)
+    return 4
+  end
+  değişken sonuc = 2
+  if win == 1
+    sonuc = 3
+  değilse
+    if bellek_oku32(b0) == 0x43414E46 or kalici_tb() != 0
+      sonuc = 1
+    değilse
+      if kk_sifir_mi(b0) == 1 and kk_sifir_mi(b1) == 1 and bilinmez == 0
+        sonuc = 0
+      end
+    end
+  end
+  birak(b0)
+  return sonuc
+end
+
+# lba'ya yazar, geri okur, karşılaştırır. 0: tamam, 1: hata.
+fn kk_yaz(lba: tam, kaynak: tam, tamp: tam): tam
+  if disk_yaz_tamponlu(lba, kaynak) != 0
+    konsol_yaz("  sektor " + metin_yap(lba) + ": yazilamadi\n")
+    return 1
+  end
+  if disk_oku(lba, tamp) != 0
+    konsol_yaz("  sektor " + metin_yap(lba) + ": geri okunamadi\n")
+    return 1
+  end
+  değişken j = 0
+  while j < 512
+    if bellek_oku32(kaynak + j) != bellek_oku32(tamp + j)
+      konsol_yaz("  sektor " + metin_yap(lba) + ": geri okunan farkli (bayt " + metin_yap(j) + ")\n")
+      return 1
+    end
+    j = j + 4
+  end
+  return 0
+end
+
+# [bas, bitis) sektörlerini sabit veriden (yoksa sıfırdan) yazar.
+fn kk_sabit(bas: tam, bitis: tam, tamp: tam, kaynak: tam): tam
+  değişken lba = bas
+  while lba < bitis
+    değişken i = kv_indeks(lba)
+    if i >= 0
+      kv_coz(i, kaynak)
+    değilse
+      değişken j = 0
+      while j < 512
+        bellek_yaz32(kaynak + j, 0)
+        j = j + 4
+      end
+    end
+    if kk_yaz(lba, kaynak, tamp) != 0
+      return 1
+    end
+    lba = lba + 1
+  end
+  return 0
+end
+
+# RAM'deki çekirdekten sayi sektörü lba'dan başlayarak yazar. Her sektör önce kaynak arabelleğine kopyalanır: çekirdeğin sonundaki
+# .bss değişkenleri (imleç konumu gibi) çalışırken değişir, yazılan ile doğrulanan aynı kopya olmalı (başlangıçta hepsi yeniden kurulur).
+fn kk_cekirdek(lba: tam, sayi: tam, tamp: tam, kaynak: tam): tam
+  değişken i = 0
+  while i < sayi
+    kopyala(KK_CEKIRDEK + i * 512, kaynak, 512)
+    if kk_yaz(lba + i, kaynak, tamp) != 0
+      return 1
+    end
+    i = i + 1
+  end
+  return 0
+end
+
+# Kurulumu yapar (sınıf denetimi çağıranın işidir). 0: tamam, 1: disk hatası ya da doğrulama tutmadı, 2: disk çok küçük, 3: bellek yok.
+fn kurulum_yaz(): tam
+  if disk_boyut() < KK_EN_AZ
+    return 2
+  end
+  değişken tamp = ayir(1024)
+  if tamp == 0
+    return 3
+  end
+  değişken kaynak = tamp + 512
+  değişken h = 0
+  konsol_yaz("EFI bolumu (FAT16)...\n")
+  h = kk_sabit(KV_ESP_LBA, KV_YUVA_LBA, tamp, kaynak)
+  if h == 0
+    h = kk_cekirdek(KV_YUVA_LBA, KV_KERNEL_SEKTOR, tamp, kaynak)
+  end
+  if h == 0
+    h = kk_sabit(KV_ARKA_LBA, KV_ARKA_SON, tamp, kaynak)
+  end
+  if h == 0
+    konsol_yaz("cekirdek (BIOS yolu)...\n")
+    h = kk_cekirdek(KV_KERNEL_LBA, KV_KERNEL_SEKTOR, tamp, kaynak)
+  end
+  if h == 0
+    konsol_yaz("onyukleyici...\n")
+    h = kk_sabit(1, 9, tamp, kaynak)
+  end
+  # Önce veriyi kalıcılaştır. Son adım MBR'yi yazıp diski tekrar eşitlemek.
+  if h == 0
+    h = disk_esitle()
+  end
+  if h == 0
+    h = kk_sabit(0, 1, tamp, kaynak)
+  end
+  if h == 0
+    h = disk_esitle()
+  end
+  birak(tamp)
+  return h
+end

@@ -1,0 +1,23 @@
+# result values (docs/decisions/0020-result-values.md).
+fonksiyon yaşa_çevir(metin_yaş: metin): sonuç[tam]
+    değişken r = tam_dene(metin_yaş)
+    eğer değil başarılı(r)
+        döndür hata("yaş bir sayı olmalı")
+    son
+    eğer değer(r) < 0
+        döndür hata("yaş negatif olamaz")
+    son
+    döndür r
+son
+
+fonksiyon bildir(r: sonuç[tam])
+    eğer başarılı(r)
+        yazdır("yaş: " + metin_yap(değer(r)))
+    değilse
+        yazdır("hata: " + hata_metni(r))
+    son
+son
+
+bildir(yaşa_çevir("30"))
+bildir(yaşa_çevir("otuz"))
+bildir(yaşa_çevir("-4"))

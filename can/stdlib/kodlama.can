@@ -1,0 +1,175 @@
+# CAN standart kütüphanesi: onaltılık, Base64 ve CRC-32 (metnin UTF-8 baytları)
+# Kullanım: içe_aktar "std/kodlama.can"
+
+fn _kod_tablo(abece: metin): sözlük[metin, tam]
+    let tablo: sözlük[metin, tam] = {}
+    let i: tam = 0
+    iken i < uzunluk(abece)
+        tablo[abece[i]] = i
+        i = i + 1
+    son
+    döndür tablo
+son
+
+fn _kod_bul(tablo: sözlük[metin, tam], c: metin, mesaj: metin): tam
+    eğer anahtar_var(tablo, c)
+        döndür tablo[c]
+    son
+    let sorun: sonuç[tam] = hata(mesaj)
+    döndür değer(sorun)
+son
+
+fn _kod_hata(mesaj: metin): metin
+    let sorun: sonuç[metin] = hata(mesaj)
+    döndür değer(sorun)
+son
+
+# Her adımda yalnızca henüz yazılmamış bitleri tut.
+fn _kod_yaz(s: metin, abece: metin, genislik: tam): metin
+    let r: metin = ""
+    let kalan: tam = 0
+    let bitler: tam = 0
+    let i: tam = 0
+    let n: tam = bayt_say(s)
+    iken i < n
+        bitler = bitler * 256 + bayt_al(s, i)
+        kalan = kalan + 8
+        iken kalan >= genislik
+            kalan = kalan - genislik
+            r = r + abece[sağa_kaydır(bitler, kalan)]
+            bitler = bit_ve(bitler, sola_kaydır(1, kalan) - 1)
+        son
+        i = i + 1
+    son
+    eğer kalan > 0
+        r = r + abece[sola_kaydır(bitler, genislik - kalan)]
+        iken uzunluk(r) % 4 != 0
+            r = r + "="
+        son
+    son
+    döndür r
+son
+
+fn _kod_coz(s: metin, abece: metin, genislik: tam): metin
+    let n: tam = uzunluk(s)
+    eğer genislik == 6
+        eğer n % 4 != 0
+            döndür _kod_hata("Geçersiz Base64 uzunluğu.")
+        son
+        eğer biter(s, "==")
+            n = n - 2
+        değilse
+            eğer biter(s, "=")
+                n = n - 1
+            son
+        son
+    değilse
+        eğer n % 2 != 0
+            döndür _kod_hata("Geçersiz onaltılık uzunluk.")
+        son
+    son
+    let r: metin = ""
+    # UTF-8 çözücü: kod biriken karakter, bekle eksik bayt sayısı, enaz aşırı uzun kodlamayı yakalar
+    let kod: tam = 0
+    let bekle_bayt: tam = 0
+    let enaz: tam = 0
+    let kalan: tam = 0
+    let bitler: tam = 0
+    let i: tam = 0
+    let tablo = _kod_tablo(abece)
+    iken i < n
+        let basamak: tam = _kod_bul(tablo, s[i], "Geçersiz kodlama karakteri.")
+        bitler = sola_kaydır(bitler, genislik) + basamak
+        kalan = kalan + genislik
+        eğer kalan >= 8
+            kalan = kalan - 8
+            let b: tam = sağa_kaydır(bitler, kalan)
+            eğer bekle_bayt == 0
+                enaz = 0
+                kod = b
+                eğer b >= 128
+                    eğer b < 194 veya b > 244
+                        döndür _kod_hata("Geçersiz UTF-8 verisi.")
+                    son
+                    eğer b < 224
+                        kod = b - 192
+                        bekle_bayt = 1
+                        enaz = 128
+                    değilse
+                        eğer b < 240
+                            kod = b - 224
+                            bekle_bayt = 2
+                            enaz = 2048
+                        değilse
+                            kod = b - 240
+                            bekle_bayt = 3
+                            enaz = 65536
+                        son
+                    son
+                son
+            değilse
+                eğer b < 128 veya b > 191
+                    döndür _kod_hata("Geçersiz UTF-8 verisi.")
+                son
+                kod = kod * 64 + b - 128
+                bekle_bayt = bekle_bayt - 1
+            son
+            eğer bekle_bayt == 0
+                eğer kod < enaz veya kod > 1114111 veya kod >= 55296 ve kod <= 57343
+                    döndür _kod_hata("Geçersiz UTF-8 verisi.")
+                son
+                r = r + kod_metin(kod)
+            son
+            bitler = bit_ve(bitler, sola_kaydır(1, kalan) - 1)
+        son
+        i = i + 1
+    son
+    eğer bitler != 0
+        döndür _kod_hata("Geçersiz Base64 dolgu bitleri.")
+    son
+    eğer bekle_bayt != 0
+        döndür _kod_hata("Geçersiz UTF-8 verisi.")
+    son
+    döndür r
+son
+
+fn onaltilik_yaz(s: metin): metin
+    döndür _kod_yaz(s, "0123456789abcdef", 4)
+son
+
+fn onaltilik_coz(s: metin): metin
+    döndür _kod_coz(küçük_harf(s), "0123456789abcdef", 4)
+son
+
+fn _kod_base64(): metin
+    döndür "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+son
+
+fn base64_yaz(s: metin): metin
+    döndür _kod_yaz(s, _kod_base64(), 6)
+son
+
+fn base64_coz(s: metin): metin
+    döndür _kod_coz(s, _kod_base64(), 6)
+son
+
+# CRC-32/IEEE, ters bit sıralı polinom 0xEDB88320
+fn crc32(s: metin): tam
+    let crc: tam = 4294967295
+    let i: tam = 0
+    let n: tam = bayt_say(s)
+    iken i < n
+        crc = bit_özel(crc, bayt_al(s, i))
+        let j: tam = 0
+        iken j < 8
+            eğer bit_ve(crc, 1) == 1
+                crc = bit_özel(sağa_kaydır(crc, 1), 3988292384)
+            değilse
+                crc = sağa_kaydır(crc, 1)
+            son
+            j = j + 1
+        son
+        i = i + 1
+    son
+    döndür bit_özel(crc, 4294967295)
+son

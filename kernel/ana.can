@@ -1,0 +1,10 @@
+# CAN OS: seri + VGA + klavye + kabuk.
+içe_aktar "kabuk.can"
+
+seri_hazirla()
+ekran_temizle()
+yigin_hazirla()
+fs_hazirla()
+konsol_yaz("CAN OS " + OS_SURUM + "\n")
+kabuk()
+konsol_yaz("Cekirdek durdu.\n")

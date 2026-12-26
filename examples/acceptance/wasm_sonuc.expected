@@ -1,0 +1,10 @@
+0
+sıfıra bölme
+30
+yaş bir sayı olmalı: otuz
+yaş negatif olamaz
+tamam(42)
+tamam(25.0)
+hata('Tam sayıya dönüştürülemedi.')
+True
+tamam('metin')

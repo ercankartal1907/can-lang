@@ -21,7 +21,7 @@ import math
 
 from ..security import KNOWN_CAPABILITIES
 from .core import (
-    ALLOWED_OPCODES, CAN_IR_VERSION, MAX_INT_BITS, TERMINATORS,
+    ALLOWED_OPCODES, BIT_OPS, CAN_IR_VERSION, MAX_INT_BITS, TERMINATORS,
     BlockRef, CANBasicBlock, CANFunction, CANInstruction, CANModule, CANType,
     FuncRef, IRValidationError, Literal, SysRef, TypeKind, TypeOperand, VarRef,
 )
@@ -31,10 +31,12 @@ _BOOL = CANType(TypeKind.BOOL)
 _INT = CANType(TypeKind.INT, "", 64, True)
 
 _ELEMENT_KINDS = frozenset({TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING})
+_LIST_ELEMENT_KINDS = _ELEMENT_KINDS | {TypeKind.ARRAY, TypeKind.STRUCT, TypeKind.MAP}
+_KEY_KINDS = frozenset({TypeKind.INT, TypeKind.STRING})  # 0.80.0, decision 0022
 _FLOAT = CANType(TypeKind.FLOAT, "", 64, True)
 _TEXT = CANType(TypeKind.STRING)
 _CONVERT_FROM = {
-    "to_text": _ELEMENT_KINDS | {TypeKind.ARRAY},
+    "to_text": _ELEMENT_KINDS | {TypeKind.ARRAY, TypeKind.STRUCT, TypeKind.RESULT, TypeKind.MAP},
     "to_int": frozenset({TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING}),
     "to_float": frozenset({TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING}),
     "text_upper": frozenset({TypeKind.STRING}),
@@ -106,9 +108,58 @@ def _check_type(ctype: CANType, where: str) -> None:
     if ctype.kind is TypeKind.FUNCTION:
         _check_function_type(ctype, where)
     if ctype.kind is TypeKind.ARRAY:
-        if ctype.element is None or ctype.element.kind not in _ELEMENT_KINDS:
-            _fail(f"{where}: liste elemanı yalnızca tam sayı, ondalık, mantıksal veya metin olabilir.")
+        if ctype.element is None or ctype.element.kind not in _LIST_ELEMENT_KINDS:
+            _fail(f"{where}: liste elemanı yalnızca tam sayı, ondalık, mantıksal, metin, liste veya kayıt olabilir.")
         _check_type(ctype.element, f"{where} eleman")
+    if ctype.kind is TypeKind.STRUCT:
+        _check_struct_type(ctype, where)
+    if ctype.kind is TypeKind.MAP:
+        if ctype.key is None or ctype.key.kind not in _KEY_KINDS:
+            _fail(f"{where}: sözlük anahtarı yalnızca tam sayı veya metin olabilir.")
+        if ctype.element is None or ctype.element.kind not in _LIST_ELEMENT_KINDS:
+            _fail(f"{where}: sözlük değeri yalnızca tam sayı, ondalık, mantıksal, metin, liste, kayıt veya sözlük olabilir.")
+        _check_type(ctype.key, f"{where} anahtar")
+        _check_type(ctype.element, f"{where} değer")
+    if ctype.kind is TypeKind.RESULT:
+        if ctype.element is None or ctype.element.kind not in _ELEMENT_KINDS:
+            _fail(f"{where}: sonuç türünün değeri yalnızca tam sayı, ondalık, mantıksal veya metin olabilir.")
+        _check_type(ctype.element, f"{where} sonuç değeri")
+
+
+_FIELD_KINDS = frozenset({TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING, TypeKind.ARRAY,
+                          TypeKind.STRUCT, TypeKind.MAP})
+
+
+def _check_struct_type(ctype: CANType, where: str) -> None:
+    """A record type: a name and at least one uniquely named field (0.77.0, decision 0019)."""
+    if not isinstance(ctype.name, str) or not ctype.name:
+        _fail(f"{where}: kayıt türünün adı boş olamaz.")
+    fields = ctype.fields
+    if not isinstance(fields, tuple) or not fields:
+        _fail(f"{where}: {ctype.name} kaydının en az bir alanı olmalı.")
+    seen = set()
+    for item in fields:
+        if not (isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], str) and item[0]
+                and isinstance(item[1], CANType)):
+            _fail(f"{where}: {ctype.name} kaydının alan listesi bozuk.")
+        if item[0] in seen:
+            _fail(f"{where}: {ctype.name} kaydında yinelenen alan: {item[0]}")
+        seen.add(item[0])
+        if item[1].kind not in _FIELD_KINDS:
+            _fail(f"{where}: {ctype.name}.{item[0]} alanının türü kayıt alanı olamaz.")
+        _check_type(item[1], f"{where} {ctype.name}.{item[0]}")
+
+
+def _field_type(container: CANType, operand, where: str) -> CANType:
+    """The type of the field a record_get / record_set operand names."""
+    if container.kind is not TypeKind.STRUCT:
+        _fail(f"{where}: alan erişimi yalnızca kayıt üzerinde.")
+    if not isinstance(operand, Literal) or operand.type != _TEXT or not isinstance(operand.value, str):
+        _fail(f"{where}: alan adı bir metin sabiti olmalı.")
+    for name, ftype in container.fields:
+        if name == operand.value:
+            return ftype
+    _fail(f"{where}: {container.name} kaydında '{operand.value}' alanı yok.")
 
 
 def _check_function_type(ctype: CANType, where: str) -> None:
@@ -439,16 +490,136 @@ def _validate_instruction(ins: CANInstruction, function: CANFunction, module: CA
         else:
             produce(callee.return_type)
 
+    elif op in ("result_ok", "result_err"):
+        need(2)
+        if not isinstance(ops[0], TypeOperand):
+            _fail(f"{where}: {op} ilk operand olarak TypeOperand almalı.")
+        rtype = ops[0].type
+        _check_type(rtype, where)
+        if rtype.kind is not TypeKind.RESULT:
+            _fail(f"{where}: {op} bir sonuç türü ister.")
+        expected = rtype.element if op == "result_ok" else _TEXT
+        if value_type(1) != expected:
+            _fail(f"{where}: {op} değerinin türü uyuşmuyor.")
+        produce(rtype)
+
+    elif op in ("result_is_ok", "result_value", "result_error"):
+        need(1)
+        rtype = value_type(0)
+        if rtype.kind is not TypeKind.RESULT:
+            _fail(f"{where}: {op} yalnızca sonuç üzerinde.")
+        produce({"result_is_ok": _BOOL, "result_value": rtype.element, "result_error": _TEXT}[op])
+
+    elif op == "int_cast":
+        need(2)
+        if not isinstance(ops[0], TypeOperand):
+            _fail(f"{where}: int_cast ilk operand olarak TypeOperand almalı.")
+        target = ops[0].type
+        _check_type(target, where)
+        if target.kind is not TypeKind.INT or value_type(1).kind is not TypeKind.INT:
+            _fail(f"{where}: int_cast tam sayı türleri arasında olmalı.")
+        produce(target)
+
+    elif op in BIT_OPS:
+        need(BIT_OPS[op] + 1)
+        if not isinstance(ops[0], TypeOperand):
+            _fail(f"{where}: {op} ilk operand olarak TypeOperand almalı.")
+        btype = ops[0].type
+        _check_type(btype, where)
+        if btype.kind is not TypeKind.INT or value_type(1) != btype:
+            _fail(f"{where}: {op} ilk değeri belirtilen tam sayı türünde olmalı.")
+        if BIT_OPS[op] == 2:
+            expected = _INT if op in ("bit_shl", "bit_shr") else btype
+            if value_type(2) != expected:
+                _fail(f"{where}: {op} ikinci değerinin türü uyuşmuyor.")
+        produce(btype)
+
+    elif op in ("try_int", "try_float"):
+        need(1)
+        if value_type(0) != _TEXT:
+            _fail(f"{where}: {op} yalnızca metin üzerinde.")
+        produce(CANType(TypeKind.RESULT, element=_INT if op == "try_int" else _FLOAT))
+
+    elif op == "record_make":
+        if not ops or not isinstance(ops[0], TypeOperand):
+            _fail(f"{where}: record_make ilk operand olarak TypeOperand almalı.")
+        rtype = ops[0].type
+        _check_type(rtype, where)
+        if rtype.kind is not TypeKind.STRUCT:
+            _fail(f"{where}: record_make bir kayıt türü ister.")
+        if len(ops) - 1 != len(rtype.fields):
+            _fail(f"{where}: {rtype.name} {len(rtype.fields)} alan bekliyor.")
+        for index, (fname, ftype) in enumerate(rtype.fields):
+            if value_type(index + 1) != ftype:
+                _fail(f"{where}: {rtype.name}.{fname} alanının türü uyuşmuyor.")
+        produce(rtype)
+
+    elif op == "record_get":
+        need(2)
+        produce(_field_type(value_type(0), ops[1], where))
+
+    elif op == "record_set":
+        need(3)
+        container = value_type(0)
+        if value_type(2) != _field_type(container, ops[1], where):
+            _fail(f"{where}: atanan değer alan türüyle uyuşmuyor.")
+        produce(container)
+
+    elif op == "map_make":
+        if not ops or not isinstance(ops[0], TypeOperand):
+            _fail(f"{where}: map_make ilk operand olarak TypeOperand almalı.")
+        mtype = ops[0].type
+        _check_type(mtype, where)
+        if mtype.kind is not TypeKind.MAP:
+            _fail(f"{where}: map_make bir sözlük türü ister.")
+        if (len(ops) - 1) % 2:
+            _fail(f"{where}: map_make anahtar ve değer çiftleri ister.")
+        for index in range(1, len(ops), 2):
+            if value_type(index) != mtype.key or value_type(index + 1) != mtype.element:
+                _fail(f"{where}: sözlük girişinin türü sözlük türüyle uyuşmuyor.")
+        produce(mtype)
+
+    elif op in ("map_get", "map_set", "map_has", "map_remove"):
+        need({"map_get": 2, "map_set": 3, "map_has": 2, "map_remove": 2}[op])
+        mtype = value_type(0)
+        if mtype.kind is not TypeKind.MAP:
+            _fail(f"{where}: {op} yalnızca sözlük üzerinde.")
+        if value_type(1) != mtype.key:
+            _fail(f"{where}: anahtar türü sözlüğün anahtar türüyle uyuşmuyor.")
+        if op == "map_set" and value_type(2) != mtype.element:
+            _fail(f"{where}: atanan değer sözlüğün değer türüyle uyuşmuyor.")
+        produce({"map_get": mtype.element, "map_set": mtype, "map_has": _BOOL, "map_remove": mtype}[op])
+
+    elif op in ("map_keys", "map_values"):
+        need(1)
+        mtype = value_type(0)
+        if mtype.kind is not TypeKind.MAP:
+            _fail(f"{where}: {op} yalnızca sözlük üzerinde.")
+        produce(CANType(TypeKind.ARRAY, element=mtype.key if op == "map_keys" else mtype.element))
+
     elif op == "list_make":
         if not ops:
             _fail(f"{where}: boş liste literali tür bilgisi olmadan çıkarılamaz.")
         element = value_type(0)
-        if element.kind not in _ELEMENT_KINDS:
+        if element.kind not in _LIST_ELEMENT_KINDS:
             _fail(f"{where}: liste elemanı türü desteklenmiyor.")
         for index in range(1, len(ops)):
             if value_type(index) != element:
                 _fail(f"{where}: liste elemanlarının türleri aynı olmalı.")
         produce(CANType(TypeKind.ARRAY, element=element))
+
+    elif op == "list_fill":
+        need(2)
+        if value_type(0) != _INT:
+            _fail(f"{where}: eleman sayısı tam sayı olmalı.")
+        produce(CANType(TypeKind.ARRAY, element=value_type(1)))
+
+    elif op == "list_append":
+        need(2)
+        container = value_type(0)
+        if container.kind is not TypeKind.ARRAY or value_type(1) != container.element:
+            _fail(f"{where}: ekle: liste ve aynı türde bir değer gerekir.")
+        produce(container)
 
     elif op == "list_get":
         need(2)
@@ -478,8 +649,8 @@ def _validate_instruction(ins: CANInstruction, function: CANFunction, module: CA
 
     elif op == "len":
         need(1)
-        if value_type(0).kind not in (TypeKind.ARRAY, TypeKind.STRING):
-            _fail(f"{where}: uzunluk yalnızca liste ve metin üzerinde.")
+        if value_type(0).kind not in (TypeKind.ARRAY, TypeKind.STRING, TypeKind.MAP):
+            _fail(f"{where}: uzunluk yalnızca liste, metin ve sözlük üzerinde.")
         produce(_INT)
 
     elif op in ("text_starts", "text_ends"):
@@ -545,7 +716,7 @@ def _validate_instruction(ins: CANInstruction, function: CANFunction, module: CA
         for index in range(len(args)):
             if value_type(index + 1).kind not in spec.args[index]:
                 _fail(f"{where}: {spec.name} argüman türü desteklenmiyor.")
-        if spec.capability not in module.capabilities:
+        if spec.capability is not None and spec.capability not in module.capabilities:
             _fail(f"{where}: {spec.name} için '{spec.capability}' yeteneği bildirilmemiş.")
         if spec.result is None:
             no_result()

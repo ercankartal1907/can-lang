@@ -1,0 +1,208 @@
+# CAN OS NVMe sürücüsü (2.9.0, karar 0107): ilk NVMe denetleyicisi, ad alanı 1, 512 baytlık bloklar, yoklamalı, tek sıra çifti.
+# disk.can ahci_var()'dan sonra nvme_var()'a bakar. Gerçek donanımda denenmedi: yalnız Unicorn'da sahte NVMe ile sınandı (tests/test_nvme.py).
+içe_aktar "usb.can"
+
+let N_DUR = 0x9A1580
+let N_BAR = 0x9A1584
+let N_DSTRD = 0x9A1588
+let N_ATAIL = 0x9A158C
+let N_AHEAD = 0x9A1590
+let N_APHASE = 0x9A1594
+let N_ITAIL = 0x9A1598
+let N_IHEAD = 0x9A159C
+let N_IPHASE = 0x9A15A0
+let N_SEKTOR = 0x9A15A4
+let N_KIMLIK = 0x9A15A8
+let NV_ASQ = 0x19E4000
+let NV_ACQ = 0x19E5000
+let NV_ISQ = 0x19E6000
+let NV_ICQ = 0x19E7000
+let NV_VERI = 0x19E8000
+
+fn nvme_pci_bul(): tam
+  pci_tara()
+  return bellek_oku32(P_NVME)
+end
+
+# CSTS.RDY istenen değere gelene kadar bekler. 0: tamam, 1: zaman aşımı.
+fn nvme_hazir_bekle(bar: tam, istenen: tam): tam
+  değişken n = 0
+  while bit_ve(bellek_oku32(bar + 0x1C), 1) != istenen and n < 20000
+    usb_bekle(500)
+    n = n + 1
+  end
+  if bit_ve(bellek_oku32(bar + 0x1C), 1) != istenen
+    return 1
+  end
+  return 0
+end
+
+# Bir yönetici (kuyruk 0) ya da G/Ç (kuyruk 1) komutu gönderir ve tamamlanmasını bekler. 0: tamam, 1: hata.
+# kuyruk: 0 ya da 1. Dword 0 (işlem kodu + kimlik), nsid, prp1, cdw10, cdw11, cdw12 verilir.
+fn nvme_komut(kuyruk: tam, kod: tam, nsid: tam, prp: tam, c10: tam, c11: tam, c12: tam): tam
+  değişken bar = bellek_oku32(N_BAR)
+  değişken ds = bellek_oku32(N_DSTRD)
+  değişken sq = NV_ASQ
+  değişken cq = NV_ACQ
+  değişken kuyruk_sira = 0
+  değişken tail = bellek_oku32(N_ATAIL)
+  değişken head = bellek_oku32(N_AHEAD)
+  değişken faz = bellek_oku32(N_APHASE)
+  if kuyruk == 1
+    sq = NV_ISQ
+    cq = NV_ICQ
+    kuyruk_sira = 1
+    tail = bellek_oku32(N_ITAIL)
+    head = bellek_oku32(N_IHEAD)
+    faz = bellek_oku32(N_IPHASE)
+  end
+  değişken e = sq + tail * 64
+  değişken i = 0
+  while i < 64
+    bellek_yaz32(e + i, 0)
+    i = i + 4
+  end
+  bellek_yaz32(e, kod + sola_kaydır(tail + 1, 16))
+  bellek_yaz32(e + 4, nsid)
+  bellek_yaz32(e + 24, prp)
+  bellek_yaz32(e + 40, c10)
+  bellek_yaz32(e + 44, c11)
+  bellek_yaz32(e + 48, c12)
+  tail = tail + 1
+  if tail == 16
+    tail = 0
+  end
+  bellek_yaz32(bar + 0x1000 + sola_kaydır(2 * kuyruk_sira, 2 + ds), tail)
+  değişken c = cq + head * 16
+  değişken n = 0
+  while bit_ve(sağa_kaydır(bellek_oku32(c + 12), 16), 1) != faz and n < 40000
+    usb_bekle(200)
+    n = n + 1
+  end
+  if bit_ve(sağa_kaydır(bellek_oku32(c + 12), 16), 1) != faz
+    return 1
+  end
+  değişken durum = sağa_kaydır(bellek_oku32(c + 12), 17)
+  head = head + 1
+  if head == 16
+    head = 0
+    faz = 1 - faz
+  end
+  bellek_yaz32(bar + 0x1000 + sola_kaydır(2 * kuyruk_sira + 1, 2 + ds), head)
+  if kuyruk == 1
+    bellek_yaz32(N_ITAIL, tail)
+    bellek_yaz32(N_IHEAD, head)
+    bellek_yaz32(N_IPHASE, faz)
+  değilse
+    bellek_yaz32(N_ATAIL, tail)
+    bellek_yaz32(N_AHEAD, head)
+    bellek_yaz32(N_APHASE, faz)
+  end
+  if durum != 0
+    return 1
+  end
+  return 0
+end
+
+fn nvme_dene(): tam
+  bellek_yaz32(N_DUR, 2)
+  değişken bul = nvme_pci_bul()
+  if bul == 0
+    return 0
+  end
+  değişken bus = sağa_kaydır(bul - 1, 16)
+  değişken ay = bit_ve(sağa_kaydır(bul - 1, 8), 255)
+  değişken fk = bit_ve(bul - 1, 255)
+  değişken bar = bit_ve(pci_oku(bus, ay, fk, 0x10), 0xFFFFC000)
+  if bar == 0
+    return 0
+  end
+  pci_yaz(bus, ay, fk, 4, bit_veya(pci_oku(bus, ay, fk, 4), 6))
+  bellek_yaz32(N_BAR, bar)
+  bellek_yaz32(N_DSTRD, bit_ve(sağa_kaydır(bellek_oku32(bar + 4), 0), 15))
+  # durdur, kuyrukları kur, çalıştır
+  bellek_yaz32(bar + 0x14, 0)
+  if nvme_hazir_bekle(bar, 0) != 0
+    return 0
+  end
+  değişken i = 0
+  while i < 0x4000
+    bellek_yaz32(NV_ASQ + i, 0)
+    i = i + 4
+  end
+  bellek_yaz32(N_ATAIL, 0)
+  bellek_yaz32(N_AHEAD, 0)
+  bellek_yaz32(N_APHASE, 1)
+  bellek_yaz32(N_ITAIL, 0)
+  bellek_yaz32(N_IHEAD, 0)
+  bellek_yaz32(N_IPHASE, 1)
+  bellek_yaz32(bar + 0x24, 15 + 15 * 65536)
+  bellek_yaz32(bar + 0x28, NV_ASQ)
+  bellek_yaz32(bar + 0x2C, 0)
+  bellek_yaz32(bar + 0x30, NV_ACQ)
+  bellek_yaz32(bar + 0x34, 0)
+  bellek_yaz32(bar + 0x14, 1 + 6 * 65536 + 4 * 1048576)
+  if nvme_hazir_bekle(bar, 1) != 0
+    return 0
+  end
+  # G/Ç tamamlama sırası 1, sonra gönderim sırası 1
+  if nvme_komut(0, 5, 0, NV_ICQ, 15 * 65536 + 1, 1, 0) != 0
+    return 0
+  end
+  if nvme_komut(0, 1, 0, NV_ISQ, 15 * 65536 + 1, 65536 + 1, 0) != 0
+    return 0
+  end
+  # ad alanı 1'i tanıt
+  if nvme_komut(0, 6, 1, NV_VERI, 0, 0, 0) != 0
+    return 0
+  end
+  değişken bicim = bellek_oku8(NV_VERI + 26)
+  değişken lbaf = bellek_oku32(NV_VERI + 128 + 4 * bit_ve(bicim, 15))
+  if bit_ve(sağa_kaydır(lbaf, 16), 255) != 9
+    return 0
+  end
+  bellek_yaz32(N_SEKTOR, bellek_oku32(NV_VERI))
+  bellek_yaz32(N_DUR, 1)
+  return 1
+end
+
+fn nvme_var(): tam
+  if bellek_oku32(N_DUR) == 0
+    nvme_dene()
+  end
+  if bellek_oku32(N_DUR) == 1
+    return 1
+  end
+  return 0
+end
+
+fn nvme_boyut(): tam
+  return bellek_oku32(N_SEKTOR)
+end
+
+fn nvme_oku(lba: tam, adres: tam): tam
+  if lba < 0 or nvme_komut(1, 2, 1, NV_VERI, lba, 0, 0) != 0
+    return 1
+  end
+  değişken i = 0
+  while i < 512
+    bellek_yaz32(adres + i, bellek_oku32(NV_VERI + i))
+    i = i + 4
+  end
+  return 0
+end
+
+fn nvme_yaz(lba: tam, adres: tam): tam
+  if lba < 0
+    return 1
+  end
+  değişken i = 0
+  while i < 512
+    bellek_yaz32(NV_VERI + i, bellek_oku32(adres + i))
+    i = i + 4
+  end
+  if nvme_komut(1, 1, 1, NV_VERI, lba, 0, 0) != 0
+    return 1
+  end
+  return nvme_komut(1, 0, 1, 0, 0, 0, 0)
+end

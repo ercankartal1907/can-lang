@@ -1,0 +1,7 @@
+{
+  "format": "canproj-v1",
+  "name": "can-os",
+  "version": "2.19.0",
+  "entry": "ana_gui.can",
+  "permissions": ["console.write", "hardware.memory", "hardware.port", "hardware.cpu"]
+}

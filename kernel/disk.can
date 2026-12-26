@@ -1,0 +1,174 @@
+# ATA (IDE) sürücüsü: birincil kanal, ana aygıt, LBA28, yoklamalı PIO. Kesme kullanmaz. 2.7.0: AHCI (SATA) diski varsa o kullanılır (ahci.can).
+içe_aktar "ahci.can"
+içe_aktar "nvme.can"
+let ATA_VERI = 0x1F0
+let ATA_SAYAC = 0x1F2
+let ATA_LBA0 = 0x1F3
+let ATA_SURUCU = 0x1F6
+let ATA_DURUM = 0x1F7
+let ATA_BEKLEME = 2000000
+
+# Aygıt var mı? (1/0) Önce sürücü seçilir (v86 seçmeden önce 0 okutur); boş bir kanal 0xFF (kayan veri yolu) ya da 0 (QEMU) okutur; ayrıca sektör sayacı ve LBA
+# yazmaçlarına yazılan değer geri okunabiliyor mu diye bakılır, çünkü yalnızca durum baytına güvenilmez.
+fn disk_var(): tam
+  if ahci_var() == 1 or nvme_var() == 1
+    return 1
+  end
+  port_yaz8(ATA_SURUCU, 0xE0)
+  değişken d = port_oku8(ATA_DURUM)
+  if d == 0xFF or d == 0
+    return 0
+  end
+  port_yaz8(ATA_SAYAC, 0x55)
+  port_yaz8(ATA_LBA0, 0xAA)
+  if port_oku8(ATA_SAYAC) != 0x55 or port_oku8(ATA_LBA0) != 0xAA
+    return 0
+  end
+  port_yaz8(ATA_SAYAC, 0xAA)
+  port_yaz8(ATA_LBA0, 0x55)
+  if port_oku8(ATA_SAYAC) != 0xAA or port_oku8(ATA_LBA0) != 0x55
+    return 0
+  end
+  return 1
+end
+
+# BSY inene kadar bekler; DRQ isteniyorsa onu da bekler. 0: tamam, 1: hata ya da zaman aşımı.
+fn disk_bekle(drq: tam): tam
+  değişken d = 0
+  değişken sayac = 0
+  while sayac < ATA_BEKLEME
+    d = port_oku8(ATA_DURUM)
+    if bit_ve(d, 0x80) == 0
+      if bit_ve(d, 0x21) != 0
+        return 1
+      end
+      if (drq == 0 and bit_ve(d, 8) == 0) or (drq == 1 and bit_ve(d, 8) != 0)
+        return 0
+      end
+    end
+    sayac = sayac + 1
+  end
+  return 1
+end
+
+# Yalnızca BSY'nin inmesini bekler (önceki komuttan kalan hata biti yeni komutu engellemez; 1.1.0).
+fn disk_hazir(): tam
+  değişken sayac = 0
+  while sayac < ATA_BEKLEME
+    if bit_ve(port_oku8(ATA_DURUM), 0x80) == 0
+      return 0
+    end
+    sayac = sayac + 1
+  end
+  return 1
+end
+
+# IDENTIFY ile sektör sayısı (LBA28); okunamazsa 0.
+fn disk_boyut(): tam
+  if ahci_var() == 1
+    return ahci_boyut()
+  end
+  if nvme_var() == 1
+    return nvme_boyut()
+  end
+  if disk_var() == 0 or disk_hazir() != 0
+    return 0
+  end
+  port_yaz8(ATA_SURUCU, 0xE0)
+  port_yaz8(ATA_DURUM, 0xEC)
+  if disk_bekle(1) != 0
+    return 0
+  end
+  değişken boyut = 0
+  değişken i = 0
+  while i < 256
+    değişken w = port_oku16(ATA_VERI)
+    if i == 60
+      boyut = w
+    end
+    if i == 61
+      boyut = boyut + w * 65536
+    end
+    i = i + 1
+  end
+  return boyut
+end
+
+fn disk_komut(lba: tam, komut: tam)
+  port_yaz8(ATA_SURUCU, 0xE0 + bit_ve(sağa_kaydır(lba, 24), 15))
+  port_yaz8(ATA_SAYAC, 1)
+  port_yaz8(ATA_LBA0, bit_ve(lba, 255))
+  port_yaz8(ATA_LBA0 + 1, bit_ve(sağa_kaydır(lba, 8), 255))
+  port_yaz8(ATA_LBA0 + 2, bit_ve(sağa_kaydır(lba, 16), 255))
+  port_yaz8(ATA_DURUM, komut)
+end
+
+# 512 baytı LBA sektöründen adrese okur. 0: tamam, 1: hata.
+fn disk_oku(lba: tam, adres: tam): tam
+  if ahci_var() == 1
+    return ahci_oku(lba, adres)
+  end
+  if nvme_var() == 1
+    return nvme_oku(lba, adres)
+  end
+  if disk_var() == 0 or lba < 0 or lba > 0xFFFFFFF
+    return 1
+  end
+  if disk_hazir() != 0
+    return 1
+  end
+  disk_komut(lba, 0x20)
+  if disk_bekle(1) != 0
+    return 1
+  end
+  değişken i = 0
+  while i < 256
+    bellek_yaz16(adres + i * 2, port_oku16(ATA_VERI))
+    i = i + 1
+  end
+  return 0
+end
+
+# ATA komutu tamamlanmadan yeni bir komut (FLUSH dahil) başlatılmaz.
+fn disk_yaz_tamponlu(lba: tam, adres: tam): tam
+  if ahci_var() == 1
+    return ahci_yaz(lba, adres)
+  end
+  if nvme_var() == 1
+    return nvme_yaz(lba, adres)
+  end
+  if disk_var() == 0 or lba < 0 or lba > 0xFFFFFFF
+    return 1
+  end
+  if disk_hazir() != 0
+    return 1
+  end
+  disk_komut(lba, 0x30)
+  if disk_bekle(1) != 0
+    return 1
+  end
+  değişken i = 0
+  while i < 256
+    port_yaz16(ATA_VERI, bellek_oku16(adres + i * 2))
+    i = i + 1
+  end
+  return disk_bekle(0)
+end
+
+fn disk_esitle(): tam
+  if ahci_var() == 1 or nvme_var() == 1
+    return 0
+  end
+  if disk_bekle(0) != 0
+    return 1
+  end
+  port_yaz8(ATA_DURUM, 0xE7)
+  return disk_bekle(0)
+end
+
+fn disk_yaz(lba: tam, adres: tam): tam
+  if disk_yaz_tamponlu(lba, adres) != 0
+    return 1
+  end
+  return disk_esitle()
+end

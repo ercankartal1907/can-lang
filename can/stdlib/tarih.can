@@ -1,0 +1,144 @@
+# CAN standart kütüphanesi: tarih ve saat (UTC). simdi() Unix saniyesini verir.
+# Kullanım: içe_aktar "std/tarih.can" ; yazdır(zaman_metin(simdi()))
+içe_aktar "std/matematik.can"
+
+fn _gun_sayisi(t: tam): tam
+    döndür bolum(t, 86400)
+son
+
+# (yıl, ay, gün) hesabı: gün sayısından takvim tarihi (1970-01-01 = 0)
+fn _takvim(t: tam, parca: tam): tam
+    let z: tam = _gun_sayisi(t) + 719468
+    let era: tam = bolum(z, 146097)
+    let doe: tam = z - era * 146097
+    let yoe: tam = bolum(doe - bolum(doe, 1460) + bolum(doe, 36524) - bolum(doe, 146096), 365)
+    let y: tam = yoe + era * 400
+    let doy: tam = doe - (365 * yoe + bolum(yoe, 4) - bolum(yoe, 100))
+    let mp: tam = bolum(5 * doy + 2, 153)
+    let d: tam = doy - bolum(153 * mp + 2, 5) + 1
+    let m: tam = mp + 3
+    eğer mp >= 10
+        m = mp - 9
+    son
+    eğer m <= 2
+        y = y + 1
+    son
+    eğer parca == 0
+        döndür y
+    son
+    eğer parca == 1
+        döndür m
+    son
+    döndür d
+son
+
+fn tarih_yil(t: tam): tam
+    döndür _takvim(t, 0)
+son
+
+fn tarih_ay(t: tam): tam
+    döndür _takvim(t, 1)
+son
+
+fn tarih_gun(t: tam): tam
+    döndür _takvim(t, 2)
+son
+
+fn tarih_saat(t: tam): tam
+    döndür bolum(t % 86400, 3600)
+son
+
+fn tarih_dakika(t: tam): tam
+    döndür bolum(t % 3600, 60)
+son
+
+fn tarih_saniye(t: tam): tam
+    döndür t % 60
+son
+
+# 0 = Pazartesi ... 6 = Pazar
+fn hafta_gunu(t: tam): tam
+    döndür (_gun_sayisi(t) + 3) % 7
+son
+
+fn hafta_gunu_adi(t: tam): metin
+    let adlar: liste[metin] = ["Pazartesi", "Salı", "Çarşamba", "Perşembe", "Cuma", "Cumartesi", "Pazar"]
+    döndür adlar[hafta_gunu(t)]
+son
+
+fn ay_adi(ay: tam): metin
+    let adlar: liste[metin] = ["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"]
+    eğer ay < 1
+        döndür "?"
+    son
+    eğer ay > 12
+        döndür "?"
+    son
+    döndür adlar[ay - 1]
+son
+
+fn artik_yil_mi(yil: tam): mantıksal
+    eğer yil % 400 == 0
+        döndür doğru
+    son
+    eğer yil % 100 == 0
+        döndür yanlış
+    son
+    döndür yil % 4 == 0
+son
+
+fn ayin_gun_sayisi(yil: tam, ay: tam): tam
+    let gunler: liste[tam] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    eğer ay == 2
+        eğer artik_yil_mi(yil)
+            döndür 29
+        son
+    son
+    eğer ay < 1
+        döndür 0
+    son
+    eğer ay > 12
+        döndür 0
+    son
+    döndür gunler[ay - 1]
+son
+
+fn _iki(n: tam): metin
+    eğer n < 10
+        döndür "0" + metin_yap(n)
+    son
+    döndür metin_yap(n)
+son
+
+# "2026-12-12"
+fn tarih_metin(t: tam): metin
+    döndür metin_yap(tarih_yil(t)) + "-" + _iki(tarih_ay(t)) + "-" + _iki(tarih_gun(t))
+son
+
+# "15:30:05"
+fn saat_metin(t: tam): metin
+    döndür _iki(tarih_saat(t)) + ":" + _iki(tarih_dakika(t)) + ":" + _iki(tarih_saniye(t))
+son
+
+# "2026-12-12 15:30:05" (UTC)
+fn zaman_metin(t: tam): metin
+    döndür tarih_metin(t) + " " + saat_metin(t)
+son
+
+# yıl, ay, gün, saat, dakika, saniye -> Unix saniyesi (UTC)
+fn zaman_yap(yil: tam, ay: tam, gun: tam, saat: tam, dakika: tam, saniye: tam): tam
+    let y: tam = yil
+    eğer ay <= 2
+        y = y - 1
+    son
+    let era: tam = bolum(y, 400)
+    let yoe: tam = y - era * 400
+    let m: tam = ay - 3
+    eğer ay <= 2
+        m = ay + 9
+    son
+    let doy: tam = bolum(153 * m + 2, 5) + gun - 1
+    let doe: tam = yoe * 365 + bolum(yoe, 4) - bolum(yoe, 100) + doy
+    let gunler: tam = era * 146097 + doe - 719468
+    döndür gunler * 86400 + saat * 3600 + dakika * 60 + saniye
+son

@@ -1,0 +1,126 @@
+# CAN standart kütüphanesi: CSV (virgülle ayrılmış metin)
+# Kullanım: içe_aktar "std/csv.can"
+# Tırnaklı alanlar ("a,b") ve çift tırnak kaçışı ("") desteklenir.
+içe_aktar "std/metin.can"
+
+# Tek satırı alanlara böler: csv_satir("a,\"b,c\",d", ",") -> ["a", "b,c", "d"]
+fn csv_satir(s: metin, ayrac: metin): liste[metin]
+    let r: liste[metin] = liste_yap(0, "")
+    let alan: metin = ""
+    let tirnakta: mantıksal = yanlış
+    let i: tam = 0
+    iken i < uzunluk(s)
+        let c: metin = s[i]
+        eğer tirnakta
+            eğer c == "\""
+                eğer i + 1 < uzunluk(s)
+                    eğer s[i + 1] == "\""
+                        alan = alan + "\""
+                        i = i + 1
+                    değilse
+                        tirnakta = yanlış
+                    son
+                değilse
+                    tirnakta = yanlış
+                son
+            değilse
+                alan = alan + c
+            son
+        değilse
+            eğer c == "\""
+                tirnakta = doğru
+            değilse
+                eğer c == ayrac
+                    r = liste_ekle(r, alan)
+                    alan = ""
+                değilse
+                    alan = alan + c
+                son
+            son
+        son
+        i = i + 1
+    son
+    r = liste_ekle(r, alan)
+    döndür r
+son
+
+# Metni satırlara böler (\r\n ve \n); boş son satır atılır
+fn csv_satirlar(s: metin): liste[metin]
+    let r: liste[metin] = liste_yap(0, "")
+    let satir: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(s)
+        let c: metin = s[i]
+        eğer c == "\n"
+            r = liste_ekle(r, satir)
+            satir = ""
+        değilse
+            eğer c != "\r"
+                satir = satir + c
+            son
+        son
+        i = i + 1
+    son
+    eğer uzunluk(satir) > 0
+        r = liste_ekle(r, satir)
+    son
+    döndür r
+son
+
+# Bir satırın n. alanı (0'dan); yoksa ""
+fn csv_alan(satir: metin, n: tam, ayrac: metin): metin
+    let a: liste[metin] = csv_satir(satir, ayrac)
+    eğer n < 0 or n >= uzunluk(a)
+        döndür ""
+    son
+    döndür a[n]
+son
+
+# Gerekirse alanı tırnaklar
+fn csv_alan_yaz(alan: metin, ayrac: metin): metin
+    let gerek: mantıksal = yanlış
+    let i: tam = 0
+    iken i < uzunluk(alan)
+        let c: metin = alan[i]
+        eğer c == ayrac or c == "\"" or c == "\n"
+            gerek = doğru
+        son
+        i = i + 1
+    son
+    eğer gerek
+        döndür "\"" + degistir(alan, "\"", "\"\"") + "\""
+    son
+    döndür alan
+son
+
+# Alan listesini tek CSV satırına çevirir
+fn csv_satir_yaz(alanlar: liste[metin], ayrac: metin): metin
+    let r: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(alanlar)
+        eğer i > 0
+            r = r + ayrac
+        son
+        r = r + csv_alan_yaz(alanlar[i], ayrac)
+        i = i + 1
+    son
+    döndür r
+son
+
+# Bir sütundaki tam sayıları toplar (ilk satır başlıksa atla = doğru)
+fn csv_sutun_topla(s: metin, sutun: tam, ayrac: metin, basliksiz: mantıksal): tam
+    let satirlar: liste[metin] = csv_satirlar(s)
+    let t: tam = 0
+    let i: tam = 0
+    eğer basliksiz
+        i = 1
+    son
+    iken i < uzunluk(satirlar)
+        let v = tam_dene(csv_alan(satirlar[i], sutun, ayrac))
+        eğer başarılı(v)
+            t = t + değer(v)
+        son
+        i = i + 1
+    son
+    döndür t
+son

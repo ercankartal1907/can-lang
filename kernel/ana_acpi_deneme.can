@@ -1,0 +1,11 @@
+içe_aktar "konsol.can"
+içe_aktar "acpi.can"
+
+seri_hazirla()
+konsol_yaz("rsdp " + metin_yap(acpi_rsdp_bul()) + "\n")
+değişken f = acpi_fadt_bul()
+konsol_yaz("fadt " + metin_yap(f) + " s5 " + metin_yap(acpi_s5(f)) + "\n")
+acpi_yeniden()
+konsol_yaz("yeniden-dondu\n")
+acpi_kapat()
+konsol_yaz("kapat-dondu\n")

@@ -148,8 +148,8 @@ class LowerRejectTests(unittest.TestCase):
 
     def test_unsupported_type_list(self):
         from can.errors import CANError
-        with self.assertRaises(CANError):  # nested list types are a syntax error
-            lower_source("fn f(s: liste[liste[tam]]): int\n return 1\nend\n")
+        with self.assertRaises(CANError):  # the inner list needs its own element type
+            lower_source("fn f(s: liste[liste]): int\n return 1\nend\n")
 
     def test_top_level_return_rejected(self):
         self.assertLowerError("let x = 1\ndöndür x\n", "")

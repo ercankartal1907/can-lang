@@ -1,0 +1,37 @@
+# WASM arka ucu: sonuç değerleri doğrusal bellekte tutulur (docs/decisions/0030-wasm-maps-results.md).
+fonksiyon kalan(a: tam, b: tam): sonuç[tam]
+    eğer b == 0
+        döndür hata("sıfıra bölme")
+    son
+    döndür tamam(a % b)
+son
+
+fonksiyon yaşa_çevir(yazı: metin): sonuç[tam]
+    değişken r = tam_dene(yazı)
+    eğer değil başarılı(r)
+        döndür hata("yaş bir sayı olmalı: " + yazı)
+    son
+    eğer değer(r) < 0
+        döndür hata("yaş negatif olamaz")
+    son
+    döndür r
+son
+
+fonksiyon bildir(r: sonuç[tam])
+    eğer başarılı(r)
+        yazdır(değer(r))
+    değilse
+        yazdır(hata_metni(r))
+    son
+son
+
+bildir(kalan(10, 2))
+bildir(kalan(1, 0))
+bildir(yaşa_çevir("30"))
+bildir(yaşa_çevir("otuz"))
+bildir(yaşa_çevir("-4"))
+yazdır(tam_dene("42"))
+yazdır(ondalık_dene("2.5e1"))
+yazdır(tam_dene("abc"))
+yazdır(tam_dene("7") == tam_dene("7"))
+yazdır(tamam("metin"))

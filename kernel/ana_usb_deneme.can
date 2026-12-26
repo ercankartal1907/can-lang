@@ -1,0 +1,26 @@
+# USB sürücüsü deneme çekirdeği (tests/test_usb_host.py): xHCI'yı başlatır, rapor edilen tarama kodlarını seri porta basar.
+içe_aktar "konsol.can"
+içe_aktar "usb.can"
+
+seri_hazirla()
+klavye_kuyruk_sifirla()
+değişken durum = usb_hazirla()
+konsol_yaz("usb " + metin_yap(durum) + " " + usb_ozet() + "\n")
+değişken tur = 0
+while tur < 400
+  usb_yokla()
+  değişken b = bellek_oku32(KUYRUK_BAS)
+  while b != bellek_oku32(KUYRUK_SON)
+    konsol_yaz("k" + metin_yap(bellek_oku8(KUYRUK + bit_ve(b, 255))) + "\n")
+    b = b + 1
+    bellek_yaz32(KUYRUK_BAS, b)
+  end
+  değişken fb = bellek_oku32(FARE_HALKA_BAS)
+  while fb != bellek_oku32(FARE_HALKA_SON)
+    konsol_yaz("m" + metin_yap(bellek_oku8(FARE_HALKA + bit_ve(fb, 255))) + "\n")
+    fb = fb + 1
+    bellek_yaz32(FARE_HALKA_BAS, fb)
+  end
+  tur = tur + 1
+end
+konsol_yaz("bitti\n")

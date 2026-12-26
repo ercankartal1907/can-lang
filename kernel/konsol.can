@@ -1,0 +1,139 @@
+# Ortak konsol: seri çıkış ve ekran birlikte; klavyeden satır okuma (yankı ve geri silme ile).
+içe_aktar "seri.can"
+içe_aktar "ekran.can"
+içe_aktar "klavye.can"
+
+fn konsol_harf(c: tam)
+  seri_harf(c)
+  ekran_harf(c)
+end
+
+fn konsol_yaz(s: metin)
+  seri_yaz(s)
+  ekran_yaz(s)
+end
+
+# Satır arabelleği ham bellekte durur (metin türünde alt-metin işlevi yok): 0x1000'den 200 bayt.
+let SATIR_ARABELLEK = 0x1000
+let SATIR_EN_FAZLA = 200
+
+# Komut geçmişi (0.108.0): son 16 satır, her biri [uzunluk 4][200 bayt] = 256 bayt, halka biçiminde.
+let GECMIS = 0x9B8000
+let GECMIS_SAYI = 0x9B7FF0
+let GECMIS_EN_FAZLA = 16
+
+fn gecmis_satir(k: tam): tam
+  return GECMIS + (k % GECMIS_EN_FAZLA) * 256
+end
+
+fn gecmise_ekle(n: tam)
+  değişken say = bellek_oku32(GECMIS_SAYI)
+  değişken g = gecmis_satir(say)
+  bellek_yaz32(g, n)
+  değişken i = 0
+  while i < n
+    bellek_yaz8(g + 4 + i, bellek_oku8(SATIR_ARABELLEK + i))
+    i = i + 1
+  end
+  bellek_yaz32(GECMIS_SAYI, say + 1)
+end
+
+# Ekrandaki satırı (n karakter) siler ve k. geçmiş satırını yazar; yeni uzunluğu döndürür.
+fn gecmisten_al(n: tam, k: tam): tam
+  değişken i = 0
+  while i < n
+    değişken ob = bellek_oku8(SATIR_ARABELLEK + i)
+    if ob < 0x80 or ob >= 0xC0
+      konsol_harf(8)
+    end
+    i = i + 1
+  end
+  değişken m = 0
+  if k >= 0
+    değişken g = gecmis_satir(k)
+    m = bellek_oku32(g)
+    değişken j = 0
+    while j < m
+      bellek_yaz8(SATIR_ARABELLEK + j, bellek_oku8(g + 4 + j))
+      konsol_harf(bellek_oku8(g + 4 + j))
+      j = j + 1
+    end
+  end
+  return m
+end
+
+# Enter'a kadar yazılanı döndürür. Geri silme son karakteri siler; her şey yankılanır. Yukarı / aşağı oklar
+# önceki satırları getirir.
+# Tab tamamlama (2.1.0, karar 0080): kabuk TAB_ISTE'yi 1 yapınca Tab satır okumayı keser (TAB_ISTE 2, TAB_N satır uzunluğu);
+# kabuk satırı tamamlayıp konsol_satir_oku_n(n) ile okumaya devam eder.
+let TAB_ISTE = 0x6B0
+let TAB_N = 0x6B4
+
+fn konsol_satir_oku(): metin
+  return konsol_satir_oku_n(0)
+end
+
+fn konsol_satir_oku_n(n0: tam): metin
+  değişken n = n0
+  değişken say = bellek_oku32(GECMIS_SAYI)
+  değişken sira = say
+  değişken en_eski = 0
+  if say > GECMIS_EN_FAZLA
+    en_eski = say - GECMIS_EN_FAZLA
+  end
+  değişken c = klavye_tus_oku()
+  while c != 10 and not (c == 9 and bellek_oku32(TAB_ISTE) == 1)
+    if c == TUS_YUKARI
+      if sira > en_eski
+        sira = sira - 1
+        n = gecmisten_al(n, sira)
+      end
+    değilse
+      if c == TUS_ASAGI
+        if sira < say
+          sira = sira + 1
+          if sira == say
+            n = gecmisten_al(n, 0 - 1)
+          değilse
+            n = gecmisten_al(n, sira)
+          end
+        end
+      değilse
+        if c == 8
+          if n > 0
+            n = n - 1
+            if n > 0 and bellek_oku8(SATIR_ARABELLEK + n) >= 0x80 and bellek_oku8(SATIR_ARABELLEK + n) < 0xC0
+              n = n - 1
+            end
+            konsol_harf(8)
+          end
+        değilse
+          if c >= 0x300 and c < 0x30C and n + 2 <= SATIR_EN_FAZLA
+            değişken ti = c - 0x300
+            bellek_yaz8(SATIR_ARABELLEK + n, tr_bayt(ti, 0))
+            bellek_yaz8(SATIR_ARABELLEK + n + 1, tr_bayt(ti, 1))
+            n = n + 2
+            konsol_harf(tr_bayt(ti, 0))
+            konsol_harf(tr_bayt(ti, 1))
+          end
+          if c >= 32 and c < 127 and n < SATIR_EN_FAZLA
+            bellek_yaz8(SATIR_ARABELLEK + n, c)
+            n = n + 1
+            konsol_harf(c)
+          end
+        end
+      end
+    end
+    c = klavye_tus_oku()
+  end
+  if c == 9
+    bellek_yaz32(TAB_N, n)
+    bellek_yaz32(TAB_ISTE, 2)
+    return bellek_metin(SATIR_ARABELLEK, n)
+  end
+  konsol_harf(10)
+  if n > 0
+    gecmise_ekle(n)
+  end
+  return bellek_metin(SATIR_ARABELLEK, n)
+end

@@ -243,6 +243,169 @@ yazdır(y)
 
 Hatayı düzeltmek için: satırı oku, ad yazımını ve türleri kontrol et, gerekiyorsa `tam_sayı` ya da `metin_yap` gibi açık dönüşüm ekle.
 
+## 11. Kayıtlar
+
+Birbirine ait değerleri tek bir türde toplamak için `kayıt` kullan. Alanlar tek tek, `ad: tür` biçiminde yazılır. Kaydı kayıt adıyla, alanları sırayla vererek yaparsın; bir alanı nokta ile okur ve yine nokta ile değiştirirsin. Kayıtlar listeler gibi değer olarak davranır: kopyayı değiştirmek aslını değiştirmez.
+
+```can
+kayıt Nokta
+    x: tam
+    y: tam
+son
+değişken p = Nokta(3, 4)
+değişken q = p
+q.x = 10
+yazdır(p.x)
+yazdır(q.x)
+yazdır(q)
+```
+
+```text
+3
+10
+Nokta(x: 10, y: 4)
+```
+
+Alan türü `tam`, `ondalık`, `mantıksal`, `metin`, bunların `liste[...]` hâli ya da dosyada daha önce tanımlanmış başka bir kayıt olabilir. Kayıt listesi (`liste[Nokta]`) henüz yok. Ayrıntılar: `docs/decisions/0019-records.md`.
+
+## 12. Hata değerleri
+
+Bir iş başarısız olabiliyorsa programı durdurmak yerine `sonuç[T]` döndür. `tamam(x)` başarılı, `hata("neden")` başarısız bir sonuç yapar; `başarılı(r)` bakar, `değer(r)` değeri, `hata_metni(r)` nedeni verir. `tam_dene("12")` ve `ondalık_dene("1.5")` metni sayıya çevirmeyi dener, olmazsa program durmaz, başarısız sonuç döner.
+
+```can
+fonksiyon ters(x: ondalık): sonuç[ondalık]
+    eğer x == 0.0
+        döndür hata("sıfıra bölme")
+    son
+    döndür tamam(1.0 / x)
+son
+yazdır(ters(4.0))
+yazdır(ters(0.0))
+yazdır(tam_dene("abc"))
+```
+
+```text
+tamam(0.25)
+hata('sıfıra bölme')
+hata('Tam sayıya dönüştürülemedi.')
+```
+
+`değer` başarısız bir sonuca uygulanırsa program durur; önce `başarılı` ile bak. `hata(...)` türünü bulunduğu yerden alır: `döndür`, türü yazılmış bir `değişken`, atama ya da bir fonksiyonun argümanı. Ayrıntılar: `docs/decisions/0020-result-values.md`.
+
+## 13. Sabit genişlikli tam sayılar ve baytlar
+
+`tam` her zaman 64 bit işaretlidir. Tam genişlik gerektiğinde `u8`, `u16`, `u32` (işaretsiz) ve `i8`, `i16`, `i32` (işaretli) kullan; bayt dizisi `liste[u8]`dir. `u8(x)` dönüştürür ve sığmıyorsa program durur; `tam_sayı(x)` geri `tam` yapar. Türler asla kendiliğinden karışmaz, toplama, çıkarma, çarpma ve `%` aynı genişlikte olmalı, sonuç sığmazsa program durur. Bit işlemleri işlev olarak gelir: `bit_ve`, `bit_veya`, `bit_özel`, `bit_değil`, `sola_kaydır`, `sağa_kaydır`.
+
+```can
+değişken a: u8 = u8(200)
+yazdır(bit_ve(a, u8(15)))
+yazdır(sola_kaydır(a, 1))
+yazdır(tam_sayı(a) * 1000)
+yazdır(tür(a))
+```
+
+```text
+8
+144
+200000
+u8
+```
+
+`200 + 100` gibi bir toplam `u8` içinde sığmaz ve program durur; kaydırmada taşan bitler ise düşer. Ayrıntılar: `docs/decisions/0021-fixed-width-integers.md`.
+
+## 14. Kayıt listeleri ve iç içe listeler
+
+Bir listenin elemanı kayıt ya da başka bir liste olabilir: `liste[Nokta]`, `liste[liste[tam]]`. Bir listedeki bütün elemanlar aynı türde olmalı, iç listenin türü yazılmalıdır (`liste[liste]` olmaz). `l[i] = v` yeni bir liste üretir; `l[i][j] = v` henüz yok, iç değeri hazırlayıp `l[i] = ...` yaz.
+
+```can
+kayıt Nokta
+    x: tam
+    y: tam
+son
+değişken ps: liste[Nokta] = [Nokta(1, 2), Nokta(3, 4)]
+değişken m: liste[liste[tam]] = [[1, 2], [3]]
+ps[0] = Nokta(9, 9)
+yazdır(ps)
+yazdır(m[0][1])
+```
+
+```text
+[Nokta(x: 9, y: 9), Nokta(x: 3, y: 4)]
+2
+```
+
+Ayrıntılar: `docs/decisions/0022-lists-of-records-and-nested-lists.md`.
+
+## 15. Sözlükler
+
+`sözlük[K, V]` bir anahtardan değere giden tablodur. Anahtar `tam` ya da `metin`, değer sayı, metin, liste, kayıt ya da başka bir sözlük olabilir. `d[k]` okur (anahtar yoksa program durur), `d[k] = v` yeni bir sözlük üretir. `anahtar_var(d, k)`, `anahtarlar(d)`, `değerler(d)`, `anahtar_sil(d, k)` ve `uzunluk(d)` vardır. Boş sözlük `{}` türünü bulunduğu yerden alır, bu yüzden türü yazılmış bir `değişken` ya da `döndür` içinde kullan.
+
+```can
+değişken yaş: sözlük[metin, tam] = {"ali": 30, "ece": 25}
+yaş["can"] = 7
+yazdır(yaş)
+yazdır(anahtar_var(yaş, "ece"))
+yazdır(anahtarlar(yaş))
+```
+
+```text
+{'ali': 30, 'ece': 25, 'can': 7}
+True
+['ali', 'ece', 'can']
+```
+
+Sözlükler liste gibi değerdir: `b = a` kopyalar, `==` sıraya bakmaz. Ayrıntılar: `docs/decisions/0023-maps.md`.
+
+## 16. Modüller
+
+`içe_aktar "geo.can"` başka bir dosyanın işlevlerini, kayıtlarını ve sabitlerini getirir. Sabit, değeri bir sabit değer (sayı, metin, mantıksal, ya da bunlardan oluşan liste/sözlük) olan üst düzey `değişken`dir. Kütüphane dosyasında başka üst düzey kod olamaz. Adı `_` ile başlayan her şey o dosyaya özeldir; başka bir dosya o adı hiç kullanamaz. Aynı ad iki dosyada tanımlanamaz.
+
+```text
+# geo.can
+kayıt Nokta
+    x: tam
+    y: tam
+son
+fonksiyon _kare(n: tam): tam
+    döndür n * n
+son
+fonksiyon uzaklık_kare(a: Nokta, b: Nokta): tam
+    döndür _kare(a.x - b.x) + _kare(a.y - b.y)
+son
+
+# main.can
+içe_aktar "geo.can"
+yazdır(uzaklık_kare(Nokta(0, 0), Nokta(3, 4)))
+```
+
+Çıktı `25`. Kütüphane işlevleri kütüphane sabitlerini okuyamaz; sabitler ana programın kullanımı içindir. Ayrıntılar: `docs/decisions/0024-modules.md`, çalışan örnek: `examples/acceptance/moduller/`.
+
+## 17. WASM motoru
+
+Sayısal programlar WebAssembly'ye derlenip `node` ile çalışabilir: `python -m can program.can --engine wasm`.
+
+```can
+fonksiyon kare_topla(n: tam): tam
+  değişken s: tam = 0
+  değişken i: tam = 1
+  while i <= n
+    s = s + i * i
+    i = i + 1
+  son
+  return s
+son
+
+yazdır(kare_topla(10))
+yazdır(2.5 * 4.0)
+```
+
+```text
+385
+10.0
+```
+
+Desteklenen: `tam`, `ondalık`, `mantıksal`, sabit genişlikli tam sayılar, bunların listeleri (doğrusal bellekte; `l[i]`, `l[i] = v`, `uzunluk`), metin (`+`, `uzunluk`, karşılaştırmalar, `yazdır`, `metin[i]`, `içerir`, `başlar`, `biter`, `kırp`, `büyük_harf`, `küçük_harf`, sayıdan ve metinden dönüşümler: `metin_yap`, `tam_sayı`, `ondalık_sayı`), kayıtlar (alan okuma/yazma, iç içe, kayıt listeleri), iç içe listeler, döngü, koşul, fonksiyon çağrısı, `yazdır`. Sözlük ve sonuç da çalışır. Kayıt/liste/sözlük karşılaştırması, kapanışlar, liste/kayıt/sözlük için `metin_yap` ve dosya/girdi henüz yok; bunlar `--engine wasm` ile açık bir hatayla reddedilir. Taşma ve sıfıra bölme hataları VM'deki iletilerle aynıdır.
+
 ## Hazır uygulamalar
 
 `examples/uygulamalar/` klasöründe gerçek işler yapan dört küçük program var; her biri testte çalıştırılıyor:
@@ -253,6 +416,7 @@ Hatayı düzeltmek için: satırı oku, ad yazımını ve türleri kontrol et, g
 - `not_defteri.can`: bir notu dosyaya yazar ve geri okur (`--allow filesystem.read,filesystem.write`)
 - `fibonacci_say.can`: istenen sayıda Fibonacci sayısı yazar (`--allow console.read,console.write`, girdi: `8`)
 - `not_derecesi.can`: bir puanı harf notuna çevirir (`--allow console.read,console.write`, girdi: `85`)
+- `carpim_tablosu.can`: girdiğin sayının 1'den 10'a çarpım tablosunu yazar (`--allow console.read,console.write`, girdi: `7`)
 - `eposta_kontrol.can`: girilen metnin bir e-posta biçimi gibi görünüp görünmediğini kontrol eder (`--allow console.read,console.write`, girdi: `  ali@ornek.com  `)
 - `harf_say.can`: bir kelimede belirli bir harfin kaç kez geçtiğini sayar (`--allow console.read,console.write`, girdi: `a`, `kalem`)
 - `sifre_kontrol.can`: parolanın en az 8 karakter olup olmadığını söyler (`--allow console.read,console.write`, girdi: `abc`)

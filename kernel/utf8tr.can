@@ -1,0 +1,97 @@
+# Türkçe harflerin UTF-8 karşılıkları ve ekran hücre kodları (2.15.0, karar 0122). Dizin 0..11: ç Ç ö Ö ü Ü ğ Ğ ı İ ş Ş.
+# Ekran hücresine CP857 kodu yazılır; yazı tipi (gui_font_tr) ı İ ğ Ğ ş Ş harflerini çizer. Klavye 0x300 + dizin döndürür.
+fn tr_bayt(i: tam, k: tam): tam
+  if k == 0
+    if i < 6
+      return 0xC3
+    end
+    if i < 10
+      return 0xC4
+    end
+    return 0xC5
+  end
+  if i == 0
+    return 0xA7
+  end
+  if i == 1
+    return 0x87
+  end
+  if i == 2
+    return 0xB6
+  end
+  if i == 3
+    return 0x96
+  end
+  if i == 4
+    return 0xBC
+  end
+  if i == 5
+    return 0x9C
+  end
+  if i == 6
+    return 0x9F
+  end
+  if i == 7
+    return 0x9E
+  end
+  if i == 8
+    return 0xB1
+  end
+  if i == 9
+    return 0xB0
+  end
+  if i == 10
+    return 0x9F
+  end
+  return 0x9E
+end
+
+# Hücre (CP857) kodu: dizin 0..11 için.
+fn tr_hucre_kodu(i: tam): tam
+  if i == 0
+    return 0x87
+  end
+  if i == 1
+    return 0x80
+  end
+  if i == 2
+    return 0x94
+  end
+  if i == 3
+    return 0x99
+  end
+  if i == 4
+    return 0x81
+  end
+  if i == 5
+    return 0x9A
+  end
+  if i == 6
+    return 0xA7
+  end
+  if i == 7
+    return 0xA6
+  end
+  if i == 8
+    return 0x8D
+  end
+  if i == 9
+    return 0x98
+  end
+  if i == 10
+    return 0x9F
+  end
+  return 0x9E
+end
+
+# (öncü, dvm) baytlarından hücre kodu; tanınmazsa 0.
+fn tr_hucre(oncu: tam, dvm: tam): tam
+  değişken i = 0
+  while i < 12
+    if tr_bayt(i, 0) == oncu and tr_bayt(i, 1) == dvm
+      return tr_hucre_kodu(i)
+    end
+    i = i + 1
+  end
+  return 0
+end

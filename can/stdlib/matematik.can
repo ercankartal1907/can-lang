@@ -1,0 +1,206 @@
+# CAN standart kütüphanesi: matematik
+# Kullanım: içe_aktar "std/matematik.can"
+
+fn mutlak(x: tam): tam
+    eğer x < 0
+        döndür 0 - x
+    son
+    döndür x
+son
+
+fn en_az(a: tam, b: tam): tam
+    eğer a < b
+        döndür a
+    son
+    döndür b
+son
+
+fn en_cok(a: tam, b: tam): tam
+    eğer a > b
+        döndür a
+    son
+    döndür b
+son
+
+fn sinirla(x: tam, alt: tam, ust: tam): tam
+    eğer x < alt
+        döndür alt
+    son
+    eğer x > ust
+        döndür ust
+    son
+    döndür x
+son
+
+fn kare(x: tam): tam
+    döndür x * x
+son
+
+fn kuvvet(taban: tam, us: tam): tam
+    let sonuc: tam = 1
+    let i: tam = 0
+    iken i < us
+        sonuc = sonuc * taban
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+fn faktoriyel(n: tam): tam
+    let sonuc: tam = 1
+    let i: tam = 2
+    iken i <= n
+        sonuc = sonuc * i
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+fn ebob(a: tam, b: tam): tam
+    let x: tam = mutlak(a)
+    let y: tam = mutlak(b)
+    iken y != 0
+        let t: tam = x % y
+        x = y
+        y = t
+    son
+    döndür x
+son
+
+fn ekok(a: tam, b: tam): tam
+    eğer a == 0
+        döndür 0
+    son
+    eğer b == 0
+        döndür 0
+    son
+    döndür bolum(mutlak(a), ebob(a, b)) * mutlak(b)
+son
+
+# tam sayı bölmesi: a // b (b > 0; a eksi olabilir, sonuç aşağı yuvarlanır). Hızlıdır (ikili bölme).
+fn bolum(a: tam, b: tam): tam
+    eğer b <= 0
+        döndür 0
+    son
+    eğer a < 0
+        döndür 0 - bolum(0 - a - 1, b) - 1
+    son
+    let kat: tam = b
+    let say: tam = 1
+    iken kat * 2 <= a
+        kat = kat * 2
+        say = say * 2
+    son
+    let q: tam = 0
+    let kalan: tam = a
+    iken say > 0
+        eğer kalan >= kat
+            kalan = kalan - kat
+            q = q + say
+        son
+        kat = sağa_kaydır(kat, 1)
+        say = sağa_kaydır(say, 1)
+    son
+    döndür q
+son
+
+fn asal_mi(n: tam): mantıksal
+    eğer n < 2
+        döndür yanlış
+    son
+    let i: tam = 2
+    iken i * i <= n
+        eğer n % i == 0
+            döndür yanlış
+        son
+        i = i + 1
+    son
+    döndür doğru
+son
+
+fn fibonacci(n: tam): tam
+    let a: tam = 0
+    let b: tam = 1
+    let i: tam = 0
+    iken i < n
+        let t: tam = a + b
+        a = b
+        b = t
+        i = i + 1
+    son
+    döndür a
+son
+
+# tam karekökün tabanı: karekok(17) == 4
+fn karekok(n: tam): tam
+    eğer n < 2
+        döndür n
+    son
+    let r: tam = 1
+    iken (r + 1) * (r + 1) <= n
+        r = r + 1
+    son
+    döndür r
+son
+
+fn basamak_say(n: tam): tam
+    let x: tam = mutlak(n)
+    let say: tam = 1
+    iken x >= 10
+        x = bolum(x, 10)
+        say = say + 1
+    son
+    döndür say
+son
+
+fn basamak_toplami(n: tam): tam
+    let x: tam = mutlak(n)
+    let t: tam = 0
+    iken x > 0
+        t = t + x % 10
+        x = bolum(x, 10)
+    son
+    döndür t
+son
+
+fn sayi_ters(n: tam): tam
+    let x: tam = mutlak(n)
+    let r: tam = 0
+    iken x > 0
+        r = r * 10 + x % 10
+        x = bolum(x, 10)
+    son
+    döndür r
+son
+
+fn cift_mi(n: tam): mantıksal
+    döndür n % 2 == 0
+son
+
+fn tek_mi(n: tam): mantıksal
+    döndür n % 2 != 0
+son
+
+fn ondalik_mutlak(x: ondalık): ondalık
+    eğer x < 0.0
+        döndür 0.0 - x
+    son
+    döndür x
+son
+
+# Newton yöntemiyle ondalık karekök
+fn ondalik_karekok(x: ondalık): ondalık
+    eğer x <= 0.0
+        döndür 0.0
+    son
+    let g: ondalık = x
+    eğer g < 1.0
+        g = 1.0
+    son
+    let i: tam = 0
+    iken i < 40
+        g = (g + x / g) / 2.0
+        i = i + 1
+    son
+    döndür g
+son

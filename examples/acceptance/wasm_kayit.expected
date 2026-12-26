@@ -1,0 +1,5 @@
+Kutu(ad: 'kutu', sol: Nokta(x: 0, y: 0), sag: Nokta(x: 3, y: 4))
+Kutu(ad: 'kutu', sol: Nokta(x: 0, y: 0), sag: Nokta(x: 4, y: 5))
+12
+20
+[Nokta(x: 9, y: 9), Nokta(x: 3, y: 4)]

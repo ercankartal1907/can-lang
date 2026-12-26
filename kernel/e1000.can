@@ -1,0 +1,204 @@
+# CAN OS Intel e1000 ağ kartı (2.10.0, karar 0110): 82540/82545/82574 ailesi ("e1000", QEMU'da `-nic user,model=e1000`), yoklamalı, kesmesiz.
+# ag.can önce NE2000'e bakar, yoksa buna düşer; ağ yığını (ARP, ICMP, UDP, DNS, DHCP, TCP) aynı kalır. Gerçek donanımda denenmedi;
+# yalnız Unicorn'da sahte bir e1000 ile sınandı (tests/test_e1000.py).
+içe_aktar "usb.can"
+
+let EB_DUR = 0x9A1800
+let EB_BAR = 0x9A1804
+let EB_RXI = 0x9A1808
+let EB_TXI = 0x9A180C
+let EB_ETKIN = 0x9A1810
+let EB_RX = 0x19EA000
+let EB_TX = 0x19EB000
+let EB_GON = 0x19EC000
+let EB_AL = 0x19EE000
+let EB_N = 8
+
+# Desteklenen Intel e1000 kimlikleri (satıcı 8086): 100E, 100F, 1004, 1010, 1011, 1015, 1019, 101E, 10D3, 10F5, 1503
+fn e1000_kimlik_mi(v: tam): mantıksal
+  if bit_ve(v, 0xFFFF) != 0x8086
+    return false
+  end
+  değişken d = sağa_kaydır(v, 16)
+  if d == 0x100E or d == 0x100F or d == 0x1004 or d == 0x1010 or d == 0x1011 or d == 0x1015 or d == 0x1019
+    return true
+  end
+  if d == 0x101E or d == 0x10D3 or d == 0x10F5 or d == 0x1503
+    return true
+  end
+  return false
+end
+
+# Ethernet sınıfı (02/00) Intel e1000 kartını yol 0..255 üzerinde bulur (köprüleri izlemez: kök yol ve ilk 8 yol); konum+1 ya da 0.
+fn e1000_pci_bul(): tam
+  if pci_var() == 0
+    return 0
+  end
+  değişken bus = 0
+  while bus < 8
+    değişken ay = 0
+    while ay < 32
+      değişken v = pci_oku(bus, ay, 0, 0)
+      if bit_ve(v, 0xFFFF) != 0xFFFF
+        değişken tur = sağa_kaydır(pci_oku(bus, ay, 0, 12), 16)
+        değişken nf = 1
+        if bit_ve(tur, 0x80) != 0
+          nf = 8
+        end
+        değişken isl = 0
+        while isl < nf
+          değişken kv = pci_oku(bus, ay, isl, 0)
+          if e1000_kimlik_mi(kv) and sağa_kaydır(pci_oku(bus, ay, isl, 8), 16) == 0x0200
+            return sola_kaydır(bus, 16) + sola_kaydır(ay, 8) + isl + 1
+          end
+          isl = isl + 1
+        end
+      end
+      ay = ay + 1
+    end
+    bus = bus + 1
+  end
+  return 0
+end
+
+# Kartı kurar ve MAC adresini AG_MAC'a (mac_hedef) yazar. 0: tamam, 1: kart yok ya da hata.
+fn e1000_hazirla(mac_hedef: tam): tam
+  if bellek_oku32(EB_DUR) == 1
+    return 0
+  end
+  if bellek_oku32(EB_DUR) == 2
+    return 1
+  end
+  bellek_yaz32(EB_DUR, 2)
+  değişken bul = e1000_pci_bul()
+  if bul == 0
+    return 1
+  end
+  değişken bus = sağa_kaydır(bul - 1, 16)
+  değişken ay = bit_ve(sağa_kaydır(bul - 1, 8), 255)
+  değişken fk = bit_ve(bul - 1, 255)
+  değişken bar = bit_ve(pci_oku(bus, ay, fk, 0x10), 0xFFFFFFF0)
+  if bar == 0
+    return 1
+  end
+  pci_yaz(bus, ay, fk, 4, bit_veya(pci_oku(bus, ay, fk, 4), 7))
+  bellek_yaz32(EB_BAR, bar)
+  # sıfırla
+  bellek_yaz32(bar + 0xD8, 0xFFFFFFFF)
+  bellek_yaz32(bar, bit_veya(bellek_oku32(bar), 0x4000000))
+  değişken n = 0
+  while bit_ve(bellek_oku32(bar), 0x4000000) != 0 and n < 20000
+    usb_bekle(200)
+    n = n + 1
+  end
+  if bit_ve(bellek_oku32(bar), 0x4000000) != 0
+    return 1
+  end
+  bellek_yaz32(bar + 0xD8, 0xFFFFFFFF)
+  bellek_yaz32(bar, bit_veya(bellek_oku32(bar), 0x60))
+  # MAC (RAL0/RAH0 EEPROM'dan yüklenmiş olur)
+  değişken ral = bellek_oku32(bar + 0x5400)
+  değişken rah = bellek_oku32(bar + 0x5404)
+  değişken k = 0
+  while k < 4
+    bellek_yaz8(mac_hedef + k, bit_ve(sağa_kaydır(ral, k * 8), 255))
+    k = k + 1
+  end
+  bellek_yaz8(mac_hedef + 4, bit_ve(rah, 255))
+  bellek_yaz8(mac_hedef + 5, bit_ve(sağa_kaydır(rah, 8), 255))
+  # çoklu yayın tablosunu temizle
+  k = 0
+  while k < 128
+    bellek_yaz32(bar + 0x5200 + k * 4, 0)
+    k = k + 1
+  end
+  # alma halkası
+  k = 0
+  while k < EB_N * 16
+    bellek_yaz32(EB_RX + k, 0)
+    k = k + 4
+  end
+  k = 0
+  while k < EB_N
+    bellek_yaz32(EB_RX + k * 16, EB_AL + k * 2048)
+    k = k + 1
+  end
+  bellek_yaz32(bar + 0x2800, EB_RX)
+  bellek_yaz32(bar + 0x2804, 0)
+  bellek_yaz32(bar + 0x2808, EB_N * 16)
+  bellek_yaz32(bar + 0x2810, 0)
+  bellek_yaz32(bar + 0x2818, EB_N - 1)
+  bellek_yaz32(EB_RXI, 0)
+  # gönderme halkası
+  k = 0
+  while k < EB_N * 16
+    bellek_yaz32(EB_TX + k, 0)
+    k = k + 4
+  end
+  bellek_yaz32(bar + 0x3800, EB_TX)
+  bellek_yaz32(bar + 0x3804, 0)
+  bellek_yaz32(bar + 0x3808, EB_N * 16)
+  bellek_yaz32(bar + 0x3810, 0)
+  bellek_yaz32(bar + 0x3818, 0)
+  bellek_yaz32(EB_TXI, 0)
+  bellek_yaz32(bar + 0x410, 0x0060200A)
+  bellek_yaz32(bar + 0x400, 0x0004010A)
+  bellek_yaz32(bar + 0x100, 0x0400800A)
+  bellek_yaz32(EB_DUR, 1)
+  return 0
+end
+
+# Çerçeveyi gönderir (60 bayta tamamlanmış, en çok 1514).
+fn e1000_gonder(buf: tam, uz: tam)
+  değişken bar = bellek_oku32(EB_BAR)
+  değişken i = bellek_oku32(EB_TXI)
+  değişken k = 0
+  while k < uz
+    bellek_yaz8(EB_GON + k, bellek_oku8(buf + k))
+    k = k + 1
+  end
+  değişken d = EB_TX + i * 16
+  bellek_yaz32(d, EB_GON)
+  bellek_yaz32(d + 4, 0)
+  bellek_yaz32(d + 8, uz + 0x0B000000)
+  bellek_yaz32(d + 12, 0)
+  i = i + 1
+  if i == EB_N
+    i = 0
+  end
+  bellek_yaz32(EB_TXI, i)
+  bellek_yaz32(bar + 0x3818, i)
+  değişken b = 0
+  while bit_ve(bellek_oku8(d + 12), 1) == 0 and b < 100000
+    b = b + 1
+  end
+end
+
+# Bir çerçeve varsa buf'a kopyalar ve uzunluğunu döndürür; yoksa 0.
+fn e1000_al(buf: tam): tam
+  değişken bar = bellek_oku32(EB_BAR)
+  değişken i = bellek_oku32(EB_RXI)
+  değişken d = EB_RX + i * 16
+  if bit_ve(bellek_oku8(d + 12), 1) == 0
+    return 0
+  end
+  değişken uz = bit_ve(bellek_oku32(d + 8), 0xFFFF)
+  değişken sonuc = 0
+  if uz > 0 and uz <= 1600 and bit_ve(bellek_oku8(d + 12), 2) != 0
+    değişken k = 0
+    while k < uz
+      bellek_yaz8(buf + k, bellek_oku8(EB_AL + i * 2048 + k))
+      k = k + 1
+    end
+    sonuc = uz
+  end
+  bellek_yaz32(d + 8, 0)
+  bellek_yaz32(d + 12, 0)
+  bellek_yaz32(bar + 0x2818, i)
+  i = i + 1
+  if i == EB_N
+    i = 0
+  end
+  bellek_yaz32(EB_RXI, i)
+  return sonuc
+end

@@ -13,6 +13,9 @@ NAMES = {INT: "tam", FLOAT: "ondalık", BOOL: "mantıksal", TEXT: "metin"}
 def type_name(ctype):
     if ctype.kind.value == "array":
         return f"liste[{NAMES[ctype.element]}]"
+    if ctype not in NAMES and ctype.kind.value == "int":
+        from can.ir.core import int_type_name
+        return int_type_name(ctype)
     return NAMES[ctype]
 
 
@@ -38,7 +41,7 @@ class BuiltinRuleSweep(unittest.TestCase):
                     params = ", ".join(f"a{i}: {n}" for i, (n, _) in enumerate(combo))
                     args = ", ".join(f"a{i}" for i in range(count))
                     with self.subTest(name=name, args=[n for n, _ in combo]):
-                        if result is None:
+                        if result is None or result.kind.value == "void":   # 0.92.0: a call that gives no value cannot be returned
                             with self.assertRaises(LowerError):
                                 lower_source(f"fn f({params}): tam\n return {name}({args})\nend\n")
                         else:

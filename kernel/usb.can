@@ -1,0 +1,853 @@
+# CAN OS USB sürücüsü (2.6.0, karar 0085): xHCI denetleyicisi (yoklamalı, kesmesiz), kök portlara doğrudan takılı
+# HID önyükleme klavyesi ve faresi. Klavye tarama kodu kümesi 1'e, fare PS/2 paketine çevrilip mevcut kuyruklara konur;
+# böylece kabuk, masaüstü ve oyunlar değişmeden çalışır. Hub desteği yok. Hepsi fiziksel adreslerle (sayfalama kapalı).
+# Gerçek donanımda denenmedi: yalnız Unicorn içinde sahte bir xHCI ile sınandı (tests/test_usb_host.py).
+içe_aktar "klavye_temel.can"
+
+let U = 0x9A1400
+let U_VAR = 0x9A1400
+let U_MMIO = 0x9A1404
+let U_OP = 0x9A1408
+let U_RT = 0x9A140C
+let U_DB = 0x9A1410
+let U_SLOTS = 0x9A1414
+let U_PORTS = 0x9A1418
+let U_CS = 0x9A141C
+let U_CMD_I = 0x9A1420
+let U_CMD_C = 0x9A1424
+let U_EVT_I = 0x9A1428
+let U_EVT_C = 0x9A142C
+let U_SLOT = 0x9A1430
+let U_KOD = 0x9A1434
+let U_EV0 = 0x9A1438
+let U_EV1 = 0x9A143C
+let U_EV2 = 0x9A1440
+let U_EV3 = 0x9A1444
+let U_NKBD = 0x9A1448
+let U_NFARE = 0x9A144C
+let U_PCI = 0x9A1450
+let U_AYGIT = 0x9A1480
+let U_AY = 0x40
+
+# Bellek düzeni (hepsi 0x1990000-0x19E0000 arasında; yükleyiciler 0x1A01000'e kadar ayırır).
+let X_DCBAA = 0x1990000
+let X_CMD = 0x1991000
+let X_EVT = 0x1992000
+let X_ERST = 0x1993000
+let X_SCR_DIZI = 0x1994000
+let X_SCR_SAYFA = 0x19A0000
+let X_AYGIT = 0x19C0000
+let X_GIRDI = 0x19D0000
+let X_EP0 = 0x19D2000
+let X_INT = 0x19D6000
+let X_RAPOR = 0x19DA000
+let X_TAMPON = 0x19DB000
+let X_HALKA = 16
+
+fn usb_bekle(n: tam)
+  değişken i = 0
+  while i < n
+    değişken b = port_oku8(0x80)
+    i = i + 1
+  end
+end
+
+# ---- PCI ----
+fn pci_adres(bus: tam, aygit: tam, islev: tam, kayit: tam): tam
+  return 0x80000000 + sola_kaydır(bus, 16) + sola_kaydır(aygit, 11) + sola_kaydır(islev, 8) + bit_ve(kayit, 0xFC)
+end
+
+fn pci_oku(bus: tam, aygit: tam, islev: tam, kayit: tam): tam
+  port_yaz32(0xCF8, pci_adres(bus, aygit, islev, kayit))
+  return port_oku32(0xCFC)
+end
+
+fn pci_yaz(bus: tam, aygit: tam, islev: tam, kayit: tam, v: tam)
+  port_yaz32(0xCF8, pci_adres(bus, aygit, islev, kayit))
+  port_yaz32(0xCFC, v)
+end
+
+# PCI yapılandırma yolu var mı? 0xCF8'e yazılan değer geri okunabiliyorsa var sayılır (1/0). Yoksa taramaya hiç girilmez.
+fn pci_var(): tam
+  port_yaz32(0xCF8, 0x80000000)
+  if port_oku32(0xCF8) == 0x80000000
+    port_yaz32(0xCF8, 0)
+    return 1
+  end
+  return 0
+end
+
+let P_DUR = 0x9A1700
+let P_XHCI = 0x9A1704
+let P_AHCI = 0x9A1708
+let P_NVME = 0x9A170C
+let P_BUS = 0x9A1600
+
+# PCI'ı bir kez tarar (2.9.0): kök yolundan başlayıp PCI-PCI köprülerinin ikincil yollarını izler; xHCI, AHCI ve NVMe
+# denetleyicilerinin yerini (bus*65536+aygit*256+işlev+1) P_XHCI, P_AHCI, P_NVME'ye yazar. Eskiden her sürücü 64 yolu
+# tek tek tarıyordu; emülatörde yavaş G/Ç açılışı geciktiriyordu.
+fn pci_tara(): tam
+  if bellek_oku32(P_DUR) != 0
+    return 0
+  end
+  bellek_yaz32(P_DUR, 1)
+  bellek_yaz32(P_XHCI, 0)
+  bellek_yaz32(P_AHCI, 0)
+  bellek_yaz32(P_NVME, 0)
+  if pci_var() == 0
+    return 0
+  end
+  değişken i = 0
+  while i < 256
+    bellek_yaz8(P_BUS + i, 0)
+    i = i + 1
+  end
+  bellek_yaz8(P_BUS, 1)
+  değişken bus = 0
+  while bus < 256
+    if bellek_oku8(P_BUS + bus) != 0
+      değişken ay = 0
+      while ay < 32
+        değişken v = pci_oku(bus, ay, 0, 0)
+        if bit_ve(v, 0xFFFF) != 0xFFFF
+          değişken tur = sağa_kaydır(pci_oku(bus, ay, 0, 12), 16)
+          değişken nf = 1
+          if bit_ve(tur, 0x80) != 0
+            nf = 8
+          end
+          değişken isl = 0
+          while isl < nf
+            if bit_ve(pci_oku(bus, ay, isl, 0), 0xFFFF) != 0xFFFF
+              değişken sinif = sağa_kaydır(pci_oku(bus, ay, isl, 8), 8)
+              değişken konum = sola_kaydır(bus, 16) + sola_kaydır(ay, 8) + isl + 1
+              if sinif == 0x0C0330 and bellek_oku32(P_XHCI) == 0
+                bellek_yaz32(P_XHCI, konum)
+              end
+              if sinif == 0x010601 and bellek_oku32(P_AHCI) == 0
+                bellek_yaz32(P_AHCI, konum)
+              end
+              if sinif == 0x010802 and bellek_oku32(P_NVME) == 0
+                bellek_yaz32(P_NVME, konum)
+              end
+              if sağa_kaydır(sinif, 8) == 0x0604
+                değişken ikincil = bit_ve(sağa_kaydır(pci_oku(bus, ay, isl, 0x18), 8), 255)
+                if ikincil > bus
+                  bellek_yaz8(P_BUS + ikincil, 1)
+                end
+              end
+            end
+            isl = isl + 1
+          end
+        end
+        ay = ay + 1
+      end
+    end
+    bus = bus + 1
+  end
+  return 0
+end
+
+# İlk xHCI denetleyicisini bulur (sınıf 0C, alt sınıf 03, arayüz 30); bulursa bus*65536+aygit*256+işlev+1, yoksa 0.
+fn usb_pci_bul(): tam
+  pci_tara()
+  return bellek_oku32(P_XHCI)
+end
+
+# ---- halkalar ----
+# Bir TRB'yi halkaya koyar (denetim dizgesi son yazılır, döngü biti dahil). halka: taban adres, sira: indeks adresi,
+# dongu: döngü biti adresi; HALKA girdisinin sonuncusu bağlantı TRB'sidir.
+fn usb_it(halka: tam, sira: tam, dongu: tam, p0: tam, p1: tam, durum: tam, kontrol: tam)
+  değişken i = bellek_oku32(sira)
+  değişken c = bellek_oku32(dongu)
+  değişken a = halka + i * 16
+  bellek_yaz32(a, p0)
+  bellek_yaz32(a + 4, p1)
+  bellek_yaz32(a + 8, durum)
+  bellek_yaz32(a + 12, kontrol + c)
+  i = i + 1
+  if i == X_HALKA - 1
+    değişken b = halka + i * 16
+    bellek_yaz32(b, halka)
+    bellek_yaz32(b + 4, 0)
+    bellek_yaz32(b + 8, 0)
+    bellek_yaz32(b + 12, sola_kaydır(6, 10) + 2 + c)
+    i = 0
+    c = 1 - c
+  end
+  bellek_yaz32(sira, i)
+  bellek_yaz32(dongu, c)
+end
+
+fn usb_zil(slot: tam, hedef: tam)
+  bellek_yaz32(bellek_oku32(U_DB) + slot * 4, hedef)
+end
+
+# Olay halkasından bir olay alır: varsa 1 (U_EV0..U_EV3'e yazar), yoksa 0.
+fn usb_olay(): tam
+  değişken i = bellek_oku32(U_EVT_I)
+  değişken c = bellek_oku32(U_EVT_C)
+  değişken a = X_EVT + i * 16
+  değişken kontrol = bellek_oku32(a + 12)
+  if bit_ve(kontrol, 1) != c
+    return 0
+  end
+  bellek_yaz32(U_EV0, bellek_oku32(a))
+  bellek_yaz32(U_EV1, bellek_oku32(a + 4))
+  bellek_yaz32(U_EV2, bellek_oku32(a + 8))
+  bellek_yaz32(U_EV3, kontrol)
+  i = i + 1
+  if i == X_HALKA * 4
+    i = 0
+    c = 1 - c
+  end
+  bellek_yaz32(U_EVT_I, i)
+  bellek_yaz32(U_EVT_C, c)
+  değişken rt = bellek_oku32(U_RT)
+  bellek_yaz32(rt + 0x38, X_EVT + i * 16 + 8)
+  bellek_yaz32(rt + 0x3C, 0)
+  return 1
+end
+
+# Komut gönderir, tamamlanma kodunu döndürür (1 = başarılı; 0 = zaman aşımı). Slot kimliği U_SLOT'ta kalır.
+fn usb_komut(tur: tam, p0: tam, p1: tam, slot: tam): tam
+  usb_it(X_CMD, U_CMD_I, U_CMD_C, p0, p1, 0, sola_kaydır(tur, 10) + sola_kaydır(slot, 24))
+  usb_zil(0, 0)
+  değişken n = 0
+  while n < 100000
+    if usb_olay() == 1
+      değişken t = bit_ve(sağa_kaydır(bellek_oku32(U_EV3), 10), 63)
+      if t == 33
+        bellek_yaz32(U_SLOT, sağa_kaydır(bellek_oku32(U_EV3), 24))
+        return sağa_kaydır(bellek_oku32(U_EV2), 24)
+      end
+    değilse
+      usb_bekle(20)
+      n = n + 1
+    end
+  end
+  return 0
+end
+
+# ---- aygıt tablosu: her kayıt 0x40 bayt: +0 tür (1 klavye, 2 fare), +4 slot, +8 dci, +12 ep0 indeks, +16 ep0 döngü,
+#      +20 kesme indeks, +24 kesme döngü, +28 hız, +32 önceki rapor (8 bayt), +40 port ----
+fn usb_kayit(d: tam): tam
+  return U_AYGIT + d * U_AY
+end
+
+fn usb_ep0(d: tam): tam
+  return X_EP0 + d * 0x400
+end
+
+fn usb_kesme_halka(d: tam): tam
+  return X_INT + d * 0x400
+end
+
+# Denetim aktarımı: bm (istek türü), ist (istek), deger, dizin, uz (veri uzunluğu), tampon (veri adresi). Tamamlanma kodu.
+fn usb_denetim(d: tam, bm: tam, ist: tam, deger: tam, dizin: tam, uz: tam, tampon: tam): tam
+  değişken k = usb_kayit(d)
+  değişken slot = bellek_oku32(k + 4)
+  değişken ring = usb_ep0(d)
+  değişken yon = 0
+  if bit_ve(bm, 128) != 0
+    yon = 1
+  end
+  değişken trt = 0
+  if uz > 0
+    trt = 2 + yon
+  end
+  usb_it(ring, k + 12, k + 16, bm + sola_kaydır(ist, 8) + sola_kaydır(deger, 16), dizin + sola_kaydır(uz, 16), 8, sola_kaydır(2, 10) + 64 + sola_kaydır(trt, 16))
+  if uz > 0
+    usb_it(ring, k + 12, k + 16, tampon, 0, uz, sola_kaydır(3, 10) + sola_kaydır(yon, 16))
+  end
+  değişken sd = 1
+  if uz > 0 and yon == 1
+    sd = 0
+  end
+  usb_it(ring, k + 12, k + 16, 0, 0, 0, sola_kaydır(4, 10) + 32 + sola_kaydır(sd, 16))
+  usb_zil(slot, 1)
+  değişken n = 0
+  while n < 100000
+    if usb_olay() == 1
+      değişken t = bit_ve(sağa_kaydır(bellek_oku32(U_EV3), 10), 63)
+      if t == 32 and sağa_kaydır(bellek_oku32(U_EV3), 24) == slot and bit_ve(sağa_kaydır(bellek_oku32(U_EV3), 16), 31) == 1
+        değişken kod = sağa_kaydır(bellek_oku32(U_EV2), 24)
+        if kod == 13
+          kod = 1
+        end
+        return kod
+      end
+    değilse
+      usb_bekle(20)
+      n = n + 1
+    end
+  end
+  return 0
+end
+
+# ---- girdi bağlamı ----
+fn usb_girdi_temizle()
+  değişken i = 0
+  while i < 0x1000
+    bellek_yaz32(X_GIRDI + i, 0)
+    i = i + 4
+  end
+end
+
+fn usb_baglam(n: tam): tam
+  return X_GIRDI + n * bellek_oku32(U_CS)
+end
+
+fn usb_slot_baglami(hiz: tam, port: tam, girdi_sayisi: tam)
+  değişken s = usb_baglam(1)
+  bellek_yaz32(s, sola_kaydır(girdi_sayisi, 27) + sola_kaydır(hiz, 20))
+  bellek_yaz32(s + 4, sola_kaydır(port, 16))
+end
+
+fn usb_ep_baglami(dci: tam, tur: tam, mps: tam, halka: tam, aralik: tam, ort: tam)
+  değişken e = usb_baglam(dci + 1)
+  bellek_yaz32(e, sola_kaydır(aralik, 16))
+  bellek_yaz32(e + 4, 6 + sola_kaydır(tur, 3) + sola_kaydır(mps, 16))
+  bellek_yaz32(e + 8, halka + 1)
+  bellek_yaz32(e + 12, 0)
+  if tur == 7
+    bellek_yaz32(e + 16, ort + sola_kaydır(mps, 16))
+  değilse
+    bellek_yaz32(e + 16, ort)
+  end
+end
+
+# ---- bağlantı noktası ----
+fn usb_port_yaz(n: tam, v: tam)
+  bellek_yaz32(bellek_oku32(U_OP) + 0x400 + (n - 1) * 16, bit_ve(bellek_oku32(bellek_oku32(U_OP) + 0x400 + (n - 1) * 16), 0xFF01C3E0) + v)
+end
+
+# Takılı aygıtı sıfırlar; açıldıysa hızı (1-4), olmadıysa 0 döndürür.
+fn usb_port_ac(n: tam): tam
+  değişken a = bellek_oku32(U_OP) + 0x400 + (n - 1) * 16
+  değişken v = bellek_oku32(a)
+  if bit_ve(v, 1) == 0 or bit_ve(sağa_kaydır(v, 10), 15) == 0
+    usb_port_yaz(n, 16)
+    değişken i = 0
+    while i < 200 and bit_ve(bellek_oku32(a), 0x200000) == 0
+      usb_bekle(2000)
+      i = i + 1
+    end
+    usb_port_yaz(n, 0x200000)
+    usb_bekle(20000)
+    v = bellek_oku32(a)
+  end
+  if bit_ve(v, 1) == 0
+    return 0
+  end
+  return bit_ve(sağa_kaydır(v, 10), 15)
+end
+
+# ---- HID rapor çevirisi ----
+let USB_TUSLAR = "\x00\x00\x00\x00\x1E\x30\x2E\x20\x12\x21\x22\x23\x17\x24\x25\x26\x32\x31\x18\x19\x10\x13\x1F\x14\x16\x2F\x11\x2D\x15\x2C\x02\x03\x04\x05\x06\x07\x08\x09\x0A\x0B\x1C\x01\x0E\x0F\x39\x0C\x0D\x1A\x1B\x2B\x2B\x27\x28\x29\x33\x34\x35"
+
+fn usb_tus_kodu(u: tam): tam
+  if u >= 4 and u <= 56
+    return bayt_al(USB_TUSLAR, u)
+  end
+  if u == 79
+    return 0x4D
+  end
+  if u == 80
+    return 0x4B
+  end
+  if u == 81
+    return 0x50
+  end
+  if u == 82
+    return 0x48
+  end
+  if u == 76
+    return 0x53
+  end
+  if u == 74
+    return 0x47
+  end
+  if u == 77
+    return 0x4F
+  end
+  if u == 75
+    return 0x49
+  end
+  if u == 78
+    return 0x51
+  end
+  return 0
+end
+
+# Önceki rapor k+32.., yeni rapor r (8 bayt): farkları tarama koduna çevirir.
+fn usb_klavye_isle(k: tam, r: tam)
+  değişken eski_m = bellek_oku8(k + 32)
+  değişken yeni_m = bellek_oku8(r)
+  if bit_ve(eski_m, 0x22) != bit_ve(yeni_m, 0x22)
+    if bit_ve(yeni_m, 0x22) != 0
+      klavye_kuyruga(0x2A)
+    değilse
+      klavye_kuyruga(0xAA)
+    end
+  end
+  if bit_ve(eski_m, 0x11) != bit_ve(yeni_m, 0x11)
+    if bit_ve(yeni_m, 0x11) != 0
+      klavye_kuyruga(0x1D)
+    değilse
+      klavye_kuyruga(0x9D)
+    end
+  end
+  değişken i = 2
+  while i < 8
+    değişken u = bellek_oku8(k + 32 + i)
+    if u > 3
+      değişken mevcut = 0
+      değişken j = 2
+      while j < 8
+        if bellek_oku8(r + j) == u
+          mevcut = 1
+        end
+        j = j + 1
+      end
+      if mevcut == 0
+        değişken sc = usb_tus_kodu(u)
+        if sc != 0
+          klavye_kuyruga(sc + 128)
+        end
+      end
+    end
+    i = i + 1
+  end
+  i = 2
+  while i < 8
+    değişken u2 = bellek_oku8(r + i)
+    if u2 > 3
+      değişken eski = 0
+      değişken j2 = 2
+      while j2 < 8
+        if bellek_oku8(k + 32 + j2) == u2
+          eski = 1
+        end
+        j2 = j2 + 1
+      end
+      if eski == 0
+        değişken sc2 = usb_tus_kodu(u2)
+        if sc2 != 0
+          klavye_kuyruga(sc2)
+        end
+      end
+    end
+    i = i + 1
+  end
+  i = 0
+  while i < 8
+    bellek_yaz8(k + 32 + i, bellek_oku8(r + i))
+    i = i + 1
+  end
+end
+
+# Fare önyükleme raporu (düğmeler, dx, dy) -> PS/2 3 baytlık paket (dy yukarı pozitif).
+fn usb_fare_isle(r: tam)
+  değişken d = bit_ve(bellek_oku8(r), 7)
+  değişken dx = bellek_oku8(r + 1)
+  değişken dy = bellek_oku8(r + 2)
+  değişken sdx = dx
+  if dx >= 128
+    sdx = dx - 256
+  end
+  değişken sdy = dy
+  if dy >= 128
+    sdy = dy - 256
+  end
+  sdy = 0 - sdy
+  değişken durum = 8 + d
+  if sdx < 0
+    durum = durum + 16
+  end
+  if sdy < 0
+    durum = durum + 32
+  end
+  fare_halkaya(durum)
+  fare_halkaya(bit_ve(sdx, 255))
+  fare_halkaya(bit_ve(sdy, 255))
+end
+
+# ---- aygıt ekleme ----
+fn usb_ep0_mps(hiz: tam): tam
+  if hiz == 4
+    return 512
+  end
+  if hiz == 3
+    return 64
+  end
+  if hiz == 2
+    return 8
+  end
+  return 64
+end
+
+# Kök porta takılı bir aygıtı adreslendirir, yapılandırma tanımlayıcısını okur, HID klavye/fare ise çalıştırır.
+# Başarıda 1 (klavye) ya da 2 (fare), olmazsa 0.
+fn usb_aygit_ekle(port: tam, hiz: tam, d: tam): tam
+  değişken k = usb_kayit(d)
+  değişken i = 0
+  while i < 16
+    bellek_yaz32(k + i * 4, 0)
+    i = i + 1
+  end
+  i = 0
+  while i < 0x400
+    bellek_yaz32(usb_ep0(d) + i, 0)
+    bellek_yaz32(usb_kesme_halka(d) + i, 0)
+    i = i + 4
+  end
+  bellek_yaz32(k + 16, 1)
+  bellek_yaz32(k + 24, 1)
+  bellek_yaz32(k + 28, hiz)
+  bellek_yaz32(k + 40, port)
+  if usb_komut(9, 0, 0, 0) != 1
+    return 0
+  end
+  değişken slot = bellek_oku32(U_SLOT)
+  if slot == 0 or slot > bellek_oku32(U_SLOTS)
+    return 0
+  end
+  bellek_yaz32(k + 4, slot)
+  # aygıt bağlamı
+  değişken dev = X_AYGIT + d * 0x800
+  i = 0
+  while i < 0x800
+    bellek_yaz32(dev + i, 0)
+    i = i + 4
+  end
+  bellek_yaz32(X_DCBAA + slot * 8, dev)
+  bellek_yaz32(X_DCBAA + slot * 8 + 4, 0)
+  # Address Device
+  usb_girdi_temizle()
+  bellek_yaz32(X_GIRDI + 4, 3)
+  usb_slot_baglami(hiz, port, 1)
+  usb_ep_baglami(1, 4, usb_ep0_mps(hiz), usb_ep0(d), 0, 8)
+  if usb_komut(11, X_GIRDI, 0, slot) != 1
+    return 0
+  end
+  # aygıt tanımlayıcısının ilk 8 baytı: bMaxPacketSize0
+  if usb_denetim(d, 0x80, 6, 0x0100, 0, 8, X_TAMPON) != 1
+    return 0
+  end
+  değişken mps = bellek_oku8(X_TAMPON + 7)
+  if hiz == 4
+    mps = sola_kaydır(1, mps)
+  end
+  if mps != usb_ep0_mps(hiz) and mps > 0
+    usb_girdi_temizle()
+    bellek_yaz32(X_GIRDI + 4, 3)
+    usb_slot_baglami(hiz, port, 1)
+    usb_ep_baglami(1, 4, mps, usb_ep0(d), 0, 8)
+    bellek_yaz32(X_GIRDI + 4, 2)
+    if usb_komut(13, X_GIRDI, 0, slot) != 1
+      return 0
+    end
+  end
+  # yapılandırma tanımlayıcısı (tamamı en çok 256 bayt)
+  if usb_denetim(d, 0x80, 6, 0x0200, 0, 9, X_TAMPON) != 1
+    return 0
+  end
+  değişken toplam = bellek_oku8(X_TAMPON + 2) + sola_kaydır(bellek_oku8(X_TAMPON + 3), 8)
+  if toplam > 255
+    toplam = 255
+  end
+  if usb_denetim(d, 0x80, 6, 0x0200, 0, toplam, X_TAMPON) != 1
+    return 0
+  end
+  değişken cfg = bellek_oku8(X_TAMPON + 5)
+  # arayüz ve uç nokta ara
+  değişken tur = 0
+  değişken ara = 0
+  değişken ep = 0
+  değişken mp = 8
+  değişken aralik = 10
+  değişken ifno = 0
+  değişken o = 9
+  değişken bulundu = 0
+  while o + 2 <= toplam and bulundu == 0
+    değişken bl = bellek_oku8(X_TAMPON + o)
+    değişken bt = bellek_oku8(X_TAMPON + o + 1)
+    if bl < 2
+      o = toplam
+    değilse
+      if bt == 4 and bellek_oku8(X_TAMPON + o + 5) == 3 and bellek_oku8(X_TAMPON + o + 6) == 1
+        if bellek_oku8(X_TAMPON + o + 7) == 1 or bellek_oku8(X_TAMPON + o + 7) == 2
+          tur = bellek_oku8(X_TAMPON + o + 7)
+          ifno = bellek_oku8(X_TAMPON + o + 2)
+          ara = 1
+        değilse
+          ara = 0
+        end
+      end
+      if bt == 5 and ara == 1
+        if bit_ve(bellek_oku8(X_TAMPON + o + 2), 128) != 0 and bit_ve(bellek_oku8(X_TAMPON + o + 3), 3) == 3
+          ep = bit_ve(bellek_oku8(X_TAMPON + o + 2), 15)
+          mp = bellek_oku8(X_TAMPON + o + 4) + sola_kaydır(bit_ve(bellek_oku8(X_TAMPON + o + 5), 7), 8)
+          aralik = bellek_oku8(X_TAMPON + o + 6)
+          bulundu = 1
+        end
+      end
+      o = o + bl
+    end
+  end
+  if bulundu == 0
+    return 0
+  end
+  # SET_CONFIGURATION, SET_PROTOCOL(boot), SET_IDLE
+  if usb_denetim(d, 0x00, 9, cfg, 0, 0, 0) != 1
+    return 0
+  end
+  değişken yok = usb_denetim(d, 0x21, 0x0B, 0, ifno, 0, 0)
+  yok = usb_denetim(d, 0x21, 0x0A, 0, ifno, 0, 0)
+  # Configure Endpoint
+  değişken dci = ep * 2 + 1
+  değişken ar = aralik
+  if hiz == 1 or hiz == 2
+    # tam/düşük hız: ms -> 125 µs'nin 2 üssü (üst sınır 2^7); aralik kadar ms için 2^n >= aralik*8
+    değişken n = 3
+    değişken e = 8
+    while e < aralik * 8 and n < 10
+      e = e * 2
+      n = n + 1
+    end
+    ar = n
+  değilse
+    ar = aralik - 1
+    if ar < 0
+      ar = 0
+    end
+  end
+  usb_girdi_temizle()
+  bellek_yaz32(X_GIRDI + 4, 1 + sola_kaydır(1, dci))
+  usb_slot_baglami(hiz, port, dci)
+  usb_ep_baglami(dci, 7, mp, usb_kesme_halka(d), ar, 8)
+  if usb_komut(12, X_GIRDI, 0, slot) != 1
+    return 0
+  end
+  bellek_yaz32(k, tur)
+  bellek_yaz32(k + 8, dci)
+  # ilk okuma isteği
+  usb_okuma_iste(d)
+  return tur
+end
+
+fn usb_okuma_iste(d: tam)
+  değişken k = usb_kayit(d)
+  değişken tamp = X_RAPOR + d * 0x40
+  değişken i = 0
+  while i < 16
+    bellek_yaz32(tamp + i * 4, 0)
+    i = i + 1
+  end
+  usb_it(usb_kesme_halka(d), k + 20, k + 24, tamp, 0, 8, sola_kaydır(1, 10) + 32 + 4)
+  usb_zil(bellek_oku32(k + 4), bellek_oku32(k + 8))
+end
+
+# ---- açılış ----
+# 0: xHCI bulundu ve başlatıldı; 1: xHCI yok; 2: başlatılamadı.
+fn usb_hazirla(): tam
+  bellek_yaz32(U_VAR, 0)
+  bellek_yaz32(U_NKBD, 0)
+  bellek_yaz32(U_NFARE, 0)
+  değişken bul = usb_pci_bul()
+  if bul == 0
+    return 1
+  end
+  değişken bus = sağa_kaydır(bul - 1, 16)
+  değişken ay = bit_ve(sağa_kaydır(bul - 1, 8), 255)
+  değişken fk = bit_ve(bul - 1, 255)
+  değişken bar = pci_oku(bus, ay, fk, 16)
+  if bit_ve(bar, 6) == 4 and pci_oku(bus, ay, fk, 20) != 0
+    return 2
+  end
+  değişken taban = bit_ve(bar, 0xFFFFFFF0)
+  if taban == 0
+    return 2
+  end
+  pci_yaz(bus, ay, fk, 4, bit_veya(pci_oku(bus, ay, fk, 4), 6))
+  bellek_yaz32(U_MMIO, taban)
+  değişken capl = bit_ve(bellek_oku32(taban), 255)
+  değişken hcs1 = bellek_oku32(taban + 4)
+  değişken hcs2 = bellek_oku32(taban + 8)
+  değişken hcc = bellek_oku32(taban + 0x10)
+  değişken op = taban + capl
+  değişken rt = taban + bit_ve(bellek_oku32(taban + 0x18), 0xFFFFFFE0)
+  bellek_yaz32(U_OP, op)
+  bellek_yaz32(U_RT, rt)
+  bellek_yaz32(U_DB, taban + bit_ve(bellek_oku32(taban + 0x14), 0xFFFFFFFC))
+  bellek_yaz32(U_SLOTS, bit_ve(hcs1, 255))
+  bellek_yaz32(U_PORTS, sağa_kaydır(hcs1, 24))
+  bellek_yaz32(U_CS, 32)
+  if bit_ve(hcc, 4) != 0
+    bellek_yaz32(U_CS, 64)
+  end
+  # BIOS'tan devral (genişletilmiş yetenek 1: USB Legacy Support)
+  değişken xe = sağa_kaydır(hcc, 16)
+  değişken guard = 0
+  while xe != 0 and guard < 32
+    değişken xa = taban + xe * 4
+    değişken xv = bellek_oku32(xa)
+    if bit_ve(xv, 255) == 1
+      bellek_yaz32(xa, bit_veya(xv, 0x1000000))
+      değişken w = 0
+      while bit_ve(bellek_oku32(xa), 0x10000) != 0 and w < 2000
+        usb_bekle(1000)
+        w = w + 1
+      end
+      bellek_yaz32(xa + 4, 0)
+    end
+    değişken sonraki = bit_ve(sağa_kaydır(xv, 8), 255)
+    if sonraki == 0
+      xe = 0
+    değilse
+      xe = xe + sonraki
+    end
+    guard = guard + 1
+  end
+  # dur, sıfırla
+  bellek_yaz32(op, bit_ve(bellek_oku32(op), 0xFFFFFFFE))
+  değişken n = 0
+  while bit_ve(bellek_oku32(op + 4), 1) == 0 and n < 2000
+    usb_bekle(1000)
+    n = n + 1
+  end
+  bellek_yaz32(op, 2)
+  n = 0
+  while (bit_ve(bellek_oku32(op), 2) != 0 or bit_ve(bellek_oku32(op + 4), 0x800) != 0) and n < 4000
+    usb_bekle(1000)
+    n = n + 1
+  end
+  if bit_ve(bellek_oku32(op + 4), 0x800) != 0
+    return 2
+  end
+  # bellek yapıları
+  değişken i = 0
+  while i < 0x1000
+    bellek_yaz32(X_DCBAA + i, 0)
+    bellek_yaz32(X_CMD + i, 0)
+    bellek_yaz32(X_EVT + i, 0)
+    bellek_yaz32(X_ERST + i, 0)
+    bellek_yaz32(X_SCR_DIZI + i, 0)
+    i = i + 4
+  end
+  # gereken yazı belleği ("scratchpad") sayfaları
+  değişken sp = sağa_kaydır(bit_ve(hcs2, 0xF8000000), 27) + sola_kaydır(sağa_kaydır(bit_ve(hcs2, 0x3E00000), 21), 5)
+  if sp > 32
+    return 2
+  end
+  i = 0
+  while i < sp
+    bellek_yaz32(X_SCR_DIZI + i * 8, X_SCR_SAYFA + i * 0x1000)
+    i = i + 1
+  end
+  if sp > 0
+    bellek_yaz32(X_DCBAA, X_SCR_DIZI)
+  end
+  değişken ms = bellek_oku32(U_SLOTS)
+  if ms > 8
+    ms = 8
+  end
+  bellek_yaz32(op + 0x38, ms)
+  bellek_yaz32(op + 0x30, X_DCBAA)
+  bellek_yaz32(op + 0x34, 0)
+  # komut halkası
+  bellek_yaz32(U_CMD_I, 0)
+  bellek_yaz32(U_CMD_C, 1)
+  bellek_yaz32(op + 0x18, X_CMD + 1)
+  bellek_yaz32(op + 0x1C, 0)
+  # olay halkası
+  bellek_yaz32(U_EVT_I, 0)
+  bellek_yaz32(U_EVT_C, 1)
+  bellek_yaz32(X_ERST, X_EVT)
+  bellek_yaz32(X_ERST + 4, 0)
+  bellek_yaz32(X_ERST + 8, X_HALKA * 4)
+  bellek_yaz32(rt + 0x28, 1)
+  bellek_yaz32(rt + 0x38, X_EVT + 8)
+  bellek_yaz32(rt + 0x3C, 0)
+  bellek_yaz32(rt + 0x30, X_ERST)
+  bellek_yaz32(rt + 0x34, 0)
+  # çalıştır
+  bellek_yaz32(op, 1)
+  n = 0
+  while bit_ve(bellek_oku32(op + 4), 1) != 0 and n < 2000
+    usb_bekle(1000)
+    n = n + 1
+  end
+  if bit_ve(bellek_oku32(op + 4), 1) != 0
+    return 2
+  end
+  bellek_yaz32(U_VAR, 1)
+  # bağlantı noktaları
+  usb_bekle(50000)
+  değişken np = bellek_oku32(U_PORTS)
+  değişken p = 1
+  değişken ad = 0
+  while p <= np and ad < 4
+    değişken pv = bellek_oku32(op + 0x400 + (p - 1) * 16)
+    if bit_ve(pv, 0x200) == 0
+      bellek_yaz32(op + 0x400 + (p - 1) * 16, bit_ve(pv, 0xFF01C3E0) + 0x200)
+      usb_bekle(20000)
+      pv = bellek_oku32(op + 0x400 + (p - 1) * 16)
+    end
+    if bit_ve(pv, 1) != 0
+      değişken hiz = usb_port_ac(p)
+      if hiz != 0
+        değişken tr = usb_aygit_ekle(p, hiz, ad)
+        if tr == 1
+          bellek_yaz32(U_NKBD, bellek_oku32(U_NKBD) + 1)
+          ad = ad + 1
+        end
+        if tr == 2
+          bellek_yaz32(U_NFARE, bellek_oku32(U_NFARE) + 1)
+          ad = ad + 1
+        end
+      end
+    end
+    p = p + 1
+  end
+  return 0
+end
+
+# Yoklama: bekleyen olayları işler (klavye_tara boştayken çağrılır).
+fn usb_yokla()
+  if bellek_oku32(U_VAR) != 1
+    return 0
+  end
+  değişken k = 0
+  while k < 8 and usb_olay() == 1
+    değişken t = bit_ve(sağa_kaydır(bellek_oku32(U_EV3), 10), 63)
+    if t == 32
+      değişken slot = sağa_kaydır(bellek_oku32(U_EV3), 24)
+      değişken d = 0
+      while d < 4
+        değişken kay = usb_kayit(d)
+        if bellek_oku32(kay + 4) == slot and bellek_oku32(kay) != 0 and bellek_oku32(kay + 8) == bit_ve(sağa_kaydır(bellek_oku32(U_EV3), 16), 31)
+          değişken kod = sağa_kaydır(bellek_oku32(U_EV2), 24)
+          if kod == 1 or kod == 13
+            if bellek_oku32(kay) == 1
+              usb_klavye_isle(kay, X_RAPOR + d * 0x40)
+            değilse
+              usb_fare_isle(X_RAPOR + d * 0x40)
+            end
+          end
+          usb_okuma_iste(d)
+        end
+        d = d + 1
+      end
+    end
+    k = k + 1
+  end
+  return 0
+end
+
+fn usb_ozet(): metin
+  if bellek_oku32(U_VAR) != 1
+    return "xHCI yok"
+  end
+  return "xHCI var: " + metin_yap(bellek_oku32(U_PORTS)) + " port, klavye " + metin_yap(bellek_oku32(U_NKBD)) + ", fare " + metin_yap(bellek_oku32(U_NFARE))
+end

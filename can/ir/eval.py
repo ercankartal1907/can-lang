@@ -6,27 +6,31 @@ it traps on 64-bit integer overflow (the Python interpreter does not).
 from __future__ import annotations
 
 import math
+import operator
 
 from dataclasses import dataclass
 
-from .core import BlockRef, CANModule, FuncRef, IRRuntimeError, Literal, SysRef, TypeKind, VarRef
+from .core import (BIT_OPS, BlockRef, CANModule, FuncRef, IRRuntimeError, Literal, Record, Result, SysRef, TypeKind,
+                   VarRef, int_range, int_type_name)
 from .host import Host
 from .syscalls import SYSCALLS
 from .validate import validate_module
 
 INT_MIN, INT_MAX = -(1 << 63), (1 << 63) - 1
+_COMPARE = {"eq": operator.eq, "ne": operator.ne, "lt": operator.lt,
+            "le": operator.le, "gt": operator.gt, "ge": operator.ge}
 MAX_STEPS = 1_000_000
 MAX_DEPTH = 256
 
 
 class IREvaluator:
     def __init__(self, module: CANModule, granted=frozenset(), output=None, sandbox=None, reader=None,
-                 prompt_sink=None):
+                 prompt_sink=None, machine=None):
         validate_module(module)
         self.module = module
         self.functions = {fn.name: fn for fn in module.functions}
         self.steps = 0
-        self.host = Host(granted, output, sandbox, reader, prompt_sink)
+        self.host = Host(granted, output, sandbox, reader, prompt_sink, machine)
         self.granted = self.host.granted
         self.printed = self.host.printed
 
@@ -80,8 +84,7 @@ class IREvaluator:
                 elif op in ("eq", "ne", "lt", "le", "gt", "ge"):
                     a = self._value(ins.operands[0], env)
                     b = self._value(ins.operands[1], env)
-                    env[ins.result] = {"eq": a == b, "ne": a != b, "lt": a < b,
-                                       "le": a <= b, "gt": a > b, "ge": a >= b}[op]
+                    env[ins.result] = _COMPARE[op](a, b)
                 elif op == "and":
                     env[ins.result] = self._value(ins.operands[0], env) and self._value(ins.operands[1], env)
                 elif op == "or":
@@ -122,11 +125,42 @@ class IREvaluator:
                     result = self._call(callee.name, args_now, depth + 1)
                     if ins.result is not None:
                         env[ins.result] = result
+                elif op == "result_ok":
+                    env[ins.result] = make_ok(self._value(ins.operands[1], env))
+                elif op == "result_err":
+                    env[ins.result] = make_err(self._value(ins.operands[1], env))
+                elif op == "result_is_ok":
+                    env[ins.result] = result_is_ok(self._value(ins.operands[0], env))
+                elif op == "result_value":
+                    env[ins.result] = result_value(self._value(ins.operands[0], env))
+                elif op == "result_error":
+                    env[ins.result] = result_error(self._value(ins.operands[0], env))
+                elif op in ("try_int", "try_float"):
+                    env[ins.result] = try_convert(op, self._value(ins.operands[0], env))
+                elif op == "map_make":
+                    env[ins.result] = make_map([self._value(o, env) for o in ins.operands[1:]])
+                elif op in _MAP_OPS:
+                    env[ins.result] = _MAP_OPS[op](*[self._value(o, env) for o in ins.operands])
+                elif op == "int_cast":
+                    env[ins.result] = int_cast(self._value(ins.operands[1], env), ins.operands[0].type)
+                elif op in BIT_OPS:
+                    values = [self._value(o, env) for o in ins.operands[1:]]
+                    env[ins.result] = bit_op(op, ins.operands[0].type, *values)
+                elif op == "record_make":
+                    env[ins.result] = make_record(ins.operands[0].type,
+                                                  [self._value(o, env) for o in ins.operands[1:]])
+                elif op == "record_get":
+                    env[ins.result] = record_get(self._value(ins.operands[0], env), ins.operands[1].value)
+                elif op == "record_set":
+                    env[ins.result] = record_set(self._value(ins.operands[0], env), ins.operands[1].value,
+                                                 self._value(ins.operands[2], env))
                 elif op == "list_make":
                     items = [self._value(o, env) for o in ins.operands]
                     if len(items) > MAX_COLLECTION_ITEMS:
                         raise IRRuntimeError("Liste eleman sayısı sınırı aşıldı.")
                     env[ins.result] = items
+                elif op in ("list_fill", "list_append"):
+                    env[ins.result] = _list_grow(op, self._value(ins.operands[0], env), self._value(ins.operands[1], env))
                 elif op == "list_get":
                     env[ins.result] = _index(self._value(ins.operands[0], env),
                                              self._value(ins.operands[1], env))
@@ -180,6 +214,69 @@ class IREvaluator:
             raise IRRuntimeError("İşlem bütçesi aşıldı.")
 
 
+def make_map(flat):
+    """A map from a flat [key, value, key, value, ...] list. A repeated key is a mistake (decision 0023)."""
+    if len(flat) // 2 > MAX_COLLECTION_ITEMS:
+        raise IRRuntimeError("Sözlük eleman sayısı sınırı aşıldı.")
+    result = {}
+    for key, value in zip(flat[0::2], flat[1::2]):
+        if key in result:
+            raise IRRuntimeError(f"Sözlük değerinde yinelenen anahtar: {key!r}")
+        result[key] = value
+    return result
+
+
+def map_get(table, key):
+    if key not in table:
+        raise IRRuntimeError(f"Sözlükte anahtar yok: {key!r}")
+    return table[key]
+
+
+def map_set(table, key, value):
+    if key not in table and len(table) >= MAX_COLLECTION_ITEMS:
+        raise IRRuntimeError("Sözlük eleman sayısı sınırı aşıldı.")
+    result = dict(table)
+    result[key] = value
+    return result
+
+
+def map_remove(table, key):
+    result = dict(table)
+    result.pop(key, None)  # removing a key that is not there changes nothing
+    return result
+
+
+_MAP_OPS = {"map_get": lambda t, k: map_get(t, k), "map_set": lambda t, k, v: map_set(t, k, v),
+            "map_has": lambda t, k: k in t, "map_remove": lambda t, k: map_remove(t, k),
+            "map_keys": lambda t: list(t), "map_values": lambda t: list(t.values())}
+
+
+def int_cast(value, ctype):
+    """A checked conversion to an integer type: a value that does not fit traps (decision 0021)."""
+    low, high = int_range(ctype)
+    if not low <= value <= high:
+        raise IRRuntimeError(f"Tam sayı taşması ({int_type_name(ctype)}).")
+    return value
+
+
+def _wrap(value, ctype):
+    value &= (1 << ctype.bits) - 1
+    if ctype.signed and value >= 1 << (ctype.bits - 1):
+        value -= 1 << ctype.bits
+    return value
+
+
+def bit_op(op, ctype, a, b=None):
+    """Bit operations. Shifting left drops the bits shifted out (the one operation that does not trap)."""
+    if op == "bit_and": return a & b
+    if op == "bit_or": return a | b
+    if op == "bit_xor": return a ^ b
+    if op == "bit_not": return _wrap(~a, ctype)
+    if not 0 <= b < ctype.bits:
+        raise IRRuntimeError(f"Kaydırma miktarı 0..{ctype.bits - 1} aralığında olmalı.")
+    return _wrap(a << b, ctype) if op == "bit_shl" else a >> b
+
+
 def _check_value(value, ctype, where):
     kind = ctype.kind
     if kind is TypeKind.ARRAY and isinstance(value, list):
@@ -191,10 +288,29 @@ def _check_value(value, ctype, where):
     if kind is TypeKind.BOOL and isinstance(value, bool):
         return
     if kind is TypeKind.INT and isinstance(value, int) and not isinstance(value, bool):
-        if not INT_MIN <= value <= INT_MAX:
+        low, high = int_range(ctype)
+        if not low <= value <= high:
             raise IRRuntimeError(f"{where}: tam sayı taşması.")
         return
     if kind is TypeKind.FLOAT and isinstance(value, float) and math.isfinite(value):
+        return
+    if kind is TypeKind.MAP and isinstance(value, dict):
+        if len(value) > MAX_COLLECTION_ITEMS:
+            raise IRRuntimeError(f"{where}: sözlük argümanı sınırı aşıyor.")
+        for key, item in value.items():
+            _check_value(key, ctype.key, where)
+            _check_value(item, ctype.element, where)
+        return
+    if kind is TypeKind.STRUCT and isinstance(value, Record) and value.name == ctype.name \
+            and value.fields == tuple(n for n, _ in ctype.fields):
+        for (fname, ftype), item in zip(ctype.fields, value.values):
+            _check_value(item, ftype, f"{where}.{fname}")
+        return
+    if kind is TypeKind.RESULT and isinstance(value, Result):
+        if value.ok:
+            _check_value(value.value, ctype.element, where)
+        elif not isinstance(value.value, str):
+            raise IRRuntimeError(f"{where}: sonuç hata metni metin olmalı.")
         return
     if kind is TypeKind.FUNCTION and (isinstance(value, str) or isinstance(value, Closure)):
         return  # a function value is the name of a top-level function (checked at the call)
@@ -281,12 +397,96 @@ def convert(op, value):
     raise IRRuntimeError(f"Bilinmeyen dönüşüm: {op}")
 
 
+def make_ok(value):
+    return Result(True, value)
+
+
+def make_err(message):
+    if not isinstance(message, str):
+        raise IRRuntimeError("hata: neden metin olmalı.")
+    return Result(False, message)
+
+
+def _result(value, where):
+    if not isinstance(value, Result):
+        raise IRRuntimeError(f"{where}: argüman bir sonuç olmalı.")
+    return value
+
+
+def result_is_ok(value):
+    return _result(value, "başarılı").ok
+
+
+def result_value(value):
+    r = _result(value, "değer")
+    if not r.ok:
+        raise IRRuntimeError(f"değer: sonuç başarısız: {r.value}")
+    return r.value
+
+
+def result_error(value):
+    r = _result(value, "hata_metni")
+    if r.ok:
+        raise IRRuntimeError("hata_metni: sonuç başarılı, hata metni yok.")
+    return r.value
+
+
+def try_convert(op, text):
+    """`tam_dene` / `ondalık_dene`: the conversion of `tam_sayı` / `ondalık_sayı`, as a result."""
+    if not isinstance(text, str):
+        raise IRRuntimeError("tam_dene/ondalık_dene: argüman metin olmalı.")
+    try:
+        if len(text) > MAX_CONVERT_TEXT:
+            raise ValueError
+        if op == "try_int":
+            number = int(text)
+            if not INT_MIN <= number <= INT_MAX:
+                raise ValueError
+        else:
+            number = float(text)
+            if not math.isfinite(number):
+                raise ValueError
+    except ValueError:
+        return Result(False, "Tam sayıya dönüştürülemedi." if op == "try_int" else "Ondalık sayıya dönüştürülemedi.")
+    return Result(True, number)
+
+
+def make_record(rtype, values):
+    """Shared by the evaluator and the VM (0.77.0)."""
+    return Record(rtype.name, tuple(n for n, _ in rtype.fields), tuple(values))
+
+
+def record_get(record, field):
+    if not isinstance(record, Record) or field not in record.fields:
+        raise IRRuntimeError(f"Kayıt alanı okunamadı: {field}")
+    return record.values[record.fields.index(field)]
+
+
+def record_set(record, field, value):
+    """A new record; the input is never changed."""
+    if not isinstance(record, Record) or field not in record.fields:
+        raise IRRuntimeError(f"Kayıt alanı değiştirilemedi: {field}")
+    index = record.fields.index(field)
+    return Record(record.name, record.fields, record.values[:index] + (value,) + record.values[index + 1:])
+
+
 def _list_set(container, index, value):
     """Copy-on-write: the input list is never changed."""
     _index(container, index)  # type and bounds check
     updated = list(container)
     updated[index] = value
     return updated
+
+
+def _list_grow(op, first, second):
+    """list_fill(n, value) and list_append(list, value) (2.8.0, decision 0105)."""
+    if op == "list_fill":
+        if first < 0 or first > MAX_COLLECTION_ITEMS:
+            raise IRRuntimeError("Liste eleman sayısı sınırı aşıldı." if first > 0 else "liste_yap: eleman sayısı eksi olamaz.")
+        return [second] * first
+    if len(first) >= MAX_COLLECTION_ITEMS:
+        raise IRRuntimeError("Liste eleman sayısı sınırı aşıldı.")
+    return list(first) + [second]
 
 
 def _index(container, index):

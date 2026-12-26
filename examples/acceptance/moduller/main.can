@@ -1,0 +1,8 @@
+# modules (docs/decisions/0024-modules.md): records and constants through an import.
+içe_aktar "geo.can"
+
+değişken a = Nokta(0, 0)
+değişken b = Nokta(3, 4)
+yazdır(ORIJIN_ADI)
+yazdır(uzaklık_kare(a, b))
+yazdır(b)

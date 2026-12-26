@@ -1,0 +1,12 @@
+# Metni ters çevirir, büyütür ve palindrom olup olmadığını söyler. (izin: console.read, console.write)
+içe_aktar "std/metin.can"
+
+let m = istem("Bir kelime: ")
+yazdır(ters_metin(m))
+yazdır(büyük_harf(m))
+eğer palindrom_mu(m)
+    yazdır("Palindrom!")
+değilse
+    yazdır("Palindrom değil.")
+son
+yazdır("Sesli harf: " + metin_yap(sesli_say(m)))

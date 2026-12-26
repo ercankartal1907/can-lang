@@ -1,0 +1,26 @@
+# PS/2 fare ve klavye için ortak girdi yoklaması. Fare sürücüsünün gövdesi fare_temel.can'da (2.2.0).
+içe_aktar "klavye.can"
+içe_aktar "fare_temel.can"
+
+# Bekleyen bir bayt varsa işler. Dönüş: 0 bir şey yok / fare paketi bitmedi, 1 fare güncellendi,
+# 2 + karakter kodu: klavyeden bir karakter (0 olmayan), 1000: tuş vardı ama karakter değil.
+fn girdi_yokla(): tam
+  if bit_ve(port_oku8(0x64), 1) == 0
+    return 0
+  end
+  değişken aux = bit_ve(port_oku8(0x64), 0x20)
+  değişken b = port_oku8(0x60)
+  if aux != 0
+    bellek_yaz32(FARE_DEGISTI, 0)
+    fare_bayti(b)
+    return bellek_oku32(FARE_DEGISTI)
+  end
+  if b == 1
+    return 1001
+  end
+  değişken c = klavye_cevir(b)
+  if c == 0
+    return 1000
+  end
+  return 2 + c
+end

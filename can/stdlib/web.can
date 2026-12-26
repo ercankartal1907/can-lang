@@ -1,0 +1,217 @@
+# CAN standart kütüphanesi: web sayfası yazma
+# Kullanım: içe_aktar "std/web.can" ; sayfayı dosya_yaz ile kaydet ya da `can web` ile sun.
+
+# HTML'de özel anlamı olan karakterleri güvenli yapar (kullanıcıdan gelen metin için şart).
+fn html_kacis(s: metin): metin
+    let r: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(s)
+        let c: metin = s[i]
+        eğer c == "&"
+            r = r + "&amp;"
+        değilse
+            eğer c == "<"
+                r = r + "&lt;"
+            değilse
+                eğer c == ">"
+                    r = r + "&gt;"
+                değilse
+                    eğer c == "\""
+                        r = r + "&quot;"
+                    değilse
+                        r = r + c
+                    son
+                son
+            son
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# etiket("p", "merhaba") -> <p>merhaba</p> (içerik olduğu gibi konur)
+fn etiket(ad: metin, icerik: metin): metin
+    döndür "<" + ad + ">" + icerik + "</" + ad + ">"
+son
+
+fn baslik1(s: metin): metin
+    döndür etiket("h1", html_kacis(s))
+son
+
+fn baslik2(s: metin): metin
+    döndür etiket("h2", html_kacis(s))
+son
+
+fn paragraf(s: metin): metin
+    döndür etiket("p", html_kacis(s))
+son
+
+fn kalin(s: metin): metin
+    döndür etiket("b", html_kacis(s))
+son
+
+fn baglanti(adres: metin, yazi: metin): metin
+    döndür "<a href=\"" + html_kacis(adres) + "\">" + html_kacis(yazi) + "</a>"
+son
+
+fn resim(adres: metin, aciklama: metin): metin
+    döndür "<img src=\"" + html_kacis(adres) + "\" alt=\"" + html_kacis(aciklama) + "\">"
+son
+
+# madde işaretli liste: her eleman <li> olur
+fn madde_listesi(elemanlar: liste[metin]): metin
+    let r: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(elemanlar)
+        r = r + etiket("li", html_kacis(elemanlar[i]))
+        i = i + 1
+    son
+    döndür etiket("ul", r)
+son
+
+# tablo(["Ad", "Not"], ["Ali", "90", "Ayşe", "85"]) : hücreler satır satır, her satır başlık sayısı kadar
+fn tablo(basliklar: liste[metin], hucreler: liste[metin]): metin
+    let sutun: tam = uzunluk(basliklar)
+    let ust: metin = ""
+    let i: tam = 0
+    iken i < sutun
+        ust = ust + etiket("th", html_kacis(basliklar[i]))
+        i = i + 1
+    son
+    let govde: metin = ""
+    let k: tam = 0
+    iken k < uzunluk(hucreler)
+        let satir: metin = ""
+        let j: tam = 0
+        iken j < sutun
+            eğer k + j < uzunluk(hucreler)
+                satir = satir + etiket("td", html_kacis(hucreler[k + j]))
+            son
+            j = j + 1
+        son
+        govde = govde + etiket("tr", satir)
+        k = k + sutun
+    son
+    döndür etiket("table", etiket("tr", ust) + govde)
+son
+
+fn form_html(eylem: metin, alan_adi: metin, dugme: metin): metin
+    döndür "<form action=\"" + html_kacis(eylem) + "\"><input name=\"" + html_kacis(alan_adi) + "\"> <button>" + html_kacis(dugme) + "</button></form>"
+son
+
+# tam bir sayfa: başlık + gövde (gövde HTML olarak konur), sade bir stil ile
+fn sayfa(baslik: metin, govde: metin): metin
+    let stil: metin = "body{font-family:sans-serif;max-width:46em;margin:2em auto;padding:0 1em;line-height:1.5}table{border-collapse:collapse}td,th{border:1px solid #888;padding:.3em .7em}a{color:#0a58ca}"
+    döndür "<!doctype html>\n<html><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>" + html_kacis(baslik) + "</title><style>" + stil + "</style></head><body>" + govde + "</body></html>"
+son
+
+# ---- sorgu metni: "ad=Can&yas=15" ----
+fn _hex_deger(c: metin): tam
+    let tablo: metin = "0123456789abcdef"
+    let i: tam = 0
+    iken i < 16
+        eğer tablo[i] == küçük_harf(c)
+            döndür i
+        son
+        i = i + 1
+    son
+    döndür 0 - 1
+son
+
+# %20 ve + işaretlerini çözer (yalnızca ASCII karakterler)
+fn url_coz(s: metin): metin
+    let ascii: metin = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    let r: metin = ""
+    let i: tam = 0
+    iken i < uzunluk(s)
+        let c: metin = s[i]
+        eğer c == "+"
+            r = r + " "
+        değilse
+            eğer c == "%"
+                eğer i + 2 < uzunluk(s)
+                    let yuksek: tam = _hex_deger(s[i + 1])
+                    let alcak: tam = _hex_deger(s[i + 2])
+                    eğer yuksek >= 0
+                        eğer alcak >= 0
+                            let kod: tam = yuksek * 16 + alcak - 32
+                            eğer kod >= 0
+                                eğer kod < uzunluk(ascii)
+                                    r = r + ascii[kod]
+                                    i = i + 2
+                                değilse
+                                    r = r + c
+                                son
+                            değilse
+                                r = r + c
+                            son
+                        değilse
+                            r = r + c
+                        son
+                    değilse
+                        r = r + c
+                    son
+                değilse
+                    r = r + c
+                son
+            değilse
+                r = r + c
+            son
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# sorgu_al("ad=Can&yas=15", "yas") -> "15" ; yoksa ""
+fn sorgu_al(sorgu: metin, anahtar: metin): metin
+    let n: tam = uzunluk(sorgu)
+    let bas: tam = 0
+    let i: tam = 0
+    iken i <= n
+        eğer i == n
+            let parca: metin = _kes_web(sorgu, bas, i)
+            let es: tam = _es_yeri(parca)
+            eğer es >= 0
+                eğer url_coz(_kes_web(parca, 0, es)) == anahtar
+                    döndür url_coz(_kes_web(parca, es + 1, uzunluk(parca)))
+                son
+            son
+            bas = i + 1
+        değilse
+            eğer sorgu[i] == "&"
+                let parca: metin = _kes_web(sorgu, bas, i)
+                let es: tam = _es_yeri(parca)
+                eğer es >= 0
+                    eğer url_coz(_kes_web(parca, 0, es)) == anahtar
+                        döndür url_coz(_kes_web(parca, es + 1, uzunluk(parca)))
+                    son
+                son
+                bas = i + 1
+            son
+        son
+        i = i + 1
+    son
+    döndür ""
+son
+
+fn _kes_web(s: metin, bas: tam, bitis: tam): metin
+    let r: metin = ""
+    let i: tam = bas
+    iken i < bitis
+        r = r + s[i]
+        i = i + 1
+    son
+    döndür r
+son
+
+fn _es_yeri(s: metin): tam
+    let i: tam = 0
+    iken i < uzunluk(s)
+        eğer s[i] == "="
+            döndür i
+        son
+        i = i + 1
+    son
+    döndür 0 - 1
+son

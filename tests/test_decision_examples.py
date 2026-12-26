@@ -32,6 +32,18 @@ EXPECTED = {
     "0003-break-continue-in-ir.md": ["10", "5"],
     "0004-text-indexing.md": ["3", "ç"],
     "0005-function-values.md": ["16"],
+    "0029-wasm-freeing-memory.md": ["1000", "1001"],
+    "0033-native-x86-backend.md": ["2432902008176640000", "0,1,4,9,", "200"],
+    "0032-wasm-equality-and-container-text.md": ["True", "True", "True", "nokta: Nokta(x: 1, y: 2)", "[\"it's\", 'ok']"],
+    "0031-wasm-text-functions.md": ["[AYŞE]", "True", "0.30000000000000004", "43", "a"],
+    "0030-wasm-maps-results.md": ["{'a': 2, 'b': 1}", "['a', 'b']", "tamam(30)", "hata('sayı değil: otuz')"],
+    "0023-maps.md": ["{'a': 2, 'b': 1}", "['a', 'b']", "2"],
+    "0022-lists-of-records-and-nested-lists.md": ["[Nokta(x: 9, y: 9), Nokta(x: 3, y: 4)]", "[[1, 2], [7, 8]]", "11"],
+    "0021-fixed-width-integers.md": ["250", "u8", "8", "25", "200000", "[72, 105]"],
+    "0020-result-values.md": ["True", "0.25", "hata('sıfıra bölme')", "sıfıra bölme", "43",
+                              "hata('Tam sayıya dönüştürülemedi.')", "True"],
+    "0019-records.md": ["Nokta(x: 3, y: 4)", "Nokta(x: 6, y: 4)", "False", "25", "9", "4", "Çizgi",
+                        "Çizgi(baş: Nokta(x: 3, y: 9), ad: 'a')"],
 }
 
 

@@ -1,0 +1,189 @@
+# CAN OS SATA sürücüsü (2.9.0, karar 0106): AHCI denetleyicisi, ilk bağlı SATA diski, yoklamalı DMA, LBA48.
+# disk.can ilk disk erişiminde ahci_var() ile bakar; AHCI diski varsa oku/yaz ona gider, yoksa eski IDE yolu kullanılır.
+# Gerçek donanımda denenmedi: yalnız Unicorn içinde sahte bir AHCI ile sınandı (tests/test_ahci.py). Hepsi fiziksel adreslerle.
+içe_aktar "usb.can"
+
+let A_DUR = 0x9A1500
+let A_ABAR = 0x9A1504
+let A_PORT = 0x9A1508
+let A_SEKTOR = 0x9A150C
+let AH_KOMUT_LISTESI = 0x19E0000
+let AH_FIS = 0x19E0400
+let AH_TABLO = 0x19E1000
+let AH_VERI = 0x19E2000
+
+# İlk AHCI denetleyicisini bulur (sınıf 01, alt sınıf 06, arayüz 01); bulursa bus*65536+aygit*256+işlev+1, yoksa 0.
+fn ahci_pci_bul(): tam
+  pci_tara()
+  return bellek_oku32(P_AHCI)
+end
+
+# Bir bağlantı noktasının komut işleyicisini durdurur. 0: tamam, 1: zaman aşımı.
+fn ahci_durdur(p: tam): tam
+  değişken c = bellek_oku32(p + 0x18)
+  bellek_yaz32(p + 0x18, bit_ve(c, 0xFFFFFFFE))
+  değişken n = 0
+  while bit_ve(bellek_oku32(p + 0x18), 0x8000) != 0 and n < 5000
+    usb_bekle(500)
+    n = n + 1
+  end
+  c = bellek_oku32(p + 0x18)
+  bellek_yaz32(p + 0x18, bit_ve(c, 0xFFFFFFEF))
+  n = 0
+  while bit_ve(bellek_oku32(p + 0x18), 0x4000) != 0 and n < 5000
+    usb_bekle(500)
+    n = n + 1
+  end
+  if bit_ve(bellek_oku32(p + 0x18), 0xC000) != 0
+    return 1
+  end
+  return 0
+end
+
+# Verilen komutu (LBA48, bir sektör) çalıştırır. yonu: 1 ise bellekten aygıta. 0: tamam, 1: hata.
+fn ahci_komut(komut: tam, lba: tam, yonu: tam, sayi: tam): tam
+  değişken p = bellek_oku32(A_PORT)
+  değişken i = 0
+  while i < 0x100
+    bellek_yaz32(AH_TABLO + i, 0)
+    i = i + 4
+  end
+  # komut tablosu: H2D FIS
+  bellek_yaz8(AH_TABLO, 0x27)
+  bellek_yaz8(AH_TABLO + 1, 0x80)
+  bellek_yaz8(AH_TABLO + 2, komut)
+  bellek_yaz8(AH_TABLO + 4, bit_ve(lba, 255))
+  bellek_yaz8(AH_TABLO + 5, bit_ve(sağa_kaydır(lba, 8), 255))
+  bellek_yaz8(AH_TABLO + 6, bit_ve(sağa_kaydır(lba, 16), 255))
+  if komut == 0xEC
+    bellek_yaz8(AH_TABLO + 7, 0)
+  değilse
+    bellek_yaz8(AH_TABLO + 7, 0x40)
+  end
+  bellek_yaz8(AH_TABLO + 8, bit_ve(sağa_kaydır(lba, 24), 255))
+  bellek_yaz8(AH_TABLO + 12, sayi)
+  # veri bölgesi: 512 bayt
+  bellek_yaz32(AH_TABLO + 0x80, AH_VERI)
+  bellek_yaz32(AH_TABLO + 0x8C, 511 + 0x80000000)
+  # komut başlığı
+  değişken dw0 = 5 + 0x10000
+  if yonu == 1
+    dw0 = dw0 + 0x40
+  end
+  bellek_yaz32(AH_KOMUT_LISTESI, dw0)
+  bellek_yaz32(AH_KOMUT_LISTESI + 4, 0)
+  bellek_yaz32(AH_KOMUT_LISTESI + 8, AH_TABLO)
+  bellek_yaz32(AH_KOMUT_LISTESI + 12, 0)
+  bellek_yaz32(p + 0x10, 0xFFFFFFFF)
+  bellek_yaz32(p + 0x38, 1)
+  değişken n = 0
+  while bit_ve(bellek_oku32(p + 0x38), 1) != 0 and n < 20000
+    if bit_ve(bellek_oku32(p + 0x10), 0x40000000) != 0
+      return 1
+    end
+    usb_bekle(200)
+    n = n + 1
+  end
+  if bit_ve(bellek_oku32(p + 0x38), 1) != 0
+    return 1
+  end
+  if bit_ve(bellek_oku32(p + 0x20), 0x89) != 0
+    return 1
+  end
+  return 0
+end
+
+# Bir kez dener: AHCI denetleyicisi ve ATA diski varsa kurar. A_DUR: 1 var, 2 yok.
+fn ahci_dene(): tam
+  bellek_yaz32(A_DUR, 2)
+  değişken bul = ahci_pci_bul()
+  if bul == 0
+    return 0
+  end
+  değişken bus = sağa_kaydır(bul - 1, 16)
+  değişken ay = bit_ve(sağa_kaydır(bul - 1, 8), 255)
+  değişken fk = bit_ve(bul - 1, 255)
+  değişken abar = bit_ve(pci_oku(bus, ay, fk, 0x24), 0xFFFFE000)
+  if abar == 0
+    return 0
+  end
+  pci_yaz(bus, ay, fk, 4, bit_veya(pci_oku(bus, ay, fk, 4), 6))
+  bellek_yaz32(A_ABAR, abar)
+  bellek_yaz32(abar + 4, 0x80000000)
+  değişken pi = bellek_oku32(abar + 0x0C)
+  değişken k = 0
+  while k < 32
+    if bit_ve(sağa_kaydır(pi, k), 1) != 0
+      değişken p = abar + 0x100 + k * 0x80
+      if bit_ve(bellek_oku32(p + 0x28), 15) == 3 and bellek_oku32(p + 0x24) == 0x101
+        if ahci_durdur(p) == 0
+          değişken i = 0
+          while i < 0x1000
+            bellek_yaz32(AH_KOMUT_LISTESI + i, 0)
+            i = i + 4
+          end
+          bellek_yaz32(p, AH_KOMUT_LISTESI)
+          bellek_yaz32(p + 4, 0)
+          bellek_yaz32(p + 8, AH_FIS)
+          bellek_yaz32(p + 12, 0)
+          bellek_yaz32(p + 0x30, 0xFFFFFFFF)
+          bellek_yaz32(p + 0x10, 0xFFFFFFFF)
+          bellek_yaz32(p + 0x18, bit_veya(bellek_oku32(p + 0x18), 0x10))
+          bellek_yaz32(p + 0x18, bit_veya(bellek_oku32(p + 0x18), 1))
+          bellek_yaz32(A_PORT, p)
+          if ahci_komut(0xEC, 0, 0, 0) == 0
+            bellek_yaz32(A_SEKTOR, bellek_oku32(AH_VERI + 200))
+            bellek_yaz32(A_DUR, 1)
+            return 1
+          end
+        end
+      end
+    end
+    k = k + 1
+  end
+  return 0
+end
+
+# AHCI diski var mı? (1/0) İlk çağrıda denenir.
+fn ahci_var(): tam
+  if bellek_oku32(A_DUR) == 0
+    ahci_dene()
+  end
+  if bellek_oku32(A_DUR) == 1
+    return 1
+  end
+  return 0
+end
+
+fn ahci_boyut(): tam
+  return bellek_oku32(A_SEKTOR)
+end
+
+# 512 baytı LBA sektöründen adrese okur. 0: tamam, 1: hata.
+fn ahci_oku(lba: tam, adres: tam): tam
+  if lba < 0 or ahci_komut(0x25, lba, 0, 1) != 0
+    return 1
+  end
+  değişken i = 0
+  while i < 512
+    bellek_yaz32(adres + i, bellek_oku32(AH_VERI + i))
+    i = i + 4
+  end
+  return 0
+end
+
+# 512 baytı adresten LBA sektörüne yazar ve önbelleği boşaltır. 0: tamam, 1: hata.
+fn ahci_yaz(lba: tam, adres: tam): tam
+  if lba < 0
+    return 1
+  end
+  değişken i = 0
+  while i < 512
+    bellek_yaz32(AH_VERI + i, bellek_oku32(adres + i))
+    i = i + 4
+  end
+  if ahci_komut(0x35, lba, 1, 1) != 0
+    return 1
+  end
+  return ahci_komut(0xEA, 0, 0, 0)
+end
