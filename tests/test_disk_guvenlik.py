@@ -1,9 +1,10 @@
 """Disk write safety (2.17.0, decision 0125): `kaydet` must never overwrite a disk that carries a partition table; `kur EVET` is the explicit way."""
 import unittest
 
-from tests.test_apps import _boot
+from tests.test_apps import HAVE_NASM, _boot, emulate
 
 
+@unittest.skipUnless(HAVE_NASM and emulate.available(), "nasm or the v86 emulator is not available")
 class DiskSafetyTests(unittest.TestCase):
     def windows_like_disk(self):
         d = bytearray(2048 * 512)
