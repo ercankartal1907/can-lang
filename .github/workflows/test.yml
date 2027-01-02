@@ -8,11 +8,16 @@ jobs:
         os: [ubuntu-latest, windows-latest]
         python: ["3.10", "3.12"]
     runs-on: ${{ matrix.os }}
+    env:
+      PYTHONUTF8: "1"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
+      - name: nasm and binutils
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y nasm binutils
       - name: Unit, integration, fuzz and acceptance tests
         run: python -m unittest discover -s tests -v
       - name: Deep fuzzing (nightly-sized run)

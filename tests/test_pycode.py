@@ -28,6 +28,8 @@ def outcome(module, fast, max_steps=None, reader=None):
     return lines, None, vm.steps
 
 
+AB = '"ab"'
+
 class Numbers:
     """A random program over numbers, texts and one list that often stops with a trap."""
 
@@ -61,7 +63,7 @@ class Numbers:
             c = r.random()
             if c < 0.3: e(f"{r.choice('abc')} = {self.i()}")
             elif c < 0.42: e(f"{r.choice('xy')} = {self.f()}")
-            elif c < 0.5: e(f"m = {r.choice(['m + metin_yap(a % 7)', 'metin_yap(x) + m', 'kırp(m)', 'm + m', '\"ab\"'])}")
+            elif c < 0.5: e(f"m = {r.choice(['m + metin_yap(a % 7)', 'metin_yap(x) + m', 'kırp(m)', 'm + m', AB])}")
             elif c < 0.56: e(f"xs[{self.i(1)} % 4] = {self.i(1)}")
             elif c < 0.6: e(f"a = tam_sayı({r.choice(['m', 'metin_yap(b)', 'x'])})")
             elif c < 0.75 and depth < 4:

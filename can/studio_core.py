@@ -263,7 +263,7 @@ def tpy_baslat(kaynak: str, klasor=None, bekleme: float = 1.5):
     log = os.path.join(d, "cikti.txt")
     with open(dosya, "w", encoding="utf-8") as f:
         f.write(kaynak)
-    env = dict(os.environ, PYTHONPATH=kok + os.pathsep + os.environ.get("PYTHONPATH", ""), PYTHONIOENCODING="utf-8")
+    env = dict(os.environ, PYTHONPATH=kok + os.pathsep + os.environ.get("PYTHONPATH", ""), PYTHONIOENCODING="utf-8", PYTHONUNBUFFERED="1")
     with open(log, "w", encoding="utf-8") as lg:
         p = subprocess.Popen([sys.executable, "-m", "can", "py", dosya], stdout=lg, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
                              cwd=str(klasor) if klasor else None, env=env)
