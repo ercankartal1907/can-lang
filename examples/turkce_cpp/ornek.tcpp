@@ -1,0 +1,22 @@
+#içer <iostream>
+#içer <vector>
+#içer <algorithm>
+
+kullanarak ad_alanı standart;
+
+tam topla(sabit vektör<tam>& v) {
+    tam t = 0;
+    her (tam x : v) t += x;
+    döndür t;
+}
+
+tam ana() {
+    vektör<tam> sayılar = {5, 3, 8};
+    sayılar.ekle_sona(1);
+    sırala(sayılar.başı(), sayılar.sonu());
+    her (tam x : sayılar) çıktı << x << " ";
+    çıktı << "toplam=" << topla(sayılar) << satır_sonu;
+    metin ad = "eğer bu bir metin";   // eğer yorum
+    çıktı << ad << satır_sonu;
+    döndür 0;
+}

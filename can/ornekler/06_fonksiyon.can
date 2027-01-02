@@ -1,0 +1,12 @@
+# 6. Fonksiyon: bir işi isim verip tekrar tekrar kullanırsın.
+fn kare(n: tam): tam
+    döndür n * n
+son
+
+fn selamla(ad: metin): metin
+    döndür "Selam " + ad + "!"
+son
+
+yazdır(selamla("CAN"))
+yazdır(kare(9))
+yazdır(kare(12))

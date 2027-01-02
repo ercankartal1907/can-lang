@@ -1,0 +1,574 @@
+# Çalışırken VGA kipi değiştirme (0.112.0, karar 0053): 80x25 metin kipi <-> 320x200 256 renk (kip 13h).
+# BIOS yok (korumalı kip), bu yüzden kip VGA yazmaçlarına doğrudan yazılarak kurulur. Kip 13h, yazı tipini tutan
+# 2. düzlemi bozar; bu yüzden grafiğe geçerken yazı tipi 0x9D0000'a saklanır, metne dönerken geri yüklenir.
+# 1.8.0 (karar 0077): grafige_gec_boyut ile 640x480, 800x600, 1024x768 (Bochs VBE, 8 bit renk, doğrusal çerçeve arabelleği);
+# büyük kiplerde arka tampon 0x1800000'da (en az 32 MB RAM).
+# Grafik kipinde yazılar da bu saklanan 8x16 yazı tipiyle çizilir.
+içe_aktar "ekran.can"
+
+let G_ACIK = 0x9CFFF0
+let G_FONT = 0x99E000
+let G_HEDEF = 0x9CFFF4
+let G_TAMPON = 0x9E0000
+let G_EKRAN = 0xA0000
+let G_GEN0 = 320
+let G_YUK0 = 200
+let G_LFB = 0x9CFFE0
+let G_TAMPONA = 0x9CFFE4
+let G_GENA = 0x9CFFE8
+let G_YUKA = 0x9CFFEC
+let G_VBE = 0x9CFFD8
+let G_TAMPON2 = 0x1800000
+
+# 2.4.0 (karar 0083): açılış yükleyicisi (BIOS VBE) çerçeve belleğini 0x500'e bildirdiyse (damga 'CANF') Bochs'a ve VGA
+# yazmaçlarına dokunulmaz: ekran 8 ya da 32 bit olabilir, satır uzunluğu (pitch) genişlikten büyük olabilir, kip istenenden
+# büyükse masaüstü ortalanır. Çizim hep arka tampona (8 bit, indeksli) yapılır; g_fb_goster() paletle ekrana çevirir.
+let G_FB = 0x1980000
+let G_DAC = 0x1980100
+let FB_BILGI = 0x500
+
+# Yazmaç tabloları: MISC, SEQ 0-4, CRTC 0-24, GC 0-8, AC 0-20 (toplam 61 bayt), onaltılık yazıyla (metin
+# sabitlerinde 0x80 ve üstü baytlar UTF-8 olarak iki bayta açılır).
+let G_KIP13 = "6303010F000E5F4F50825480BF1F00410000000000009C0E8F284096B9A3FF000000000040050FFF000102030405060708090A0B0C0D0E0F41000F0000"
+let G_KIP03 = "6703000300025F4F50825581BF1F004F0D0E000000509C0E8F281F96B9A3FF0000000000100E00FF000102030405140738393A3B3C3D3E3F0C000F0800"
+
+fn g_onaltilik(c: tam): tam
+  if c >= 65
+    return c - 55
+  end
+  return c - 48
+end
+
+fn g_bayt(t: metin, i: tam): tam
+  return g_onaltilik(bayt_al(t, i * 2)) * 16 + g_onaltilik(bayt_al(t, i * 2 + 1))
+end
+
+fn g_yazmaclar(t: metin)
+  port_yaz8(0x3C2, g_bayt(t, 0))
+  değişken i = 0
+  while i < 5
+    port_yaz8(0x3C4, i)
+    port_yaz8(0x3C5, g_bayt(t, 1 + i))
+    i = i + 1
+  end
+  # CRTC 0-7 yazmaçlarının kilidini aç
+  port_yaz8(0x3D4, 0x03)
+  port_yaz8(0x3D5, bit_veya(port_oku8(0x3D5), 0x80))
+  port_yaz8(0x3D4, 0x11)
+  port_yaz8(0x3D5, bit_ve(port_oku8(0x3D5), 0x7F))
+  i = 0
+  while i < 25
+    değişken v = g_bayt(t, 6 + i)
+    if i == 3
+      v = bit_veya(v, 0x80)
+    end
+    if i == 0x11
+      v = bit_ve(v, 0x7F)
+    end
+    port_yaz8(0x3D4, i)
+    port_yaz8(0x3D5, v)
+    i = i + 1
+  end
+  i = 0
+  while i < 9
+    port_yaz8(0x3CE, i)
+    port_yaz8(0x3CF, g_bayt(t, 31 + i))
+    i = i + 1
+  end
+  i = 0
+  while i < 21
+    port_oku8(0x3DA)
+    port_yaz8(0x3C0, i)
+    port_yaz8(0x3C0, g_bayt(t, 40 + i))
+    i = i + 1
+  end
+  port_oku8(0x3DA)
+  port_yaz8(0x3C0, 0x20)
+end
+
+# 2. düzleme (yazı tipi) düz erişim: yazma == 1 ise yazmak için.
+fn g_duzlem2(yazma: tam)
+  port_yaz8(0x3C4, 2)
+  if yazma == 1
+    port_yaz8(0x3C5, 4)
+  değilse
+    port_yaz8(0x3C5, 3)
+  end
+  port_yaz8(0x3C4, 4)
+  port_yaz8(0x3C5, 0x06)
+  port_yaz8(0x3CE, 4)
+  port_yaz8(0x3CF, 2)
+  port_yaz8(0x3CE, 5)
+  port_yaz8(0x3CF, 0x00)
+  port_yaz8(0x3CE, 6)
+  port_yaz8(0x3CF, 0x04)
+end
+
+fn g_dac(i: tam, r: tam, g: tam, b: tam)
+  değişken rr = sola_kaydır(r, 2) + sağa_kaydır(r, 4)
+  değişken gg = sola_kaydır(g, 2) + sağa_kaydır(g, 4)
+  değişken bb = sola_kaydır(b, 2) + sağa_kaydır(b, 4)
+  if fb_var() and bit_ve(bellek_oku32(FB_BILGI + 24), 2) != 0
+    bellek_yaz32(G_DAC + i * 4, sola_kaydır(bb, 16) + sola_kaydır(gg, 8) + rr)
+  değilse
+    bellek_yaz32(G_DAC + i * 4, sola_kaydır(rr, 16) + sola_kaydır(gg, 8) + bb)
+  end
+  port_yaz8(0x3C8, i)
+  port_yaz8(0x3C9, r)
+  port_yaz8(0x3C9, g)
+  port_yaz8(0x3C9, b)
+end
+
+# EGA'nın 64 rengi: i'nin bitleri rgbRGB.
+fn g_ega(i: tam, kayma: tam): tam
+  return bit_ve(sağa_kaydır(i, kayma), 1) * 0x2A + bit_ve(sağa_kaydır(i, kayma + 3), 1) * 0x15
+end
+
+fn g_ega_dac(d: tam, i: tam)
+  g_dac(d, g_ega(i, 2), g_ega(i, 1), g_ega(i, 0))
+end
+
+# Grafik paleti: 0-15 standart renkler, 16-231 6x6x6 renk küpü, 232-255 gri tonları.
+fn g_palet()
+  değişken esle = "\x00\x01\x02\x03\x04\x05\x14\x07\x38\x39\x3A\x3B\x3C\x3D\x3E\x3F"
+  değişken i = 0
+  while i < 16
+    g_ega_dac(i, bayt_al(esle, i))
+    i = i + 1
+  end
+  değişken duzey = "\x00\x0C\x19\x26\x33\x3F"
+  i = 0
+  while i < 216
+    değişken r = 0
+    değişken k = i
+    while k >= 36
+      k = k - 36
+      r = r + 1
+    end
+    değişken g = 0
+    while k >= 6
+      k = k - 6
+      g = g + 1
+    end
+    g_dac(16 + i, bayt_al(duzey, r), bayt_al(duzey, g), bayt_al(duzey, k))
+    i = i + 1
+  end
+  i = 0
+  while i < 24
+    değişken v = sağa_kaydır(i * 701, 8)
+    g_dac(232 + i, v, v, v)
+    i = i + 1
+  end
+end
+
+# Masaüstü açıkken (0x9A1000 = 1) çizim yerleşikleri çalışmaz: önce grafik() ile masaüstü askıya alınır.
+fn grafik_acik(): mantıksal
+  return bellek_oku32(G_ACIK) != 0 and bellek_oku32(0x9A1000) != 1
+end
+
+fn g_hedef(): tam
+  return bellek_oku32(G_HEDEF)
+end
+
+fn g_gen(): tam
+  değişken v = bellek_oku32(G_GENA)
+  if v == 0
+    return G_GEN0
+  end
+  return v
+end
+
+fn g_yuk(): tam
+  değişken v = bellek_oku32(G_YUKA)
+  if v == 0
+    return G_YUK0
+  end
+  return v
+end
+
+# Görünen ekranın adresi: kip 13h'de 0xA0000, VBE'de doğrusal çerçeve arabelleği.
+fn g_ekran(): tam
+  if bellek_oku32(G_VBE) != 0
+    return bellek_oku32(G_LFB)
+  end
+  return G_EKRAN
+end
+
+fn g_tampon(): tam
+  return bellek_oku32(G_TAMPONA)
+end
+
+fn vbe_yaz(i: tam, v: tam)
+  port_yaz16(0x1CE, i)
+  port_yaz16(0x1CF, v)
+end
+
+fn vbe_oku(i: tam): tam
+  port_yaz16(0x1CE, i)
+  return port_oku16(0x1CF)
+end
+
+fn vbe_var(): mantıksal
+  değişken id = vbe_oku(0)
+  return id >= 0xB0C0 and id <= 0xB0CF
+end
+
+# Doğrusal çerçeve arabelleğinin adresi: PCI'da 1234:1111 aygıtının BAR0'ı (bulunamazsa 0xE0000000).
+fn vbe_lfb(): tam
+  değişken dev = 0
+  while dev < 32
+    port_yaz32(0xCF8, 0x80000000 + dev * 2048)
+    if port_oku32(0xCFC) == 0x11111234
+      port_yaz32(0xCF8, 0x80000000 + dev * 2048 + 16)
+      değişken bar = port_oku32(0xCFC)
+      return bit_ve(bar, 0xFFFFFFF0)
+    end
+    dev = dev + 1
+  end
+  return 0xE0000000
+end
+
+fn grafik_temizle(renk: tam)
+  değişken d = renk * 0x01010101
+  değişken h = g_hedef()
+  değişken i = 0
+  while i < g_gen() * g_yuk()
+    bellek_yaz32(h + i, d)
+    i = i + 4
+  end
+end
+
+fn fb_var(): mantıksal
+  return bellek_oku32(FB_BILGI) == 0x464E4143
+end
+
+# Gerçek ekrana tek nokta (arka tampondaki 8 bit indeks; 32 bitte palet tablosundan renk).
+fn g_ekran_px(x: tam, y: tam, idx: tam)
+  if fb_var() and bellek_oku32(G_FB) == 1
+    değişken a = bellek_oku32(G_LFB) + (y + bellek_oku32(G_FB + 16)) * bellek_oku32(G_FB + 4) + (x + bellek_oku32(G_FB + 12)) * bellek_oku32(G_FB + 32)
+    if bellek_oku32(G_FB + 32) == 4
+      bellek_yaz32(a, bellek_oku32(G_DAC + idx * 4))
+    değilse
+      bellek_yaz8(a, idx)
+    end
+  değilse
+    bellek_yaz8(g_ekran() + y * g_gen() + x, idx)
+  end
+end
+
+# Arka tamponu (indeksli) gerçek ekrana yazar: satır uzunluğu, kaydırma ve 8/32 bit renk hesaba katılır.
+fn g_fb_goster()
+  değişken t = g_tampon()
+  değişken gen = g_gen()
+  değişken yuk = g_yuk()
+  değişken pitch = bellek_oku32(G_FB + 4)
+  değişken bpp = bellek_oku32(G_FB + 32)
+  değişken ilk = bellek_oku32(G_LFB) + bellek_oku32(G_FB + 16) * pitch + bellek_oku32(G_FB + 12) * bpp
+  değişken r = 0
+  while r < yuk
+    değişken kaynak = t + r * gen
+    değişken hedef = ilk + r * pitch
+    değişken c = 0
+    if bpp == 1
+      while c < gen
+        bellek_yaz32(hedef + c, bellek_oku32(kaynak + c))
+        c = c + 4
+      end
+    değilse
+      while c < gen
+        bellek_yaz32(hedef + c * 4, bellek_oku32(G_DAC + bellek_oku8(kaynak + c) * 4))
+        c = c + 1
+      end
+    end
+    r = r + 1
+  end
+end
+
+fn g_fb_temizle()
+  değişken n = bellek_oku32(G_FB + 4) * bellek_oku32(G_FB + 24)
+  değişken e = bellek_oku32(G_LFB)
+  değişken i = 0
+  while i < n
+    bellek_yaz32(e + i, 0)
+    i = i + 4
+  end
+end
+
+# Arka tampon kullanılıyorsa onu ekrana kopyalar.
+fn grafik_goster()
+  if g_hedef() != g_ekran() and fb_var() and bellek_oku32(G_FB) == 1
+    g_fb_goster()
+  end
+  if g_hedef() != g_ekran() and not (fb_var() and bellek_oku32(G_FB) == 1)
+    değişken e = g_ekran()
+    değişken t = g_tampon()
+    değişken i = 0
+    while i < g_gen() * g_yuk()
+      bellek_yaz32(e + i, bellek_oku32(t + i))
+      i = i + 4
+    end
+  end
+end
+
+# Metin kipinden 320x200 grafiğe geçer (zaten grafikteyse yalnız ekranı temizler). tamponlu == 1 ise çizimler
+# arka tampona gider ve grafik_goster() ile ekrana çıkar (titremesiz canlandırma için).
+fn grafige_gec(tamponlu: tam)
+  değişken d = grafige_gec_boyut(tamponlu, 320, 200)
+end
+
+# Yükleyicinin kurduğu VBE kipinde (2.4.0) masaüstü/grafik: yalnız 640x480, 800x600, 1024x768 ve ekrana sığanlar.
+fn grafige_gec_fb(tamponlu: tam, gen: tam, yuk: tam): tam
+  değişken rw = bellek_oku32(FB_BILGI + 12)
+  değişken rh = bellek_oku32(FB_BILGI + 16)
+  if gen > rw or yuk > rh
+    return 1
+  end
+  if not ((gen == 640 and yuk == 480) or (gen == 800 and yuk == 600) or (gen == 1024 and yuk == 768))
+    return 1
+  end
+  if bellek_oku32(G_ACIK) == 0
+    değişken c = 0
+    while c < 256
+      değişken satir = 0
+      while satir < 16
+        bellek_yaz8(G_FONT + c * 32 + satir, bellek_oku8(0x30000 + c * 16 + satir))
+        satir = satir + 1
+      end
+      c = c + 1
+    end
+    bellek_yaz32(G_ACIK, 1)
+  end
+  değişken bpp = sağa_kaydır(bellek_oku32(FB_BILGI + 20), 3)
+  bellek_yaz32(G_FB, 1)
+  bellek_yaz32(G_FB + 4, bellek_oku32(FB_BILGI + 8))
+  bellek_yaz32(G_FB + 8, bellek_oku32(FB_BILGI + 20))
+  bellek_yaz32(G_FB + 12, sağa_kaydır(rw - gen, 1))
+  bellek_yaz32(G_FB + 16, sağa_kaydır(rh - yuk, 1))
+  bellek_yaz32(G_FB + 20, rw)
+  bellek_yaz32(G_FB + 24, rh)
+  bellek_yaz32(G_FB + 32, bpp)
+  bellek_yaz32(G_LFB, bellek_oku32(FB_BILGI + 4))
+  bellek_yaz32(G_VBE, 1)
+  bellek_yaz32(G_TAMPONA, G_TAMPON2)
+  bellek_yaz32(G_GENA, gen)
+  bellek_yaz32(G_YUKA, yuk)
+  g_palet()
+  g_fb_temizle()
+  bellek_yaz32(G_HEDEF, g_tampon())
+  grafik_temizle(0)
+  return 0
+end
+
+# 0: tamam, 1: bu boyut yok ya da VBE yok. 320x200 kip 13h, diğerleri VBE (640x480, 800x600, 1024x768).
+fn grafige_gec_boyut(tamponlu: tam, gen: tam, yuk: tam): tam
+  if fb_var()
+    return grafige_gec_fb(tamponlu, gen, yuk)
+  end
+  değişken buyuk = 1
+  if gen == 320 and yuk == 200
+    buyuk = 0
+  değilse
+    if not ((gen == 640 and yuk == 480) or (gen == 800 and yuk == 600) or (gen == 1024 and yuk == 768))
+      return 1
+    end
+    if not vbe_var()
+      return 1
+    end
+  end
+  if bellek_oku32(G_ACIK) == 0
+    g_duzlem2(0)
+    değişken i = 0
+    while i < 8192
+      bellek_yaz32(G_FONT + i, bellek_oku32(G_EKRAN + i))
+      i = i + 4
+    end
+    bellek_yaz32(G_ACIK, 1)
+  end
+  if bellek_oku32(G_VBE) != 0
+    vbe_yaz(4, 0)
+    bellek_yaz32(G_VBE, 0)
+  end
+  if buyuk == 1
+    vbe_yaz(1, gen)
+    vbe_yaz(2, yuk)
+    vbe_yaz(3, 8)
+    vbe_yaz(4, 0x41)
+    bellek_yaz32(G_LFB, vbe_lfb())
+    bellek_yaz32(G_VBE, 1)
+    bellek_yaz32(G_TAMPONA, G_TAMPON2)
+  değilse
+    g_yazmaclar(G_KIP13)
+    bellek_yaz32(G_TAMPONA, G_TAMPON)
+  end
+  bellek_yaz32(G_GENA, gen)
+  bellek_yaz32(G_YUKA, yuk)
+  g_palet()
+  bellek_yaz32(G_HEDEF, g_ekran())
+  grafik_temizle(0)
+  if tamponlu == 1
+    bellek_yaz32(G_HEDEF, g_tampon())
+    grafik_temizle(0)
+  end
+  return 0
+end
+
+# Grafikten 80x25 metin kipine döner, yazı tipini ve renkleri geri yükler, ekranı temizler.
+fn metne_don()
+  if bellek_oku32(G_ACIK) != 0 and not fb_var()
+    if bellek_oku32(G_VBE) != 0
+      vbe_yaz(4, 0)
+      bellek_yaz32(G_VBE, 0)
+    end
+    bellek_yaz32(G_GENA, 0)
+    bellek_yaz32(G_YUKA, 0)
+    g_yazmaclar(G_KIP03)
+    g_duzlem2(1)
+    değişken i = 0
+    while i < 8192
+      bellek_yaz32(G_EKRAN + i, bellek_oku32(G_FONT + i))
+      i = i + 4
+    end
+    g_yazmaclar(G_KIP03)
+    i = 0
+    while i < 64
+      g_ega_dac(i, i)
+      i = i + 1
+    end
+    bellek_yaz32(G_ACIK, 0)
+    ekran_temizle()
+  end
+end
+
+fn g_nokta(x: tam, y: tam, renk: tam)
+  if x >= 0 and x < g_gen() and y >= 0 and y < g_yuk()
+    bellek_yaz8(g_hedef() + y * g_gen() + x, renk)
+  end
+end
+
+fn g_kutu(x: tam, y: tam, w: tam, h: tam, renk: tam)
+  değişken x0 = x
+  değişken y0 = y
+  değişken x1 = x + w
+  değişken y1 = y + h
+  if x0 < 0
+    x0 = 0
+  end
+  if y0 < 0
+    y0 = 0
+  end
+  if x1 > g_gen()
+    x1 = g_gen()
+  end
+  if y1 > g_yuk()
+    y1 = g_yuk()
+  end
+  değişken yy = y0
+  while yy < y1
+    değişken p = g_hedef() + yy * g_gen() + x0
+    değişken son_p = p + x1 - x0
+    while p < son_p
+      bellek_yaz8(p, renk)
+      p = p + 1
+    end
+    yy = yy + 1
+  end
+end
+
+fn g_mutlak(a: tam): tam
+  if a < 0
+    return 0 - a
+  end
+  return a
+end
+
+# Bresenham çizgisi.
+fn g_cizgi(x0: tam, y0: tam, x1: tam, y1: tam, renk: tam)
+  değişken dx = g_mutlak(x1 - x0)
+  değişken dy = 0 - g_mutlak(y1 - y0)
+  değişken sx = 1
+  if x0 > x1
+    sx = 0 - 1
+  end
+  değişken sy = 1
+  if y0 > y1
+    sy = 0 - 1
+  end
+  değişken e = dx + dy
+  değişken x = x0
+  değişken y = y0
+  değişken surer = 1
+  değişken adim = 0
+  while surer == 1 and adim < 2000
+    g_nokta(x, y, renk)
+    if x == x1 and y == y1
+      surer = 0
+    değilse
+      değişken e2 = e * 2
+      if e2 >= dy
+        e = e + dy
+        x = x + sx
+      end
+      if e2 <= dx
+        e = e + dx
+        y = y + sy
+      end
+    end
+    adim = adim + 1
+  end
+end
+
+# Orta nokta çember algoritması; dolu == 1 ise içi boyanır.
+fn g_daire(cx: tam, cy: tam, r: tam, renk: tam, dolu: tam)
+  değişken x = r
+  değişken y = 0
+  değişken e = 1 - r
+  while x >= y
+    if dolu == 1
+      g_kutu(cx - x, cy + y, 2 * x + 1, 1, renk)
+      g_kutu(cx - x, cy - y, 2 * x + 1, 1, renk)
+      g_kutu(cx - y, cy + x, 2 * y + 1, 1, renk)
+      g_kutu(cx - y, cy - x, 2 * y + 1, 1, renk)
+    değilse
+      g_nokta(cx + x, cy + y, renk)
+      g_nokta(cx - x, cy + y, renk)
+      g_nokta(cx + x, cy - y, renk)
+      g_nokta(cx - x, cy - y, renk)
+      g_nokta(cx + y, cy + x, renk)
+      g_nokta(cx - y, cy + x, renk)
+      g_nokta(cx + y, cy - x, renk)
+      g_nokta(cx - y, cy - x, renk)
+    end
+    y = y + 1
+    if e < 0
+      e = e + 2 * y + 1
+    değilse
+      x = x - 1
+      e = e + 2 * (y - x) + 1
+    end
+  end
+end
+
+# Saklanan 8x16 yazı tipiyle bir karakter çizer (arka plan saydam).
+fn g_harf(x: tam, y: tam, c: tam, renk: tam)
+  değişken satir = 0
+  while satir < 16
+    değişken bitler = bellek_oku8(G_FONT + bit_ve(c, 255) * 32 + satir)
+    if bitler != 0
+      değişken sutun = 0
+      while sutun < 8
+        if bit_ve(bitler, sağa_kaydır(128, sutun)) != 0
+          g_nokta(x + sutun, y + satir, renk)
+        end
+        sutun = sutun + 1
+      end
+    end
+    satir = satir + 1
+  end
+end
+
+fn g_nokta_oku(x: tam, y: tam): tam
+  if x >= 0 and x < g_gen() and y >= 0 and y < g_yuk()
+    return bellek_oku8(g_hedef() + y * g_gen() + x)
+  end
+  return 0
+end

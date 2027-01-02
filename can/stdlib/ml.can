@@ -1,0 +1,277 @@
+# CAN standart kütüphanesi: temel makine öğrenmesi (doğrusal/lojistik regresyon, k-NN, k-means)
+# Kullanım: içe_aktar "std/ml.can"   (Gemini taslağı; CAN'da doğrulandı)
+
+içe_aktar "std/matematik.can"
+
+# e^x için Taylor yaklaşımı (x [-20, 20] aralığına sınırlanır): _ml_exp(0.0) -> 1.0
+fn _ml_exp(x: ondalık): ondalık
+    değişken z = x
+    eğer z > 20.0
+        z = 20.0
+    son
+    eğer z < -20.0
+        z = -20.0
+    son
+    değişken negatif = yanlış
+    eğer z < 0.0
+        negatif = doğru
+        z = -z
+    son
+    değişken toplam = 1.0
+    değişken terim = 1.0
+    değişken i = 1
+    iken i <= 20
+        terim = (terim * z) / ondalık_sayı(i)
+        toplam = toplam + terim
+        i = i + 1
+    son
+    eğer negatif
+        döndür 1.0 / toplam
+    son
+    döndür toplam
+son
+
+# İki nokta (düz liste dilimi) arasındaki karesel mesafe: _ml_mesafe_kare([0.0, 0.0], 0, [3.0, 4.0], 0, 2) -> 25.0
+fn _ml_mesafe_kare(a: liste[ondalık], bas_a: tam, b: liste[ondalık], bas_b: tam, boyut: tam): ondalık
+    değişken toplam = 0.0
+    değişken j = 0
+    iken j < boyut
+        değişken fark = a[bas_a + j] - b[bas_b + j]
+        toplam = toplam + (fark * fark)
+        j = j + 1
+    son
+    döndür toplam
+son
+
+# Sigmoid: ml_sigmoid(0.0) -> 0.5
+fn ml_sigmoid(z: ondalık): ondalık
+    döndür 1.0 / (1.0 + _ml_exp(-z))
+son
+
+# Gradyan inişiyle tek değişkenli doğrusal regresyon; [w, b] döndürür: ml_dogrusal_egit([1.0, 2.0, 3.0], [3.0, 5.0, 7.0], 0.05, 500) -> [~2.0, ~1.0]
+fn ml_dogrusal_egit(xs: liste[ondalık], ys: liste[ondalık], ogrenme_orani: ondalık, adim: tam): liste[ondalık]
+    değişken n = uzunluk(xs)
+    eğer n == 0
+        döndür [0.0, 0.0]
+    son
+    eğer n != uzunluk(ys)
+        döndür [0.0, 0.0]
+    son
+    değişken w = 0.0
+    değişken b = 0.0
+    değişken nf = ondalık_sayı(n)
+    değişken t = 0
+    iken t < adim
+        değişken dw = 0.0
+        değişken db = 0.0
+        değişken i = 0
+        iken i < n
+            değişken sapma = ((w * xs[i]) + b) - ys[i]
+            dw = dw + (sapma * xs[i])
+            db = db + sapma
+            i = i + 1
+        son
+        w = w - (ogrenme_orani * (dw / nf))
+        b = b - (ogrenme_orani * (db / nf))
+        t = t + 1
+    son
+    döndür [w, b]
+son
+
+# [w, b] modeliyle tahmin: ml_dogrusal_tahmin([2.0, 1.0], 4.0) -> 9.0
+fn ml_dogrusal_tahmin(model: liste[ondalık], x: ondalık): ondalık
+    eğer uzunluk(model) < 2
+        döndür 0.0
+    son
+    döndür (model[0] * x) + model[1]
+son
+
+# Gradyan inişiyle tek değişkenli lojistik regresyon (ys: 0.0 veya 1.0); [w, b] döndürür
+fn ml_lojistik_egit(xs: liste[ondalık], ys: liste[ondalık], ogrenme_orani: ondalık, adim: tam): liste[ondalık]
+    değişken n = uzunluk(xs)
+    eğer n == 0
+        döndür [0.0, 0.0]
+    son
+    eğer n != uzunluk(ys)
+        döndür [0.0, 0.0]
+    son
+    değişken w = 0.0
+    değişken b = 0.0
+    değişken nf = ondalık_sayı(n)
+    değişken t = 0
+    iken t < adim
+        değişken dw = 0.0
+        değişken db = 0.0
+        değişken i = 0
+        iken i < n
+            değişken sapma = ml_sigmoid((w * xs[i]) + b) - ys[i]
+            dw = dw + (sapma * xs[i])
+            db = db + sapma
+            i = i + 1
+        son
+        w = w - (ogrenme_orani * (dw / nf))
+        b = b - (ogrenme_orani * (db / nf))
+        t = t + 1
+    son
+    döndür [w, b]
+son
+
+# Lojistik modelle olasılık (0.0..1.0): ml_lojistik_tahmin([1.0, 0.0], 0.0) -> 0.5
+fn ml_lojistik_tahmin(model: liste[ondalık], x: ondalık): ondalık
+    eğer uzunluk(model) < 2
+        döndür 0.5
+    son
+    döndür ml_sigmoid((model[0] * x) + model[1])
+son
+
+# Lojistik modelle sınıf (0 veya 1), olasılık eşiğe eşit ya da büyükse 1: ml_lojistik_sinif([1.0, 0.0], 2.0, 0.5) -> 1
+fn ml_lojistik_sinif(model: liste[ondalık], x: ondalık, esik: ondalık): tam
+    eğer ml_lojistik_tahmin(model, x) >= esik
+        döndür 1
+    son
+    döndür 0
+son
+
+# k-en-yakın-komşu ile sınıf tahmini; xs düz liste (n * boyut), etiketler liste[tam]; geçersiz girdide -1
+fn ml_knn_tahmin(xs: liste[ondalık], etiketler: liste[tam], boyut: tam, sorgu: liste[ondalık], k: tam): tam
+    değişken n = uzunluk(etiketler)
+    eğer n == 0
+        döndür -1
+    son
+    eğer boyut <= 0
+        döndür -1
+    son
+    eğer uzunluk(xs) != (n * boyut)
+        döndür -1
+    son
+    eğer uzunluk(sorgu) != boyut
+        döndür -1
+    son
+    değişken secim_k = k
+    eğer secim_k <= 0
+        secim_k = 1
+    son
+    eğer secim_k > n
+        secim_k = n
+    son
+    değişken mesafeler: liste[ondalık] = liste_yap(n, 0.0)
+    değişken sira: liste[tam] = liste_yap(n, 0)
+    değişken i = 0
+    iken i < n
+        mesafeler[i] = _ml_mesafe_kare(xs, i * boyut, sorgu, 0, boyut)
+        sira[i] = i
+        i = i + 1
+    son
+    # ilk secim_k komşu için seçim sıralaması
+    değişken a = 0
+    iken a < secim_k
+        değişken en_kucuk = a
+        değişken c = a + 1
+        iken c < n
+            eğer mesafeler[sira[c]] < mesafeler[sira[en_kucuk]]
+                en_kucuk = c
+            son
+            c = c + 1
+        son
+        değişken gecici = sira[a]
+        sira[a] = sira[en_kucuk]
+        sira[en_kucuk] = gecici
+        a = a + 1
+    son
+    # oylama (eşitlikte en yakın komşunun etiketi kazanır)
+    değişken oylar: sözlük[metin, tam] = {}
+    değişken en_cok_etiket = etiketler[sira[0]]
+    değişken en_cok_oy = 0
+    değişken m = 0
+    iken m < secim_k
+        değişken et = etiketler[sira[m]]
+        değişken anahtar = metin_yap(et)
+        değişken yeni_oy = 1
+        eğer anahtar_var(oylar, anahtar)
+            yeni_oy = oylar[anahtar] + 1
+        son
+        oylar[anahtar] = yeni_oy
+        eğer yeni_oy > en_cok_oy
+            en_cok_oy = yeni_oy
+            en_cok_etiket = et
+        son
+        m = m + 1
+    son
+    döndür en_cok_etiket
+son
+
+# k-means kümeleme; her noktanın küme indisini (0..k-1) döndürür (ilk k nokta başlangıç merkezi); geçersiz girdide []
+fn ml_kmeans_kumele(xs: liste[ondalık], boyut: tam, k: tam, adim: tam): liste[tam]
+    eğer boyut <= 0
+        döndür liste_yap(0, 0)
+    son
+    eğer k <= 0
+        döndür liste_yap(0, 0)
+    son
+    değişken toplam_eleman = uzunluk(xs)
+    eğer toplam_eleman == 0
+        döndür liste_yap(0, 0)
+    son
+    değişken n = bolum(toplam_eleman, boyut)
+    eğer (n * boyut) != toplam_eleman
+        döndür liste_yap(0, 0)
+    son
+    eğer k > n
+        döndür liste_yap(0, 0)
+    son
+    değişken merkezler: liste[ondalık] = liste_yap(k * boyut, 0.0)
+    değişken i = 0
+    iken i < (k * boyut)
+        merkezler[i] = xs[i]
+        i = i + 1
+    son
+    değişken atamalar: liste[tam] = liste_yap(n, 0)
+    değişken t = 0
+    iken t < adim
+        değişken p = 0
+        iken p < n
+            değişken en_yakin = 0
+            değişken en_kisa = _ml_mesafe_kare(xs, p * boyut, merkezler, 0, boyut)
+            değişken c = 1
+            iken c < k
+                değişken d = _ml_mesafe_kare(xs, p * boyut, merkezler, c * boyut, boyut)
+                eğer d < en_kisa
+                    en_kisa = d
+                    en_yakin = c
+                son
+                c = c + 1
+            son
+            atamalar[p] = en_yakin
+            p = p + 1
+        son
+        değişken toplamlar: liste[ondalık] = liste_yap(k * boyut, 0.0)
+        değişken sayilar: liste[tam] = liste_yap(k, 0)
+        p = 0
+        iken p < n
+            değişken kume = atamalar[p]
+            sayilar[kume] = sayilar[kume] + 1
+            değişken j = 0
+            iken j < boyut
+                değişken m_idx = (kume * boyut) + j
+                toplamlar[m_idx] = toplamlar[m_idx] + xs[(p * boyut) + j]
+                j = j + 1
+            son
+            p = p + 1
+        son
+        değişken c2 = 0
+        iken c2 < k
+            eğer sayilar[c2] > 0
+                değişken adet_f = ondalık_sayı(sayilar[c2])
+                değişken j2 = 0
+                iken j2 < boyut
+                    değişken m_idx2 = (c2 * boyut) + j2
+                    merkezler[m_idx2] = toplamlar[m_idx2] / adet_f
+                    j2 = j2 + 1
+                son
+            son
+            c2 = c2 + 1
+        son
+        t = t + 1
+    son
+    döndür atamalar
+son

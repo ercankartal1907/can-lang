@@ -21,14 +21,16 @@ from .compiler.parser import Parser
 from .runtime import Interpreter
 from .security import SecurityPolicy
 
-ENGINES = ("auto", "interp", "vm")
+PROGRAM_STEPS = 200_000_000   # for a program someone started: a loop that never ends stops after a few seconds (2.18.18)
+ENGINES = ("auto", "interp", "vm", "wasm", "native")
 
 
 def load_program(source: str, root=None) -> list:
     """Parse a program and expand its imports (imports need a project root)."""
-    program = Parser(lex(source)).parse()
+    tokens = lex(source)
+    program = Parser(tokens).parse()
     if root is not None:
-        program = expand_imports(program, Path(root))
+        program = expand_imports(program, Path(root), tokens)
     return program
 
 
@@ -41,17 +43,27 @@ def try_lower(source: str, root=None) -> CANModule | None:
 
 
 def run_program(source: str, grants=frozenset(), sandbox=".can_sandbox",
-                output=print, engine: str = "auto", root=None, reader=None, prompt_sink=None) -> str:
+                output=print, engine: str = "auto", root=None, reader=None, prompt_sink=None, machine=None, max_steps=None) -> str:
     """Run a whole program. Returns the engine that ran it: 'interp' or 'vm'.
 
     root: the project directory; imports are resolved inside it."""
     if engine not in ENGINES:
         raise ValueError(f"Bilinmeyen motor: {engine}")
+    if engine == "native":
+        from .native.x86 import run_x86
+        module = lower_statements(load_program(source, root))
+        run_x86(module, frozenset(grants), output, sandbox=sandbox)
+        return "native"
+    if engine == "wasm":
+        from .native.wasm import run_wasm
+        module = lower_statements(load_program(source, root))
+        run_wasm(module, frozenset(grants), output)
+        return "wasm"
     if engine != "interp":
         module = try_lower(source, root) if engine == "auto" else lower_statements(load_program(source, root))
         if module is not None:
             vm = VM(compile_module(module), granted=frozenset(grants), output=output, sandbox=sandbox, reader=reader,
-                    prompt_sink=prompt_sink)
+                    prompt_sink=prompt_sink, machine=machine, max_steps=max_steps)
             vm.call(TOPLEVEL, [])
             return "vm"
         if engine == "vm":

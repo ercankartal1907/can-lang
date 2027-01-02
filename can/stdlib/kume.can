@@ -1,0 +1,75 @@
+# CAN standart kütüphanesi: ilk görünüm sırasını koruyan kümeler
+# Kullanım: içe_aktar "std/kume.can"
+
+içe_aktar "std/metin.can"
+# İki tarafta da olanları bir kez alır. kume_kesisim(["a"], ["a"]) -> ["a"]
+fn kume_kesisim(a: liste[metin], b: liste[metin]): liste[metin]
+    let havuz: sözlük[metin, tam] = {}
+    her x içinde b
+        havuz[x] = 1
+    son
+    let r = liste_yap(0, "")
+    her v içinde a
+        eğer anahtar_var(havuz, v)
+            r = liste_ekle(r, v)
+            havuz = anahtar_sil(havuz, v)
+        son
+    son
+    döndür r
+son
+
+# Sağda olmayanlar. kume_fark(["ç","a"], ["a"]) -> ["ç"]
+fn kume_fark(a: liste[metin], b: liste[metin]): liste[metin]
+    let varlik: sözlük[metin, tam] = {}
+    her x içinde b
+        varlik[x] = 1
+    son
+    let r = liste_yap(0, "")
+    her v içinde a
+        eğer değil anahtar_var(varlik, v)
+            varlik[v] = 1
+            r = liste_ekle(r, v)
+        son
+    son
+    döndür r
+son
+
+# Soldan başlayarak birleştirir. kume_birlesim(["a"], ["b"]) -> ["a","b"]
+fn kume_birlesim(a: liste[metin], b: liste[metin]): liste[metin]
+    let r = kume_fark(a, liste_yap(0, ""))
+    her v içinde kume_fark(b, a)
+        r = liste_ekle(r, v)
+    son
+    döndür r
+son
+
+# Eşitlik de kabul edilir. kume_alt(["a"], ["b","a"]) -> doğru
+fn kume_alt(a: liste[metin], b: liste[metin]): mantıksal
+    döndür uzunluk(kume_fark(a, b)) == 0
+son
+
+# Sıra ve tekrar önemsizdir. kume_esit(["a","a"], ["a"]) -> doğru
+fn kume_esit(a: liste[metin], b: liste[metin]): mantıksal
+    döndür kume_alt(a, b) ve kume_alt(b, a)
+son
+
+# Tam sayı farkı. kume_tam_fark([1,2], [1]) -> [2]
+fn kume_tam_fark(a: liste[tam], b: liste[tam]): liste[tam]
+    let varlik: sözlük[tam, tam] = {}
+    her x içinde b
+        varlik[x] = 1
+    son
+    let r = liste_yap(0, 0)
+    her v içinde a
+        eğer değil anahtar_var(varlik, v)
+            varlik[v] = 1
+            r = liste_ekle(r, v)
+        son
+    son
+    döndür r
+son
+
+# Tam sayı alt kümesi. kume_tam_alt([3], [1,2]) -> yanlış
+fn kume_tam_alt(a: liste[tam], b: liste[tam]): mantıksal
+    döndür uzunluk(kume_tam_fark(a, b)) == 0
+son

@@ -1,0 +1,83 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+
+# Saniyeleri gösterir. _krono_saat(65) -> 00:01:05
+fn _krono_saat(n: tam): metin
+    let dk = tam_sayı(ondalık_sayı(n) / 60.0)
+    let sa = tam_sayı(ondalık_sayı(dk) / 60.0)
+    döndür sol_doldur(metin_yap(sa),2,"0") + ":" + sol_doldur(metin_yap(dk % 60),2,"0") + ":" + sol_doldur(metin_yap(n % 60),2,"0")
+son
+
+# Örnek olay("odak","","") 25 dakikalık çalışmayı hazırlar.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let tur = oyun_sayi(durum,"tur",0)
+    let n = oyun_sayi(durum,"sn",0)
+    let aktif = oyun_sayi(durum,"aktif",0)
+    let adet = oyun_sayi(durum,"adet",0)
+    let ara = oyun_sayi(durum,"ara",0)
+    let zaman = simdi()
+    let bas = oyun_sayi(durum,"bas",zaman)
+    eğer aktif == 1 ve zaman >= bas
+        n = n + zaman - bas
+    son
+    eğer ad == "odak" veya ad == "saat" veya ad == "sifir"
+        n = 0
+        ara = 0
+        aktif = 0
+        eğer ad == "odak"
+            tur = 1
+        son
+        eğer ad == "saat"
+            tur = 0
+        son
+    son
+    eğer ad == "ac"
+        aktif = 1 - aktif
+    son
+    eğer ad == "tur_al" ve tur == 0
+        ara = n
+    son
+    # Çalışma ve dinlenme arasında kullanıcı yeni bölümü kendisi başlatır.
+    eğer tur == 1 ve n >= 1500
+        tur = 2
+        adet = adet + 1
+        n = 0
+        aktif = 0
+    son
+    eğer tur == 2 ve n >= 300
+        tur = 1
+        n = 0
+        aktif = 0
+    son
+    let hedef = [60,1500,300]
+    let isim = ["Kronometre","Odaklan   •   25 dakika","Mola   •   5 dakika"]
+    let renk = ["#7dd3fc","#ff9589","#5eead4"]
+    let durumlar = ["Hazır / Duraklatıldı","Çalışıyor"]
+    let saniye = n
+    let oran = n % 60
+    eğer tur != 0
+        saniye = hedef[tur] - n
+        oran = n
+    son
+    let c = cizim_zemin(400,124,"#111e35")
+    c = c + cizim_yazi(20,17,isim[tur],renk[tur]) + cizim_yazi(20,51,_krono_saat(saniye),"#ffffff")
+    c = c + cizim_yazi(170,51,durumlar[aktif],"#bbcfeb") + cizim_dikdortgen(20,93,360,7,"#314565")
+    let w = tam_sayı(ondalık_sayı(oran * 360) / ondalık_sayı(hedef[tur]))
+    eğer w > 0
+        c = c + cizim_dikdortgen(20,93,w,7,renk[tur])
+    son
+    let u = pencere_baslik("Zaman   •   Tamamlanan odak " + metin_yap(adet)) + pencere_tuval("panel",400,124,c)
+    u = u + pencere_dugme("ac","Başlat / Duraklat") + pencere_dugme("sifir","Sıfırla")
+    eğer tur == 0
+        u = u + pencere_dugme("tur_al","Ara zaman al") + pencere_yazi("Son ara zaman   " + _krono_saat(ara))
+    son
+    u = u + pencere_dugme("odak","Pomodoro") + pencere_dugme("saat","Kronometre")
+    eğer aktif == 1
+        u = u + pencere_zaman(1000)
+    son
+    let d = "tur=" + metin_yap(tur) + ";aktif=" + metin_yap(aktif) + ";sn=" + metin_yap(n) + ";adet=" + metin_yap(adet)
+    döndür u + "\nDURUM:" + d + ";ara=" + metin_yap(ara) + ";bas=" + metin_yap(zaman)
+son
+
+yazdır(olay("ciz","",""))

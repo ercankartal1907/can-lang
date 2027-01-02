@@ -1,0 +1,23 @@
+# can pencere examples/pencere/hesap.can  — iki sayıyı işlem seçerek hesaplar
+içe_aktar "std/pencere.can"
+
+fn arayuz(durum: metin): metin
+    let sonuc: metin = "—"
+    eğer uzunluk(durum) > 0
+        sonuc = durum
+    son
+    döndür pencere_baslik("Hesap makinesi") + pencere_girdi("a", "Birinci sayı", "0") + pencere_girdi("b", "İkinci sayı", "0") + pencere_liste("islem", "İşlem", ["+", "-", "*"], "+") + pencere_dugme("hesapla", "Hesapla") + pencere_ayirici() + pencere_yazi("Sonuç: " + sonuc)
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let a: tam = tam_sayı(girdi_al(degerler, "a"))
+    let b: tam = tam_sayı(girdi_al(degerler, "b"))
+    let i: metin = girdi_al(degerler, "islem")
+    eğer i == "-"
+        döndür metin_yap(a - b)
+    son
+    eğer i == "*"
+        döndür metin_yap(a * b)
+    son
+    döndür metin_yap(a + b)
+son

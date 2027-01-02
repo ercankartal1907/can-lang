@@ -1,0 +1,15 @@
+# Notları okur; ortalama, en yüksek, en düşük ve sıralı listeyi yazar. (izin: console.read, console.write)
+içe_aktar "std/liste.can"
+içe_aktar "std/ondalik.can"
+
+let n = tam_sayı(istem("Kaç not girilecek? "))
+let notlar: liste[tam] = liste_yap(0, 0)
+let i = 0
+iken i < n
+    notlar = liste_ekle(notlar, tam_sayı(istem("Not " + metin_yap(i + 1) + ": ")))
+    i = i + 1
+son
+yazdır("Ortalama: " + metin_yap(yuvarla(liste_ortalama(notlar), 2)))
+yazdır("En yüksek: " + metin_yap(liste_en_buyuk(notlar)))
+yazdır("En düşük: " + metin_yap(liste_en_kucuk(notlar)))
+yazdır("Sıralı: " + metin_yap(liste_sirala(notlar)))

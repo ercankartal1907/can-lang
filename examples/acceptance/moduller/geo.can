@@ -1,0 +1,15 @@
+# a library: a record, a constant and functions; `_` names stay private to this file.
+kayıt Nokta
+    x: tam
+    y: tam
+son
+
+değişken ORIJIN_ADI = "orijin"
+
+fonksiyon _kare(n: tam): tam
+    döndür n * n
+son
+
+fonksiyon uzaklık_kare(a: Nokta, b: Nokta): tam
+    döndür _kare(a.x - b.x) + _kare(a.y - b.y)
+son

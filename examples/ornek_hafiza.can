@@ -1,0 +1,94 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+# İkişer karttan deste yapar. _hafiza_deste(19) aynı sırayı tekrar verir.
+fn _hafiza_deste(z: tam): metin
+    let r = ""
+    her n içinde rastgele_karistir([0,1,2,3,4,5,6,7,0,1,2,3,4,5,6,7],z)
+        r = r + metin_yap(n)
+    son
+    döndür r
+son
+
+# Örnek olay("kart","x=20&y=30","") ilk kartı açar.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let z = oyun_sayi(durum,"z",19)
+    eğer ad == "yeniden"
+        z = rastgele_sonraki(z)
+        durum = ""
+    son
+    let t = oyun_al(durum,"t")
+    let m = oyun_al(durum,"m")
+    eğer t == ""
+        t = _hafiza_deste(z)
+        m = "0000000000000000"
+    son
+    let a = oyun_sayi(durum,"a",-1)
+    let b = oyun_sayi(durum,"b",-1)
+    let n = oyun_sayi(durum,"deneme",0)
+    eğer ad == "tik" ve b >= 0
+        a = -1
+        b = -1
+    son
+    eğer ad == "kart" ve b < 0
+        let x = tam_sayı(girdi_al(degerler,"x"))
+        let y = tam_sayı(girdi_al(degerler,"y"))
+        eğer x >= 0 ve x < 320 ve y >= 0 ve y < 320
+            let j = tam_sayı(ondalık_sayı(x) / 80.0) + 4 * tam_sayı(ondalık_sayı(y) / 80.0)
+            eğer j != a ve m[j] == "0"
+                eğer a < 0
+                    a = j
+                değilse
+                    n = n + 1
+                    eğer t[a] == t[j]
+                        let l = harfleri(m)
+                        l[a] = "1"
+                        l[j] = "1"
+                        m = birlestir(l,"")
+                        a = -1
+                    değilse
+                        b = j
+                    son
+                son
+            son
+        son
+    son
+    let p = harf_say(m,"1") * 5
+    let mesaj = "İki kart seç"
+    let bitis = 0
+    eğer p == 80
+        mesaj = "Tüm çiftleri buldun!"
+        bitis = 1
+    son
+    let isim = ["Ay","Güneş","Bulut","Yağmur","Kar","Deniz","Çam","Yıldız"]
+    let ton = ["#c4b5fd","#fbbf24","#bae6fd","#67e8f9","#f8fafc","#60a5fa","#5eead4","#fda4af"]
+    let c = cizim_zemin(320,320,"#10182e")
+    let i = 0
+    iken i < 16
+        let u = i % 4 * 80
+        let v = sağa_kaydır(i,2) * 80
+        let renk = "#324773"
+        eğer m[i] == "1"
+            renk = "#17504c"
+        son
+        c = c + cizim_dikdortgen(u + 3,v + 3,74,74,renk)
+        eğer i == a veya i == b veya m[i] == "1"
+            let k = tam_sayı(t[i])
+            c = c + cizim_daire(u + 40,v + 24,10,ton[k]) + cizim_yazi(u + 40 - 4 * uzunluk(isim[k]),v + 43,isim[k],"#ffffff")
+        değilse
+            c = c + cizim_daire(u + 40,v + 40,15,"#456397") + cizim_yazi(u + 36,v + 31,"?","#d2e6ff")
+        son
+        i = i + 1
+    son
+    let d = "puan=" + metin_yap(p) + ";bitti=" + metin_yap(bitis) + ";deneme=" + metin_yap(n) + ";a=" + metin_yap(a) + ";b=" + metin_yap(b)
+    d = d + ";z=" + metin_yap(z) + ";t=" + t + ";m=" + m
+    let s = pencere_baslik("Hafıza") + pencere_yazi(mesaj + "  •  Puan " + metin_yap(p) + "  •  Deneme " + metin_yap(n))
+    eğer b >= 0
+        s = s + pencere_zaman(900)
+    son
+    döndür s + pencere_tuval("kart",320,320,c) + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

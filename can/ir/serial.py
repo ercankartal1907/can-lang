@@ -28,9 +28,13 @@ def _type_to(ctype: CANType) -> dict[str, Any]:
            "bits": ctype.bits, "signed": ctype.signed}
     if ctype.element is not None:
         out["element"] = _type_to(ctype.element)
+    if ctype.key is not None:
+        out["key"] = _type_to(ctype.key)
     if ctype.signature is not None:
         params, ret = ctype.signature
         out["signature"] = {"params": [_type_to(p) for p in params], "ret": _type_to(ret)}
+    if ctype.fields:
+        out["fields"] = [{"name": n, "type": _type_to(t)} for n, t in ctype.fields]
     return out
 
 
@@ -106,11 +110,18 @@ def _type_from(data: Any, where: str) -> CANType:
         sig = _req(data, "signature", dict, where)
         signature = (tuple(_type_from(p, where) for p in _req(sig, "params", list, where)),
                      _type_from(_req(sig, "ret", dict, where), where))
+    key = _type_from(_req(data, "key", dict, where), where) if data.get("key") is not None else None
+    fields = ()
+    if data.get("fields") is not None:
+        items = _req(data, "fields", list, where)
+        fields = tuple((_req(item, "name", str, where), _type_from(_req(item, "type", dict, where), where))
+                       for item in items)
     return CANType(kind=kind,
+                   fields=fields,
                    name=_req(data, "name", str, where),
                    bits=_req(data, "bits", int, where),
                    signed=_req(data, "signed", bool, where),
-                   element=element, signature=signature)
+                   element=element, signature=signature, key=key)
 
 
 def _operand_from(data: Any, where: str):

@@ -1,0 +1,442 @@
+# ornek_tetris.can — 7 gerçek parça (I,O,T,S,Z,J,L), ayrı renkler, dönme, hızlı inme, sıradaki parça, satır silme, seviye hızlanması
+# Çalıştırma: can pencere ornek_tetris.can
+
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+fn tg(): tam
+    döndür 10
+son
+
+fn ty(): tam
+    döndür 18
+son
+
+fn t_hb(): tam
+    döndür 16
+son
+
+fn t_idx(x: tam, y: tam): tam
+    döndür (y * tg()) + x
+son
+
+# Parça renkleri: 1=I(Cyan), 2=O(Sarı), 3=T(Mor), 4=S(Yeşil), 5=Z(Kırmızı), 6=J(Mavi), 7=L(Turuncu)
+fn parca_renk(tur: tam): metin
+    eğer tur == 1
+        döndür "#06b6d4"
+    son
+    eğer tur == 2
+        döndür "#facc15"
+    son
+    eğer tur == 3
+        döndür "#a855f7"
+    son
+    eğer tur == 4
+        döndür "#22c55e"
+    son
+    eğer tur == 5
+        döndür "#ef4444"
+    son
+    eğer tur == 6
+        döndür "#3b82f6"
+    son
+    eğer tur == 7
+        döndür "#f97316"
+    son
+    döndür "#334155"
+son
+
+# 7 parçanın 4 dönme durumu için 4 hücrenin (x, y) bağıl koordinatları düz liste [x0,y0, x1,y1, x2,y2, x3,y3]
+fn parca_sekil(tur: tam, donme: tam): liste[tam]
+    değişken r = donme % 4
+    # 1: I
+    eğer tur == 1
+        eğer r == 0
+            döndür [0, 1, 1, 1, 2, 1, 3, 1]
+        son
+        eğer r == 1
+            döndür [2, 0, 2, 1, 2, 2, 2, 3]
+        son
+        eğer r == 2
+            döndür [0, 2, 1, 2, 2, 2, 3, 2]
+        son
+        döndür [1, 0, 1, 1, 1, 2, 1, 3]
+    son
+    # 2: O
+    eğer tur == 2
+        döndür [1, 0, 2, 0, 1, 1, 2, 1]
+    son
+    # 3: T
+    eğer tur == 3
+        eğer r == 0
+            döndür [1, 0, 0, 1, 1, 1, 2, 1]
+        son
+        eğer r == 1
+            döndür [1, 0, 1, 1, 2, 1, 1, 2]
+        son
+        eğer r == 2
+            döndür [0, 1, 1, 1, 2, 1, 1, 2]
+        son
+        döndür [1, 0, 0, 1, 1, 1, 1, 2]
+    son
+    # 4: S
+    eğer tur == 4
+        eğer r == 0
+            döndür [1, 0, 2, 0, 0, 1, 1, 1]
+        son
+        eğer r == 1
+            döndür [1, 0, 1, 1, 2, 1, 2, 2]
+        son
+        eğer r == 2
+            döndür [1, 1, 2, 1, 0, 2, 1, 2]
+        son
+        döndür [0, 0, 0, 1, 1, 1, 1, 2]
+    son
+    # 5: Z
+    eğer tur == 5
+        eğer r == 0
+            döndür [0, 0, 1, 0, 1, 1, 2, 1]
+        son
+        eğer r == 1
+            döndür [2, 0, 1, 1, 2, 1, 1, 2]
+        son
+        eğer r == 2
+            döndür [0, 1, 1, 1, 1, 2, 2, 2]
+        son
+        döndür [1, 0, 0, 1, 1, 1, 0, 2]
+    son
+    # 6: J
+    eğer tur == 6
+        eğer r == 0
+            döndür [0, 0, 0, 1, 1, 1, 2, 1]
+        son
+        eğer r == 1
+            döndür [1, 0, 2, 0, 1, 1, 1, 2]
+        son
+        eğer r == 2
+            döndür [0, 1, 1, 1, 2, 1, 2, 2]
+        son
+        döndür [1, 0, 1, 1, 0, 2, 1, 2]
+    son
+    # 7: L
+    eğer r == 0
+        döndür [2, 0, 0, 1, 1, 1, 2, 1]
+    son
+    eğer r == 1
+        döndür [1, 0, 1, 1, 1, 2, 2, 2]
+    son
+    eğer r == 2
+        döndür [0, 1, 1, 1, 2, 1, 0, 2]
+    son
+    döndür [0, 0, 1, 0, 1, 1, 1, 2]
+son
+
+fn t_oku(tahta: metin, x: tam, y: tam): metin
+    eğer x < 0
+        döndür "9"
+    son
+    eğer x >= tg()
+        döndür "9"
+    son
+    eğer y < 0
+        döndür "0"
+    son
+    eğer y >= ty()
+        döndür "9"
+    son
+    değişken idx = t_idx(x, y)
+    eğer idx >= uzunluk(tahta)
+        döndür "9"
+    son
+    döndür tahta[idx]
+son
+
+fn t_yaz(tahta: metin, x: tam, y: tam, v: metin): metin
+    değişken idx = t_idx(x, y)
+    değişken n = uzunluk(tahta)
+    değişken s = ""
+    değişken i = 0
+    iken i < n
+        eğer i == idx
+            s = s + v
+        değilse
+            s = s + tahta[i]
+        son
+        i = i + 1
+    son
+    döndür s
+son
+
+fn parca_carpisiyor_mu(tahta: metin, tur: tam, donme: tam, px: tam, py: tam): mantıksal
+    değişken sek = parca_sekil(tur, donme)
+    değişken i = 0
+    iken i < 4
+        değişken x = px + sek[i * 2]
+        değişken y = py + sek[(i * 2) + 1]
+        eğer x < 0
+            döndür doğru
+        son
+        eğer x >= tg()
+            döndür doğru
+        son
+        eğer y >= ty()
+            döndür doğru
+        son
+        eğer y >= 0
+            eğer t_oku(tahta, x, y) != "0"
+                döndür doğru
+            son
+        son
+        i = i + 1
+    son
+    döndür yanlış
+son
+
+fn tetris_baslangic(): metin
+    değişken h = ""
+    değişken i = 0
+    iken i < (tg() * ty())
+        h = h + "0"
+        i = i + 1
+    son
+    değişken t = rastgele_sonraki(12345)
+    değişken ilk_tur = rastgele_aralik(t, 1, 7)
+    t = rastgele_sonraki(t)
+    değişken sonraki_tur = rastgele_aralik(t, 1, 7)
+    değişken d = ""
+    d = oyun_koy(d, "tahta", h)
+    d = oyun_koy_sayi(d, "tur", ilk_tur)
+    d = oyun_koy_sayi(d, "sonraki", sonraki_tur)
+    d = oyun_koy_sayi(d, "donme", 0)
+    d = oyun_koy_sayi(d, "px", 3)
+    d = oyun_koy_sayi(d, "py", 0)
+    d = oyun_koy_sayi(d, "puan", 0)
+    d = oyun_koy_sayi(d, "satir", 0)
+    d = oyun_koy_sayi(d, "seviye", 1)
+    d = oyun_koy_sayi(d, "sayac", 0)
+    d = oyun_koy_sayi(d, "bitti", 0)
+    d = oyun_koy_sayi(d, "tohum", t)
+    döndür d
+son
+
+fn tetris_satir_temizle(d: metin): metin
+    değişken h = oyun_al(d, "tahta")
+    değişken silinen = 0
+    değişken y = ty() - 1
+    iken y >= 0
+        değişken dolu = doğru
+        değişken x = 0
+        iken x < tg()
+            eğer t_oku(h, x, y) == "0"
+                dolu = yanlış
+            son
+            x = x + 1
+        son
+        eğer dolu
+            silinen = silinen + 1
+            değişken k = y
+            iken k > 0
+                değişken x2 = 0
+                iken x2 < tg()
+                    h = t_yaz(h, x2, k, t_oku(h, x2, k - 1))
+                    x2 = x2 + 1
+                son
+                k = k - 1
+            son
+            değişken x3 = 0
+            iken x3 < tg()
+                h = t_yaz(h, x3, 0, "0")
+                x3 = x3 + 1
+            son
+        değilse
+            y = y - 1
+        son
+    son
+    d = oyun_koy(d, "tahta", h)
+    eğer silinen > 0
+        değişken eski_satir = oyun_sayi(d, "satir", 0)
+        değişken yeni_satir = eski_satir + silinen
+        değişken yeni_seviye = 1 + tam_sayı(ondalık_sayı(yeni_satir) / 5.0)
+        değişken bonus = silinen * silinen * 100
+        d = oyun_koy_sayi(d, "satir", yeni_satir)
+        d = oyun_koy_sayi(d, "seviye", yeni_seviye)
+        d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + bonus)
+    son
+    döndür d
+son
+
+fn tetris_kilitle(d: metin): metin
+    değişken h = oyun_al(d, "tahta")
+    değişken tur = oyun_sayi(d, "tur", 1)
+    değişken donme = oyun_sayi(d, "donme", 0)
+    değişken px = oyun_sayi(d, "px", 3)
+    değişken py = oyun_sayi(d, "py", 0)
+    değişken sek = parca_sekil(tur, donme)
+    değişken i = 0
+    iken i < 4
+        değişken x = px + sek[i * 2]
+        değişken y = py + sek[(i * 2) + 1]
+        eğer y >= 0
+            h = t_yaz(h, x, y, metin_yap(tur))
+        son
+        i = i + 1
+    son
+    d = oyun_koy(d, "tahta", h)
+    d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + 10)
+    d = tetris_satir_temizle(d)
+    # Sıradaki parçayı getir
+    değişken yeni_tur = oyun_sayi(d, "sonraki", 1)
+    değişken t = rastgele_sonraki(oyun_sayi(d, "tohum", 12345))
+    değişken yeni_sonraki = rastgele_aralik(t, 1, 7)
+    d = oyun_koy_sayi(d, "tohum", t)
+    d = oyun_koy_sayi(d, "tur", yeni_tur)
+    d = oyun_koy_sayi(d, "sonraki", yeni_sonraki)
+    d = oyun_koy_sayi(d, "donme", 0)
+    d = oyun_koy_sayi(d, "px", 3)
+    d = oyun_koy_sayi(d, "py", 0)
+    eğer parca_carpisiyor_mu(oyun_al(d, "tahta"), yeni_tur, 0, 3, 0)
+        d = oyun_koy_sayi(d, "bitti", 1)
+    son
+    döndür d
+son
+
+fn tetris_ciz(d: metin): metin
+    değişken hb = t_hb()
+    değişken tw = tg() * hb
+    değişken th = ty() * hb
+    değişken c = cizim_zemin(tw + 90, th, "#0f172a")
+    c = c + cizim_izgara(tw, th, hb, "#1e293b")
+    eğer oyun_sayi(d, "bitti", 0) == 1
+        c = c + cizim_dikdortgen(10, 100, tw + 70, 95, "#450a0a")
+        c = c + cizim_yazi(68, 128, "OYUN BITTI", "#f87171")
+        c = c + cizim_yazi(72, 158, "Puan: " + metin_yap(oyun_sayi(d, "puan", 0)), "#ffffff")
+        döndür c
+    son
+    # Sabitlenmiş bloklar
+    değişken h = oyun_al(d, "tahta")
+    değişken py = 0
+    iken py < ty()
+        değişken px = 0
+        iken px < tg()
+            değişken hucre = t_oku(h, px, py)
+            eğer hucre != "0"
+                değişken renk = parca_renk(tam_sayı(hucre))
+                c = c + cizim_dikdortgen((px * hb) + 1, (py * hb) + 1, hb - 2, hb - 2, renk)
+            son
+            px = px + 1
+        son
+        py = py + 1
+    son
+    # Aktif parça
+    değişken tur = oyun_sayi(d, "tur", 1)
+    değişken donme = oyun_sayi(d, "donme", 0)
+    değişken bx = oyun_sayi(d, "px", 3)
+    değişken by = oyun_sayi(d, "py", 0)
+    değişken sek = parca_sekil(tur, donme)
+    değişken r_aktif = parca_renk(tur)
+    değişken i = 0
+    iken i < 4
+        değişken dx = bx + sek[i * 2]
+        değişken dy = by + sek[(i * 2) + 1]
+        eğer dy >= 0
+            c = c + cizim_dikdortgen((dx * hb) + 1, (dy * hb) + 1, hb - 2, hb - 2, r_aktif)
+        son
+        i = i + 1
+    son
+    # Yan panel: Sıradaki parça önizleme
+    c = c + cizim_dikdortgen(tw + 6, 10, 78, 120, "#1e293b")
+    c = c + cizim_yazi(tw + 14, 28, "Siradaki:", "#e2e8f0")
+    değişken son_tur = oyun_sayi(d, "sonraki", 1)
+    değişken son_sek = parca_sekil(son_tur, 0)
+    değişken son_renk = parca_renk(son_tur)
+    i = 0
+    iken i < 4
+        değişken nx = tw + 14 + (son_sek[i * 2] * 14)
+        değişken ny = 48 + (son_sek[(i * 2) + 1] * 14)
+        c = c + cizim_dikdortgen(nx, ny, 12, 12, son_renk)
+        i = i + 1
+    son
+    döndür c
+son
+
+fn tetris_arayuz(d: metin): metin
+    değişken s = pencere_baslik("Tetris (7 Parça)")
+    s = s + pencere_yazi("Puan: " + metin_yap(oyun_sayi(d, "puan", 0)) + "  Satır: " + metin_yap(oyun_sayi(d, "satir", 0)) + "  Seviye: " + metin_yap(oyun_sayi(d, "seviye", 1)))
+    s = s + pencere_tuval("sahne", (tg() * t_hb()) + 90, ty() * t_hb(), tetris_ciz(d))
+    s = s + pencere_dugme("yeniden", "Yeniden Başlat")
+    s = s + pencere_klavye()
+    s = s + pencere_zaman(80)
+    döndür s
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    değişken d = durum
+    eğer uzunluk(d) == 0
+        d = tetris_baslangic()
+    son
+    eğer ad == "yeniden"
+        d = tetris_baslangic()
+        döndür tetris_arayuz(d) + "\nDURUM:" + d
+    son
+    eğer oyun_sayi(d, "bitti", 0) == 1
+        döndür tetris_arayuz(d) + "\nDURUM:" + d
+    son
+    değişken h = oyun_al(d, "tahta")
+    değişken tur = oyun_sayi(d, "tur", 1)
+    değişken donme = oyun_sayi(d, "donme", 0)
+    değişken px = oyun_sayi(d, "px", 3)
+    değişken py = oyun_sayi(d, "py", 0)
+    eğer ad == "tus"
+        değişken tus = girdi_al(degerler, "tus")
+        eğer tus == "Left"
+            eğer değil parca_carpisiyor_mu(h, tur, donme, px - 1, py)
+                d = oyun_koy_sayi(d, "px", px - 1)
+            son
+        son
+        eğer tus == "Right"
+            eğer değil parca_carpisiyor_mu(h, tur, donme, px + 1, py)
+                d = oyun_koy_sayi(d, "px", px + 1)
+            son
+        son
+        eğer tus == "Up"
+            değişken yeni_d = (donme + 1) % 4
+            eğer değil parca_carpisiyor_mu(h, tur, yeni_d, px, py)
+                d = oyun_koy_sayi(d, "donme", yeni_d)
+            son
+        son
+        eğer tus == "Down"
+            eğer değil parca_carpisiyor_mu(h, tur, donme, px, py + 1)
+                d = oyun_koy_sayi(d, "py", py + 1)
+                d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + 1)
+            değilse
+                d = tetris_kilitle(d)
+            son
+        son
+        döndür tetris_arayuz(d) + "\nDURUM:" + d
+    son
+    eğer ad == "tik"
+        değişken seviye = oyun_sayi(d, "seviye", 1)
+        değişken aralik = 7 - seviye
+        eğer aralik < 1
+            aralik = 1
+        son
+        değişken sayac = oyun_sayi(d, "sayac", 0) + 1
+        eğer sayac >= aralik
+            d = oyun_koy_sayi(d, "sayac", 0)
+            eğer değil parca_carpisiyor_mu(h, tur, donme, px, py + 1)
+                d = oyun_koy_sayi(d, "py", py + 1)
+            değilse
+                d = tetris_kilitle(d)
+            son
+        değilse
+            d = oyun_koy_sayi(d, "sayac", sayac)
+        son
+    son
+    döndür tetris_arayuz(d) + "\nDURUM:" + d
+son
+
+değişken ilk = tetris_baslangic()
+yazdır(tetris_arayuz(ilk))
+

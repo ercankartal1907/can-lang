@@ -1,0 +1,104 @@
+# ornek_butce.can — Pencereli gelir/gider takibi: ekle, sil ve aylık özet
+# Çalıştırma: can pencere ornek_butce.can
+
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/metin.can"
+
+fn butce_baslangic(): metin
+    değişken d = ""
+    d = oyun_koy_sayi(d, "say", 0)
+    d = oyun_koy(d, "mesaj", "Gelir veya gider ekleyin.")
+    döndür d
+son
+
+fn butce_arayuz(d: metin): metin
+    değişken say = oyun_sayi(d, "say", 0)
+    değişken top_gelir = 0
+    değişken top_gider = 0
+    değişken s = pencere_baslik("Aylık Bütçe Takibi")
+    s = s + pencere_yazi(oyun_al(d, "mesaj"))
+    s = s + pencere_girdi("ad", "Açıklama (örn: Maaş / Kira)", "")
+    s = s + pencere_girdi("tutar", "Tutar (TL)", "")
+    s = s + pencere_dugme("gelir_ekle", "+ Gelir Ekle")
+    s = s + pencere_dugme("gider_ekle", "- Gider Ekle")
+    s = s + pencere_dugme("son_sil", "Son Kaydı Sil")
+    s = s + pencere_ayirici()
+    değişken i = 0
+    iken i < say
+        değişken tur = oyun_al(d, "t" + metin_yap(i))
+        değişken ad_k = oyun_al(d, "a" + metin_yap(i))
+        değişken tutar = oyun_sayi(d, "v" + metin_yap(i), 0)
+        eğer tur == "G"
+            top_gelir = top_gelir + tutar
+            s = s + pencere_yazi(metin_yap(i + 1) + ". [GELİR] " + ad_k + ": +" + metin_yap(tutar) + " TL")
+        değilse
+            top_gider = top_gider + tutar
+            s = s + pencere_yazi(metin_yap(i + 1) + ". [GİDER] " + ad_k + ": -" + metin_yap(tutar) + " TL")
+        son
+        i = i + 1
+    son
+    değişken net = top_gelir - top_gider
+    s = s + pencere_ayirici()
+    s = s + pencere_yazi("TOPLAM ÖZET -> Gelir: " + metin_yap(top_gelir) + " TL | Gider: " + metin_yap(top_gider) + " TL | Net: " + metin_yap(net) + " TL")
+    döndür s
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    değişken d = durum
+    eğer uzunluk(d) == 0
+        d = butce_baslangic()
+    son
+    değişken say = oyun_sayi(d, "say", 0)
+    eğer ad == "gelir_ekle"
+        değişken aciklama = degistir(degistir(kırp(girdi_al(degerler, "ad")), ";", " "), "=", " ")
+        değişken tutar = 0
+        değişken tutar_s = tam_dene(kırp(girdi_al(degerler, "tutar")))
+        eğer başarılı(tutar_s)
+            tutar = değer(tutar_s)
+        son
+        eğer tutar > 0
+            eğer uzunluk(aciklama) == 0
+                aciklama = "Gelir"
+            son
+            d = oyun_koy(d, "t" + metin_yap(say), "G")
+            d = oyun_koy(d, "a" + metin_yap(say), aciklama)
+            d = oyun_koy_sayi(d, "v" + metin_yap(say), tutar)
+            d = oyun_koy_sayi(d, "say", say + 1)
+            d = oyun_koy(d, "mesaj", "Gelir eklendi: " + aciklama)
+        değilse
+            d = oyun_koy(d, "mesaj", "Tutar 0'dan büyük bir sayı olmalı.")
+        son
+    son
+    eğer ad == "gider_ekle"
+        değişken aciklama2 = degistir(degistir(kırp(girdi_al(degerler, "ad")), ";", " "), "=", " ")
+        değişken tutar2 = 0
+        değişken tutar2_s = tam_dene(kırp(girdi_al(degerler, "tutar")))
+        eğer başarılı(tutar2_s)
+            tutar2 = değer(tutar2_s)
+        son
+        eğer tutar2 > 0
+            eğer uzunluk(aciklama2) == 0
+                aciklama2 = "Gider"
+            son
+            d = oyun_koy(d, "t" + metin_yap(say), "H")
+            d = oyun_koy(d, "a" + metin_yap(say), aciklama2)
+            d = oyun_koy_sayi(d, "v" + metin_yap(say), tutar2)
+            d = oyun_koy_sayi(d, "say", say + 1)
+            d = oyun_koy(d, "mesaj", "Gider eklendi: " + aciklama2)
+        değilse
+            d = oyun_koy(d, "mesaj", "Tutar 0'dan büyük bir sayı olmalı.")
+        son
+    son
+    eğer ad == "son_sil"
+        eğer say > 0
+            d = oyun_koy_sayi(d, "say", say - 1)
+            d = oyun_koy(d, "mesaj", "Son kayıt silindi.")
+        son
+    son
+    döndür butce_arayuz(d) + "\nDURUM:" + d
+son
+
+değişken ilk = butce_baslangic()
+yazdır(butce_arayuz(ilk))
+

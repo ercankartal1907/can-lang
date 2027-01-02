@@ -1,0 +1,17 @@
+# CAN OS 2.2: açılışta grafik masaüstü (800x600). VBE ekran kartı yoksa metin kabuğuna düşer.
+içe_aktar "kabuk.can"
+
+seri_hazirla()
+# GOP ve VBE kiplerinde fiziksel VGA metin alanı kullanılamaz.
+if fb_var()
+  bellek_yaz32(EKRAN_TABAN, GUI_GOLGE)
+end
+ekran_temizle()
+yigin_hazirla()
+fs_hazirla()
+bellek_yaz32(DUZEN_TR, 1)
+konsol_yaz("CAN OS " + OS_SURUM + "\n")
+değişken usb_durumu = usb_hazirla()
+değişken gui_durumu = gui_ac()
+kabuk()
+konsol_yaz("Cekirdek durdu.\n")

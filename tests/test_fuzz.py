@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent.parent
 # CAN_FUZZ_FACTOR=20 python3 -m unittest discover -s tests -k fuzz runs twenty times more inputs.
 FACTOR = max(1, int(os.environ.get("CAN_FUZZ_FACTOR", "1")))
 SEEDS = [s.read_text(encoding="utf-8") for s in sorted((ROOT / "examples" / "acceptance").glob("*.can"))]
-POOL = list("()[]{}:,\"'=+-*/%<>!#\n\t ") + ["fn", "end", "let", "while", "if", "return", "içe_aktar", "liste[", "\"", "\\"]
+POOL = list("()[]{}:,\"'=+-*/%<>!#\n\t ") + ["fn", "end", "let", "while", "if", "return", "içe_aktar", "liste[", "\"", "\\", ".", "kayıt", "record", "p.x = 1", "sonuç[tam]", "tamam(", "hata(", "u8(", "i8(", "bit_ve(", "sola_kaydır(", "liste[u8]", "{", "}", "sözlük[", "anahtar_var("]
 
 
 def mutate(rng, text):

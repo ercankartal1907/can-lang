@@ -1,0 +1,4 @@
+# 2. Seninle konuşan program: adını sorar ve selam verir.
+let ad = istem("Adın ne? ")
+yazdır("Merhaba " + ad + "!")
+yazdır("Adın " + metin_yap(uzunluk(ad)) + " harfli.")

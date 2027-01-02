@@ -21,7 +21,7 @@ from can.lower import TOPLEVEL, lower_statements
 
 ROOT = Path(__file__).resolve().parent.parent
 ACCEPTANCE = ROOT / "examples" / "acceptance"
-PROGRAMS = ["fibonacci", "sirala", "birlestir", "dosya", "ic_ice_fonksiyonlar", "for_dongusu"]
+PROGRAMS = ["fibonacci", "sirala", "birlestir", "dosya", "ic_ice_fonksiyonlar", "for_dongusu", "kayit", "sonuc", "bayt", "liste_ic_ice", "sozluk", "wasm_sayisal", "wasm_liste", "wasm_metin", "wasm_kayit", "wasm_bellek", "wasm_sozluk", "wasm_sonuc", "wasm_metin_islevleri", "wasm_esitlik", "yerel_sayisal"]
 
 
 def grants_for(name):
@@ -62,6 +62,25 @@ class AcceptanceTests(unittest.TestCase):
                 bc_out = []
                 VM(loaded, granted=grants, output=bc_out.append, sandbox=str(self.sandbox / "b")).call(TOPLEVEL, [])
                 self.assertEqual(bc_out, expected)
+
+    def test_wasm_back_end_prints_the_expected_lines(self):
+        for name in ("wasm_sayisal", "wasm_liste", "wasm_metin", "wasm_kayit", "wasm_bellek", "wasm_sozluk", "wasm_sonuc", "wasm_metin_islevleri", "wasm_esitlik"):
+            source = (ACCEPTANCE / f"{name}.can").read_text(encoding="utf-8")
+            out = []
+            ran = run_program(source, frozenset({"console.write"}), str(self.sandbox), out.append, engine="wasm")
+            self.assertEqual(ran, "wasm")
+            self.assertEqual(out, self.expected(name))
+
+    def test_native_back_end_prints_the_expected_lines(self):
+        from can.native.x86 import run_x86
+        try:
+            run_x86(lower_statements(load_program("yazdır(1)\n")), frozenset({"console.write"}), lambda s: None)
+        except Exception:
+            self.skipTest("nasm, ld or 32-bit programs are not available")
+        out = []
+        run_program((ACCEPTANCE / "yerel_sayisal.can").read_text(encoding="utf-8"), frozenset({"console.write"}),
+                    str(self.sandbox), out.append, engine="native")
+        self.assertEqual(out, self.expected("yerel_sayisal"))
 
     def test_program_outside_the_lowered_subset_falls_back_to_the_interpreter(self):
         from can.errors import CANError as _CANError  # noqa: F401

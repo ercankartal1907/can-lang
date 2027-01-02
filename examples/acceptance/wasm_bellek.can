@@ -1,0 +1,21 @@
+# WASM arka ucu: kullanılmayan değerler serbest bırakılır, bellek yeniden kullanılır.
+kayıt Satır
+  metin: metin
+  sayılar: liste[tam]
+son
+
+fonksiyon satır_yap(i: tam): Satır
+  return Satır("satır " + "no", [i, i * i])
+son
+
+değişken l: liste[tam] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+değişken toplam: tam = 0
+değişken i: tam = 0
+while i < 3000
+  l[i % 10] = i
+  değişken s: Satır = satır_yap(i)
+  toplam = toplam + s.sayılar[1] % 7
+  i = i + 1
+son
+yazdır(l)
+yazdır(toplam)

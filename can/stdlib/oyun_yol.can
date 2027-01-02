@@ -1,0 +1,243 @@
+# CAN standart kütüphanesi: ızgara (tile) haritası yardımcıları, BFS ve A* yol bulma
+# Kullanım: içe_aktar "std/oyun_yol.can"   (harita: düz liste[tam], 0 = açık, 1 = duvar, indis = y*genislik + x; yol: indis listesi, yoksa [])
+
+içe_aktar "std/matematik.can"
+
+# (x, y) -> düz indis: oy_indis(2, 1, 5) -> 7
+fn oy_indis(x: tam, y: tam, genislik: tam): tam
+    döndür (y * genislik) + x
+son
+
+# Koordinat ızgara içinde mi: oy_sinir_icinde_mi(2, 1, 5, 5) -> doğru
+fn oy_sinir_icinde_mi(x: tam, y: tam, genislik: tam, yukseklik: tam): mantıksal
+    eğer x < 0
+        döndür yanlış
+    son
+    eğer y < 0
+        döndür yanlış
+    son
+    eğer x >= genislik
+        döndür yanlış
+    son
+    eğer y >= yukseklik
+        döndür yanlış
+    son
+    döndür doğru
+son
+
+# Hücre geçilebilir (0) mi: oy_gecilir_mi([0, 1, 0, 0], 2, 2, 0, 0) -> doğru
+fn oy_gecilir_mi(harita: liste[tam], genislik: tam, yukseklik: tam, x: tam, y: tam): mantıksal
+    eğer değil oy_sinir_icinde_mi(x, y, genislik, yukseklik)
+        döndür yanlış
+    son
+    değişken idx = oy_indis(x, y, genislik)
+    eğer idx >= uzunluk(harita)
+        döndür yanlış
+    son
+    döndür harita[idx] == 0
+son
+
+# Tümü 0 olan harita: oy_harita_bos(3, 2) -> [0,0,0,0,0,0]
+fn oy_harita_bos(genislik: tam, yukseklik: tam): liste[tam]
+    eğer genislik <= 0
+        döndür liste_yap(0, 0)
+    son
+    eğer yukseklik <= 0
+        döndür liste_yap(0, 0)
+    son
+    döndür liste_yap(genislik * yukseklik, 0)
+son
+
+# (x, y) hücresine değer yazar (0 açık, 1 duvar), yeni haritayı döndürür; sınır dışıysa değiştirmez
+fn oy_hucre_koy(harita: liste[tam], genislik: tam, yukseklik: tam, x: tam, y: tam, deger: tam): liste[tam]
+    eğer değil oy_sinir_icinde_mi(x, y, genislik, yukseklik)
+        döndür harita
+    son
+    değişken sonuc = harita
+    değişken idx = oy_indis(x, y, genislik)
+    eğer idx < uzunluk(sonuc)
+        sonuc[idx] = deger
+    son
+    döndür sonuc
+son
+
+# Manhattan mesafesi (A* sezgisi): oy_manhattan(0, 0, 3, 4) -> 7
+fn oy_manhattan(x1: tam, y1: tam, x2: tam, y2: tam): tam
+    döndür mutlak(x2 - x1) + mutlak(y2 - y1)
+son
+
+# Ebeveyn dizisinden yolu (başlangıçtan hedefe indis listesi) çıkarır
+fn _oy_yolu_kur(ebeveyn: liste[tam], bas_idx: tam, hedef_idx: tam, toplam: tam): liste[tam]
+    değişken ters: liste[tam] = liste_yap(toplam, 0)
+    değişken adim = 0
+    değişken cur = hedef_idx
+    iken cur != -1
+        ters[adim] = cur
+        adim = adim + 1
+        eğer cur == bas_idx
+            kır
+        son
+        cur = ebeveyn[cur]
+    son
+    değişken yol: liste[tam] = liste_yap(adim, 0)
+    değişken i = 0
+    iken i < adim
+        yol[i] = ters[(adim - 1) - i]
+        i = i + 1
+    son
+    döndür yol
+son
+
+# Yön (0..3) için X ve Y farkı
+fn _oy_dx(yon: tam): tam
+    eğer yon == 0
+        döndür 1
+    son
+    eğer yon == 1
+        döndür -1
+    son
+    döndür 0
+son
+
+fn _oy_dy(yon: tam): tam
+    eğer yon == 2
+        döndür 1
+    son
+    eğer yon == 3
+        döndür -1
+    son
+    döndür 0
+son
+
+# BFS ile en kısa yol (4 yön); yol yoksa []: oy_bfs_yol(harita, 5, 5, 0, 0, 4, 4)
+fn oy_bfs_yol(harita: liste[tam], genislik: tam, yukseklik: tam, bx: tam, by: tam, hx: tam, hy: tam): liste[tam]
+    eğer değil oy_gecilir_mi(harita, genislik, yukseklik, bx, by)
+        döndür liste_yap(0, 0)
+    son
+    eğer değil oy_gecilir_mi(harita, genislik, yukseklik, hx, hy)
+        döndür liste_yap(0, 0)
+    son
+    değişken toplam = genislik * yukseklik
+    değişken bas_idx = oy_indis(bx, by, genislik)
+    değişken hedef_idx = oy_indis(hx, hy, genislik)
+    eğer bas_idx == hedef_idx
+        döndür [bas_idx]
+    son
+    değişken kuyruk: liste[tam] = liste_yap(toplam, 0)
+    değişken ziyaret: liste[tam] = liste_yap(toplam, 0)
+    değişken ebeveyn: liste[tam] = liste_yap(toplam, -1)
+    değişken bas = 0
+    değişken son_q = 0
+    kuyruk[son_q] = bas_idx
+    son_q = son_q + 1
+    ziyaret[bas_idx] = 1
+    değişken bulundu = yanlış
+    iken bas < son_q
+        değişken cur = kuyruk[bas]
+        bas = bas + 1
+        eğer cur == hedef_idx
+            bulundu = doğru
+            kır
+        son
+        değişken cy = bolum(cur, genislik)
+        değişken cx = cur - (cy * genislik)
+        değişken yon = 0
+        iken yon < 4
+            değişken nx = cx + _oy_dx(yon)
+            değişken ny = cy + _oy_dy(yon)
+            eğer oy_gecilir_mi(harita, genislik, yukseklik, nx, ny)
+                değişken nidx = oy_indis(nx, ny, genislik)
+                eğer ziyaret[nidx] == 0
+                    ziyaret[nidx] = 1
+                    ebeveyn[nidx] = cur
+                    kuyruk[son_q] = nidx
+                    son_q = son_q + 1
+                son
+            son
+            yon = yon + 1
+        son
+    son
+    eğer değil bulundu
+        döndür liste_yap(0, 0)
+    son
+    döndür _oy_yolu_kur(ebeveyn, bas_idx, hedef_idx, toplam)
+son
+
+# A* (Manhattan sezgisi, 4 yön); yol yoksa []. Açık küme ayrı bir listede tutulur: her adımda tüm ızgara taranmaz.
+fn oy_astar_yol(harita: liste[tam], genislik: tam, yukseklik: tam, bx: tam, by: tam, hx: tam, hy: tam): liste[tam]
+    eğer değil oy_gecilir_mi(harita, genislik, yukseklik, bx, by)
+        döndür liste_yap(0, 0)
+    son
+    eğer değil oy_gecilir_mi(harita, genislik, yukseklik, hx, hy)
+        döndür liste_yap(0, 0)
+    son
+    değişken toplam = genislik * yukseklik
+    değişken bas_idx = oy_indis(bx, by, genislik)
+    değişken hedef_idx = oy_indis(hx, hy, genislik)
+    eğer bas_idx == hedef_idx
+        döndür [bas_idx]
+    son
+    değişken sonsuz = 1000000000
+    değişken acik_liste: liste[tam] = liste_yap(toplam, 0)
+    değişken acik_n = 0
+    değişken acik: liste[tam] = liste_yap(toplam, 0)
+    değişken kapali: liste[tam] = liste_yap(toplam, 0)
+    değişken g_skor: liste[tam] = liste_yap(toplam, sonsuz)
+    değişken f_skor: liste[tam] = liste_yap(toplam, sonsuz)
+    değişken ebeveyn: liste[tam] = liste_yap(toplam, -1)
+    g_skor[bas_idx] = 0
+    f_skor[bas_idx] = oy_manhattan(bx, by, hx, hy)
+    acik[bas_idx] = 1
+    acik_liste[0] = bas_idx
+    acik_n = 1
+    değişken bulundu = yanlış
+    iken acik_n > 0
+        değişken en_i = 0
+        değişken en_kucuk_f = f_skor[acik_liste[0]]
+        değişken i = 1
+        iken i < acik_n
+            eğer f_skor[acik_liste[i]] < en_kucuk_f
+                en_kucuk_f = f_skor[acik_liste[i]]
+                en_i = i
+            son
+            i = i + 1
+        son
+        değişken cur = acik_liste[en_i]
+        acik_liste[en_i] = acik_liste[acik_n - 1]
+        acik_n = acik_n - 1
+        acik[cur] = 0
+        eğer cur == hedef_idx
+            bulundu = doğru
+            kır
+        son
+        kapali[cur] = 1
+        değişken cy = bolum(cur, genislik)
+        değişken cx = cur - (cy * genislik)
+        değişken yon = 0
+        iken yon < 4
+            değişken nx = cx + _oy_dx(yon)
+            değişken ny = cy + _oy_dy(yon)
+            eğer oy_gecilir_mi(harita, genislik, yukseklik, nx, ny)
+                değişken nidx = oy_indis(nx, ny, genislik)
+                eğer kapali[nidx] == 0
+                    değişken yeni_g = g_skor[cur] + 1
+                    eğer yeni_g < g_skor[nidx]
+                        ebeveyn[nidx] = cur
+                        g_skor[nidx] = yeni_g
+                        f_skor[nidx] = yeni_g + oy_manhattan(nx, ny, hx, hy)
+                        eğer acik[nidx] == 0
+                            acik[nidx] = 1
+                            acik_liste[acik_n] = nidx
+                            acik_n = acik_n + 1
+                        son
+                    son
+                son
+            son
+            yon = yon + 1
+        son
+    son
+    eğer değil bulundu
+        döndür liste_yap(0, 0)
+    son
+    döndür _oy_yolu_kur(ebeveyn, bas_idx, hedef_idx, toplam)
+son

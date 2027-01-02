@@ -1,0 +1,21 @@
+kullanarak Sistem;
+kullanarak Sistem.Koleksiyonlar.Genel;
+
+sınıf Program
+{
+    statik tam Topla(Liste<tam> v)
+    {
+        tam t = 0;
+        her (tam x içinde v) t += x;
+        döndür t;
+    }
+
+    statik boşluk Ana()
+    {
+        değişken sayılar = yeni Liste<tam> { 5, 3, 8 };
+        sayılar.Ekle(1);
+        sayılar.Sırala();
+        Konsol.SatırYaz("Toplam: " + Topla(sayılar));
+        eğer (sayılar.Say > 3) Konsol.SatırYaz("dört eleman");
+    }
+}

@@ -1,0 +1,29 @@
+içe_aktar matematik
+
+fonksiyon asal_mı(n):
+    eğer n < 2:
+        döndür yanlış
+    her i içinde aralık(2, tam_sayı(matematik.kök(n)) + 1):
+        eğer n % i == 0:
+            döndür yanlış
+    döndür doğru
+
+asallar = [n her n içinde aralık(30) eğer asal_mı(n)]
+yazdır("Asallar:", asallar)
+
+sayılar = [5, 3, 8]
+sayılar.ekle(1)
+sayılar.sırala()
+yazdır("Sıralı:", sayılar, "toplam:", toplam(sayılar))
+
+dene:
+    yazdır(10 / 0)
+hata_olursa SıfıraBölmeHatası:
+    yazdır("Sıfıra bölünmez!")
+
+sınıf Kedi:
+    fonksiyon __init__(self, ad):
+        self.ad = ad
+    fonksiyon miyavla(self):
+        döndür f"{self.ad}: miyav"
+yazdır(Kedi("Çıtır").miyavla())

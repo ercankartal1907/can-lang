@@ -1,0 +1,8 @@
+cevir|sayi=1,5&kaynak=km&hedef=m|1.5 km = 1500.0 m
+cevir|sayi=2&kaynak=kg&hedef=g|2.0 kg = 2000.0 g
+cevir|sayi=0&kaynak=C&hedef=F|0.0 C = 32.0 F
+cevir|sayi=3&kaynak=ms&hedef=kmh|3.0 ms = 10.8 kmh
+cevir|sayi=2&kaynak=GB&hedef=KB|2.0 GB = 2097152.0 KB
+ters|sayi=1000&kaynak=km&hedef=m|1.0 km
+cevir|sayi=3&kaynak=km&hedef=g|farklı
+cevir|sayi=ç&kaynak=km&hedef=m|Geçerli

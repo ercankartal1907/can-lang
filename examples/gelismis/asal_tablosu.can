@@ -1,0 +1,14 @@
+# 2'den verilen sayıya kadar asalları listeler. (izin: console.read, console.write)
+içe_aktar "std/matematik.can"
+
+let son_sayi = tam_sayı(istem("Kaça kadar? "))
+let asallar: liste[tam] = liste_yap(0, 0)
+let i = 2
+iken i <= son_sayi
+    eğer asal_mi(i)
+        asallar = liste_ekle(asallar, i)
+    son
+    i = i + 1
+son
+yazdır(asallar)
+yazdır("Adet: " + metin_yap(uzunluk(asallar)))

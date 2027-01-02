@@ -1,0 +1,116 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/tahta.can"
+
+# Örnek olay("alan","x=54&y=48","") ilk kuleyi kurar.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    eğer ad == "yeniden"
+        durum = ""
+    son
+    let a = oyun_al(durum,"kule")
+    let t = oyun_al(durum,"yol")
+    eğer a == ""
+        a = "000000"
+        t = "000000000000"
+    son
+    let altin = oyun_sayi(durum,"altin",12)
+    let hp = oyun_sayi(durum,"can",3)
+    let p = oyun_sayi(durum,"puan",0)
+    let n = oyun_sayi(durum,"dalga",1)
+    let k = oyun_sayi(durum,"adim",0)
+    let m = oyun_sayi(durum,"mod",0)
+    let bilgi = "Bir yuvaya tıkla. Kurma ve yükseltme 6 altın."
+    eğer ad == "alan" ve m < 2
+        let x = tam_sayı(girdi_al(degerler,"x"))
+        let y = tam_sayı(girdi_al(degerler,"y"))
+        eğer x >= 0 ve x < 432 ve y >= 20 ve y <= 90
+            let j = tam_sayı(ondalık_sayı(x) / 72.0)
+            eğer altin >= 6 ve a[j] != "3"
+                a = tahta_yaz(a,j,metin_yap(tam_sayı(a[j]) + 1))
+                altin = altin - 6
+            değilse
+                bilgi = "Altın yetersiz veya kule en üst seviyede."
+            son
+        son
+    son
+    eğer ad == "basla" ve m == 0
+        m = 1
+    son
+    eğer ad == "tik" ve m == 1
+        eğer t[11] != "0"
+            hp = hp - 1
+        son
+        let yeni = "0"
+        eğer k < 15 ve k % 3 == 0
+            yeni = metin_yap(2 * n + 1)
+        son
+        t = yeni + kes(t,0,11)
+        k = k + 1
+    son
+    let c = cizim_zemin(432,224,"#101d31") + cizim_dikdortgen(0,132,432,56,"#374764")
+    let i = 0
+    iken i < 6
+        let u = i * 72 + 36
+        let guc = tam_sayı(a[i])
+        c = c + cizim_dikdortgen(u - 32,20,64,70,"#25415a")
+        eğer guc == 0
+            c = c + cizim_yazi(u - 5,46,"+","#9ae2ef")
+        değilse
+            c = c + cizim_dikdortgen(u - 5,60,10,31,"#5eead4") + cizim_daire(u,50,21,"#0b8e82") + cizim_yazi(u - 4,41,a[i],"#ffffff")
+            # Önce kaleye en yakın düşman. Menzil iki bitişik kare.
+            eğer ad == "tik" ve m == 1
+                let h = i * 2 + 1
+                eğer t[h] == "0"
+                    h = h - 1
+                son
+                eğer t[h] != "0"
+                    let kalan = tam_sayı(t[h]) - guc
+                    eğer kalan <= 0
+                        kalan = 0
+                        p = p + 10
+                        altin = altin + 2
+                    son
+                    t = tahta_yaz(t,h,metin_yap(kalan))
+                    c = c + cizim_cizgi(u,90,h * 36 + 18,160,"#ffe27e")
+                son
+            son
+        son
+        i = i + 1
+    son
+    let j1 = 0
+    iken j1 < 12
+        let xx = j1 * 36 + 18
+        c = c + cizim_daire(xx,160,2,"#99aec2")
+        eğer t[j1] != "0"
+            c = c + cizim_daire(xx,160,15,"#d04760") + cizim_yazi(xx - 4,151,t[j1],"#ffffff")
+        son
+        j1 = j1 + 1
+    son
+    eğer hp <= 0
+        m = 2
+    son
+    eğer k >= 15 ve t == "000000000000" ve m == 1
+        eğer n == 3
+            m = 3
+        değilse
+            n = n + 1
+            k = 0
+            m = 0
+        son
+    son
+    let mesaj = ["Hazırlık: kule kur ve dalgayı başlat.","Düşmanlar sağa ilerliyor.","Kale düştü.","Kale kurtuldu!"]
+    c = c + cizim_yazi(12,196,mesaj[m],"#ffdc88")
+    let s = pencere_baslik("Kale   •   Dalga " + metin_yap(n) + "/3   •   Puan " + metin_yap(p))
+    s = s + pencere_yazi("Can " + metin_yap(hp) + "   •   Altın " + metin_yap(altin)) + pencere_yazi(bilgi) + pencere_tuval("alan",432,224,c)
+    eğer m == 1
+        s = s + pencere_zaman(380)
+    son
+    eğer m == 0
+        s = s + pencere_dugme("basla","Dalgayı başlat")
+    son
+    let d = "puan=" + metin_yap(p) + ";mod=" + metin_yap(m) + ";can=" + metin_yap(hp) + ";altin=" + metin_yap(altin) + ";kule=" + a + ";yol=" + t
+    döndür s + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + d + ";dalga=" + metin_yap(n) + ";adim=" + metin_yap(k)
+son
+
+yazdır(olay("ciz","",""))

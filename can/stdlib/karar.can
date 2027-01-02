@@ -1,0 +1,212 @@
+# CAN standart kütüphanesi: küçük karar ağacı ve Naive Bayes sınıflandırıcıları
+# içe_aktar "std/karar.can"
+
+içe_aktar "std/matematik.can"
+
+fn _karar_ln(x: ondalık): ondalık
+    eğer x <= 0.0
+        döndür -20.0
+    son
+    değişken z = x
+    değişken k = 0
+    iken z > 1.5
+        z = z / 2.718281828459045
+        k = k + 1
+    son
+    iken z < 0.5
+        z = z * 2.718281828459045
+        k = k - 1
+    son
+    değişken y = (z - 1.0) / (z + 1.0)
+    değişken y2 = y * y
+    değişken terim = y
+    değişken toplam = 0.0
+    değişken i = 1
+    iken i <= 15
+        toplam = toplam + (terim / ondalık_sayı(i))
+        terim = terim * y2
+        i = i + 2
+    son
+    döndür ondalık_sayı(k) + (2.0 * toplam)
+son
+
+fn _karar_gini(say0: tam, say1: tam): ondalık
+    değişken toplam = say0 + say1
+    eğer toplam == 0
+        döndür 0.0
+    son
+    değişken p0 = ondalık_sayı(say0) / ondalık_sayı(toplam)
+    değişken p1 = ondalık_sayı(say1) / ondalık_sayı(toplam)
+    döndür 1.0 - ((p0 * p0) + (p1 * p1))
+son
+
+fn karar_agac_egit(xs: liste[ondalık], etiketler: liste[tam], boyut: tam): liste[ondalık]
+    değişken n = uzunluk(etiketler)
+    eğer n == 0
+        döndür [0.0, 0.0, 0.0, 0.0]
+    son
+    eğer boyut <= 0
+        döndür [0.0, 0.0, 0.0, 0.0]
+    son
+    eğer uzunluk(xs) != (n * boyut)
+        döndür [0.0, 0.0, 0.0, 0.0]
+    son
+    değişken en_iyi_gini = 2.0
+    değişken en_iyi_oz = 0
+    değişken en_iyi_esik = 0.0
+    değişken en_iyi_sol = 0
+    değişken en_iyi_sag = 0
+    değişken oz = 0
+    iken oz < boyut
+        değişken i = 0
+        iken i < n
+            değişken esik = xs[(i * boyut) + oz]
+            değişken sol0 = 0
+            değişken sol1 = 0
+            değişken sag0 = 0
+            değişken sag1 = 0
+            değişken j = 0
+            iken j < n
+                değişken v = xs[(j * boyut) + oz]
+                değişken et = etiketler[j]
+                eğer v <= esik
+                    eğer et == 0
+                        sol0 = sol0 + 1
+                    değilse
+                        sol1 = sol1 + 1
+                    son
+                değilse
+                    eğer et == 0
+                        sag0 = sag0 + 1
+                    değilse
+                        sag1 = sag1 + 1
+                    son
+                son
+                j = j + 1
+            son
+            değişken sol_top = sol0 + sol1
+            değişken sag_top = sag0 + sag1
+            değişken agirlikli = ((ondalık_sayı(sol_top) * _karar_gini(sol0, sol1)) + (ondalık_sayı(sag_top) * _karar_gini(sag0, sag1))) / ondalık_sayı(n)
+            eğer agirlikli < en_iyi_gini
+                en_iyi_gini = agirlikli
+                en_iyi_oz = oz
+                en_iyi_esik = esik
+                eğer sol1 > sol0
+                    en_iyi_sol = 1
+                değilse
+                    en_iyi_sol = 0
+                son
+                eğer sag1 > sag0
+                    en_iyi_sag = 1
+                değilse
+                    en_iyi_sag = 0
+                son
+            son
+            i = i + 1
+        son
+        oz = oz + 1
+    son
+    döndür [ondalık_sayı(en_iyi_oz), en_iyi_esik, ondalık_sayı(en_iyi_sol), ondalık_sayı(en_iyi_sag)]
+son
+
+fn karar_agac_tahmin(model: liste[ondalık], ornek: liste[ondalık]): tam
+    eğer uzunluk(model) < 4
+        döndür 0
+    son
+    değişken oz = tam_sayı(model[0])
+    eğer oz < 0
+        döndür 0
+    son
+    eğer oz >= uzunluk(ornek)
+        döndür 0
+    son
+    eğer ornek[oz] <= model[1]
+        döndür tam_sayı(model[2])
+    son
+    döndür tam_sayı(model[3])
+son
+
+fn karar_nb_egit(xs: liste[tam], etiketler: liste[tam], ozellik_sayisi: tam): liste[ondalık]
+    değişken n = uzunluk(etiketler)
+    eğer n == 0
+        döndür []
+    son
+    eğer ozellik_sayisi <= 0
+        döndür []
+    son
+    eğer uzunluk(xs) != (n * ozellik_sayisi)
+        döndür []
+    son
+    değişken sinif0_say = 0
+    değişken sinif1_say = 0
+    değişken say0: liste[tam] = liste_yap(ozellik_sayisi, 0)
+    değişken say1: liste[tam] = liste_yap(ozellik_sayisi, 0)
+    değişken top0 = 0
+    değişken top1 = 0
+    değişken i = 0
+    iken i < n
+        değişken et = etiketler[i]
+        değişken baz = i * ozellik_sayisi
+        eğer et == 0
+            sinif0_say = sinif0_say + 1
+            değişken j = 0
+            iken j < ozellik_sayisi
+                say0[j] = say0[j] + xs[baz + j]
+                top0 = top0 + xs[baz + j]
+                j = j + 1
+            son
+        değilse
+            sinif1_say = sinif1_say + 1
+            değişken j2 = 0
+            iken j2 < ozellik_sayisi
+                say1[j2] = say1[j2] + xs[baz + j2]
+                top1 = top1 + xs[baz + j2]
+                j2 = j2 + 1
+            son
+        son
+        i = i + 1
+    son
+    değişken toplam_model = 3 + (ozellik_sayisi * 2)
+    değişken model: liste[ondalık] = liste_yap(toplam_model, 0.0)
+    model[0] = ondalık_sayı(ozellik_sayisi)
+    model[1] = _karar_ln(ondalık_sayı(sinif0_say + 1) / ondalık_sayı(n + 2))
+    model[2] = _karar_ln(ondalık_sayı(sinif1_say + 1) / ondalık_sayı(n + 2))
+    değişken payda0 = ondalık_sayı(top0 + ozellik_sayisi)
+    değişken payda1 = ondalık_sayı(top1 + ozellik_sayisi)
+    değişken k = 0
+    iken k < ozellik_sayisi
+        model[3 + k] = _karar_ln(ondalık_sayı(say0[k] + 1) / payda0)
+        model[3 + ozellik_sayisi + k] = _karar_ln(ondalık_sayı(say1[k] + 1) / payda1)
+        k = k + 1
+    son
+    döndür model
+son
+
+fn karar_nb_tahmin(model: liste[ondalık], ornek: liste[tam]): tam
+    eğer uzunluk(model) < 3
+        döndür 0
+    son
+    değişken oz = tam_sayı(model[0])
+    eğer oz <= 0
+        döndür 0
+    son
+    eğer uzunluk(ornek) != oz
+        döndür 0
+    son
+    eğer uzunluk(model) != (3 + (oz * 2))
+        döndür 0
+    son
+    değişken skor0 = model[1]
+    değişken skor1 = model[2]
+    değişken i = 0
+    iken i < oz
+        değişken x = ondalık_sayı(ornek[i])
+        skor0 = skor0 + (x * model[3 + i])
+        skor1 = skor1 + (x * model[3 + oz + i])
+        i = i + 1
+    son
+    eğer skor1 > skor0
+        döndür 1
+    son
+    döndür 0
+son

@@ -1,0 +1,227 @@
+# CAN standart kütüphanesi: küçük sinir ağı (aktivasyonlar, kayıp, ileri/geri yayılım; 1 gizli katman: tanh -> sigmoid)
+# Kullanım: içe_aktar "std/sinir.can"
+# Ağırlık düzeni (tek düz liste): [W1 (g*h), b1 (h), W2 (h*c), b2 (c)]  — W1[i*h+j], W2[j*c+k]
+
+# e^x için Taylor yaklaşımı (x [-20, 20] aralığına sınırlanır): _sinir_exp(0.0) -> 1.0
+fn _sinir_exp(x: ondalık): ondalık
+    değişken z = x
+    eğer z > 20.0
+        z = 20.0
+    son
+    eğer z < -20.0
+        z = -20.0
+    son
+    değişken negatif = yanlış
+    eğer z < 0.0
+        negatif = doğru
+        z = -z
+    son
+    değişken toplam = 1.0
+    değişken terim = 1.0
+    değişken i = 1
+    iken i <= 20
+        terim = (terim * z) / ondalık_sayı(i)
+        toplam = toplam + terim
+        i = i + 1
+    son
+    eğer negatif
+        döndür 1.0 / toplam
+    son
+    döndür toplam
+son
+
+# Sigmoid: sinir_sigmoid(0.0) -> 0.5
+fn sinir_sigmoid(x: ondalık): ondalık
+    döndür 1.0 / (1.0 + _sinir_exp(-x))
+son
+
+# Sigmoid türevi (çıkış s = sigmoid(x) verilir): sinir_sigmoid_turev(0.5) -> 0.25
+fn sinir_sigmoid_turev(s: ondalık): ondalık
+    döndür s * (1.0 - s)
+son
+
+# ReLU: sinir_relu(-2.0) -> 0.0
+fn sinir_relu(x: ondalık): ondalık
+    eğer x > 0.0
+        döndür x
+    son
+    döndür 0.0
+son
+
+# ReLU türevi: sinir_relu_turev(3.0) -> 1.0
+fn sinir_relu_turev(x: ondalık): ondalık
+    eğer x > 0.0
+        döndür 1.0
+    son
+    döndür 0.0
+son
+
+# tanh: sinir_tanh(0.0) -> 0.0
+fn sinir_tanh(x: ondalık): ondalık
+    değişken ep = _sinir_exp(x)
+    değişken en = _sinir_exp(-x)
+    döndür (ep - en) / (ep + en)
+son
+
+# tanh türevi (çıkış t = tanh(x) verilir): sinir_tanh_turev(0.0) -> 1.0
+fn sinir_tanh_turev(t: ondalık): ondalık
+    döndür 1.0 - (t * t)
+son
+
+# Softmax (kararlılık için en büyük değer çıkarılır): sinir_softmax([0.0, 0.0]) -> [0.5, 0.5]
+fn sinir_softmax(xs: liste[ondalık]): liste[ondalık]
+    değişken n = uzunluk(xs)
+    eğer n == 0
+        döndür liste_yap(0, 0.0)
+    son
+    değişken en_buyuk = xs[0]
+    değişken i = 1
+    iken i < n
+        eğer xs[i] > en_buyuk
+            en_buyuk = xs[i]
+        son
+        i = i + 1
+    son
+    değişken toplam = 0.0
+    değişken sonuc: liste[ondalık] = liste_yap(n, 0.0)
+    i = 0
+    iken i < n
+        değişken e = _sinir_exp(xs[i] - en_buyuk)
+        sonuc[i] = e
+        toplam = toplam + e
+        i = i + 1
+    son
+    i = 0
+    iken i < n
+        sonuc[i] = sonuc[i] / toplam
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Ortalama karesel hata: sinir_mse([1.0, 0.0], [1.0, 1.0]) -> 0.5
+fn sinir_mse(tahmin: liste[ondalık], hedef: liste[ondalık]): ondalık
+    değişken n = uzunluk(tahmin)
+    eğer n == 0
+        döndür 0.0
+    son
+    eğer n != uzunluk(hedef)
+        döndür 0.0
+    son
+    değişken toplam = 0.0
+    değişken i = 0
+    iken i < n
+        değişken fark = tahmin[i] - hedef[i]
+        toplam = toplam + (fark * fark)
+        i = i + 1
+    son
+    döndür toplam / ondalık_sayı(n)
+son
+
+# Gizli katman çıkışları (h eleman): giriş g, ağırlık düzeni yukarıdaki
+fn _sinir_gizli(giris: liste[ondalık], agirliklar: liste[ondalık], g: tam, h: tam): liste[ondalık]
+    değişken b1_bas = g * h
+    değişken gizli: liste[ondalık] = liste_yap(h, 0.0)
+    değişken j = 0
+    iken j < h
+        değişken s = agirliklar[b1_bas + j]
+        değişken i = 0
+        iken i < g
+            s = s + (giris[i] * agirliklar[(i * h) + j])
+            i = i + 1
+        son
+        gizli[j] = sinir_tanh(s)
+        j = j + 1
+    son
+    döndür gizli
+son
+
+# Çıkış katmanı (c eleman, sigmoid)
+fn _sinir_cikis(gizli: liste[ondalık], agirliklar: liste[ondalık], g: tam, h: tam, c: tam): liste[ondalık]
+    değişken w2_bas = (g * h) + h
+    değişken b2_bas = w2_bas + (h * c)
+    değişken cikti: liste[ondalık] = liste_yap(c, 0.0)
+    değişken k = 0
+    iken k < c
+        değişken s2 = agirliklar[b2_bas + k]
+        değişken j2 = 0
+        iken j2 < h
+            s2 = s2 + (gizli[j2] * agirliklar[w2_bas + (j2 * c) + k])
+            j2 = j2 + 1
+        son
+        cikti[k] = sinir_sigmoid(s2)
+        k = k + 1
+    son
+    döndür cikti
+son
+
+# İleri yayılım (1 gizli katman, tanh -> sigmoid); c elemanlı çıkışı döndürür; boyut uyuşmazsa []
+fn sinir_ileri(giris: liste[ondalık], agirliklar: liste[ondalık], g: tam, h: tam, c: tam): liste[ondalık]
+    değişken beklenen = (g * h) + h + (h * c) + c
+    eğer uzunluk(giris) != g
+        döndür liste_yap(0, 0.0)
+    son
+    eğer uzunluk(agirliklar) != beklenen
+        döndür liste_yap(0, 0.0)
+    son
+    döndür _sinir_cikis(_sinir_gizli(giris, agirliklar, g, h), agirliklar, g, h, c)
+son
+
+# Tek örnek için bir geri yayılım adımı (MSE kaybı); yeni ağırlık listesini döndürür; boyut uyuşmazsa ağırlıkları olduğu gibi verir
+fn sinir_egit_adim(giris: liste[ondalık], hedef: liste[ondalık], agirliklar: liste[ondalık], g: tam, h: tam, c: tam, ogrenme_orani: ondalık): liste[ondalık]
+    değişken beklenen = (g * h) + h + (h * c) + c
+    eğer uzunluk(giris) != g
+        döndür agirliklar
+    son
+    eğer uzunluk(hedef) != c
+        döndür agirliklar
+    son
+    eğer uzunluk(agirliklar) != beklenen
+        döndür agirliklar
+    son
+    değişken b1_bas = g * h
+    değişken w2_bas = b1_bas + h
+    değişken b2_bas = w2_bas + (h * c)
+    değişken gizli = _sinir_gizli(giris, agirliklar, g, h)
+    değişken cikti = _sinir_cikis(gizli, agirliklar, g, h, c)
+    değişken yeni: liste[ondalık] = liste_yap(beklenen, 0.0)
+    değişken q = 0
+    iken q < beklenen
+        yeni[q] = agirliklar[q]
+        q = q + 1
+    son
+    değişken d_cikis: liste[ondalık] = liste_yap(c, 0.0)
+    değişken k = 0
+    iken k < c
+        d_cikis[k] = (cikti[k] - hedef[k]) * sinir_sigmoid_turev(cikti[k])
+        k = k + 1
+    son
+    değişken j = 0
+    iken j < h
+        değişken geri = 0.0
+        k = 0
+        iken k < c
+            geri = geri + (d_cikis[k] * agirliklar[w2_bas + (j * c) + k])
+            k = k + 1
+        son
+        değişken d_gizli = geri * sinir_tanh_turev(gizli[j])
+        değişken i = 0
+        iken i < g
+            yeni[(i * h) + j] = agirliklar[(i * h) + j] - (ogrenme_orani * d_gizli * giris[i])
+            i = i + 1
+        son
+        yeni[b1_bas + j] = agirliklar[b1_bas + j] - (ogrenme_orani * d_gizli)
+        k = 0
+        iken k < c
+            yeni[w2_bas + (j * c) + k] = agirliklar[w2_bas + (j * c) + k] - (ogrenme_orani * d_cikis[k] * gizli[j])
+            k = k + 1
+        son
+        j = j + 1
+    son
+    k = 0
+    iken k < c
+        yeni[b2_bas + k] = agirliklar[b2_bas + k] - (ogrenme_orani * d_cikis[k])
+        k = k + 1
+    son
+    döndür yeni
+son

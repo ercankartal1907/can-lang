@@ -21,13 +21,16 @@ from dataclasses import dataclass, field
 
 from .errors import CANError
 from .ir.core import (
-    TERMINATORS, BlockRef, CANFunction, CANModule, FuncRef, Literal, TypeOperand, VarRef,
+    BIT_OPS, TERMINATORS, BlockRef, CANFunction, CANModule, FuncRef, Literal, TypeOperand, VarRef,
 )
 from .ir.core import IRRuntimeError
-from .ir.eval import Closure, MAX_COLLECTION_ITEMS, MAX_DEPTH, MAX_STEPS, _arith, _check_value, _index, _list_set, convert
+from .ir.eval import (_list_grow, Closure, MAX_COLLECTION_ITEMS, MAX_DEPTH, MAX_STEPS, _arith, _check_value, _index, _list_set, _slice,
+                      _MAP_OPS, bit_op, convert, int_cast, make_err, make_map, make_ok, make_record, record_get, record_set, result_error, result_is_ok,
+                      result_value, try_convert)
 from .ir.host import Host
 from .ir.syscalls import SYSCALLS
 from .ir.validate import validate_module
+from .pycode import Program
 
 
 class BytecodeError(CANError):
@@ -36,7 +39,7 @@ class BytecodeError(CANError):
 
 _CMP = {"contains": lambda a, b: b in a, "starts": lambda a, b: a.startswith(b), "ends": lambda a, b: a.endswith(b), "eq": operator.eq, "ne": operator.ne, "lt": operator.lt,
         "le": operator.le, "gt": operator.gt, "ge": operator.ge}
-_ARITH_OPS = frozenset({"add", "sub", "mul", "div", "mod"})
+_ARITH_OPS = frozenset({"add", "sub", "mul", "div", "mod", "floordiv"})
 
 
 @dataclass
@@ -53,14 +56,16 @@ class CompiledModule:
     functions: list
     index: dict
     constants: dict
+    program: object = field(default=None, compare=False, repr=False)   # the fast path (`pycode.py`); only for verified IR
 
 
 def compile_module(module: CANModule) -> CompiledModule:
     validate_module(module)
     index = {fn.name: i for i, fn in enumerate(module.functions)}
     constants = {name: lit.value for name, lit in module.constants.items()}
-    compiled = [_Compiler(fn, module, index, constants).compile() for fn in module.functions]
-    return CompiledModule(compiled, index, constants)
+    compilers = [_Compiler(fn, module, index, constants) for fn in module.functions]
+    compiled = [c.compile() for c in compilers]
+    return CompiledModule(compiled, index, constants, Program(module, index, {c.fn.name: c.costs for c in compilers}))
 
 
 class _Compiler:
@@ -73,6 +78,7 @@ class _Compiler:
         self.code: list = []
         self.labels: dict[str, int] = {}
         self.blocks = {b.name: b for b in fn.blocks}
+        self.costs: dict[str, list] = {}                         # block -> bytecode instructions per IR instruction
 
     def compile(self) -> CompiledFunction:
         for pname, _ in self.fn.parameters:
@@ -84,7 +90,10 @@ class _Compiler:
 
         for block in self.fn.blocks:
             self.labels[block.name] = len(self.code)
+            costs = self.costs[block.name] = []
             for ins in block.instructions:
+                costs.append(-len(self.code))
+                if costs[1:]: costs[-2] += len(self.code)
                 if ins.opcode == "phi":
                     continue
                 if ins.opcode in TERMINATORS:
@@ -138,10 +147,51 @@ class _Compiler:
         elif op == "not":
             self.push(ops[0])
             self.code.append(("NOT",))
+        elif op in ("result_ok", "result_err"):
+            self.push(ops[1])
+            self.code.append(("MKOK",) if op == "result_ok" else ("MKERR",))
+        elif op in ("result_is_ok", "result_value", "result_error"):
+            self.push(ops[0])
+            self.code.append(({"result_is_ok": "ISOK", "result_value": "RVAL", "result_error": "RERR"}[op],))
+        elif op in ("try_int", "try_float"):
+            self.push(ops[0])
+            self.code.append(("TRY", op))
+        elif op == "map_make":
+            for value in ops[1:]:
+                self.push(value)
+            self.code.append(("MKMAP", ops[0].type, len(ops) - 1))
+        elif op in _MAP_CODES:
+            for value in ops:
+                self.push(value)
+            self.code.append((_MAP_CODES[op],))
+        elif op == "int_cast":
+            self.push(ops[1])
+            self.code.append(("ICAST", ops[0].type))
+        elif op in BIT_OPS:
+            for value in ops[1:]:
+                self.push(value)
+            self.code.append(("BIT", op, ops[0].type))
+        elif op == "record_make":
+            for value in ops[1:]:
+                self.push(value)
+            self.code.append(("MKREC", ops[0].type, len(ops) - 1))
+        elif op == "record_get":
+            self.push(ops[0])
+            self.code.append(("RGET", ops[1].value))
+        elif op == "record_set":
+            self.push(ops[0]); self.push(ops[2])
+            self.code.append(("RSET", ops[1].value))
         elif op == "list_make":
             for value in ops:
                 self.push(value)
             self.code.append(("LIST", len(ops)))
+        elif op in ("list_fill", "list_append"):
+            self.push(ops[0]); self.push(ops[1])
+            self.code.append(("LGROW", op))
+        elif op == "slice":
+            for value in ops[1:]:
+                self.push(value)
+            self.code.append(("SLICE",))
         elif op == "list_get":
             self.push(ops[0]); self.push(ops[1])
             self.code.append(("GET",))
@@ -220,14 +270,23 @@ class _Compiler:
                 self.code[i] = ("JMPIF", self.labels[ins[1]])
 
 
+_MAP_CODES = {"map_get": "MGET", "map_set": "MSET", "map_has": "MHAS", "map_keys": "MKEYS",
+              "map_values": "MVALS", "map_remove": "MDEL"}
+_MAP_VM = {"MGET": (_MAP_OPS["map_get"], 2), "MSET": (_MAP_OPS["map_set"], 3), "MHAS": (_MAP_OPS["map_has"], 2),
+           "MKEYS": (_MAP_OPS["map_keys"], 1), "MVALS": (_MAP_OPS["map_values"], 1),
+           "MDEL": (_MAP_OPS["map_remove"], 2)}
+
+
 class VM:
     """Runs CompiledModule functions. Same budgets and traps as the IR evaluator."""
 
     def __init__(self, compiled: CompiledModule, granted=frozenset(), output=None, sandbox=None, reader=None,
-                 prompt_sink=None):
+                 prompt_sink=None, machine=None, max_steps=None, fast=True):
+        self.max_steps = MAX_STEPS if max_steps is None else max_steps  # tests of kernel code need more than the default
         self.compiled = compiled
+        self.program = compiled.program if fast else None        # None: every function runs in the bytecode loop
         self.steps = 0
-        self.host = Host(granted, output, sandbox, reader, prompt_sink)
+        self.host = Host(granted, output, sandbox, reader, prompt_sink, machine)
         self.granted = self.host.granted
         self.printed = self.host.printed
 
@@ -235,16 +294,25 @@ class VM:
         if name not in self.compiled.index:
             raise IRRuntimeError(f"Tanımsız fonksiyon: {name}")
         self.steps = 0
-        return self._run(self.compiled.index[name], list(args), 0)
+        k, args = self.compiled.index[name], list(args)
+        if self.program is None: return self._run(k, args, 0)
+        self._check_arguments(self.compiled.functions[k], args)
+        return self.program.call(self, k, args, 0)
+
+    def _check_arguments(self, fn, args):
+        if len(args) != len(fn.params):
+            raise IRRuntimeError(f"{fn.name}: {len(fn.params)} argüman bekleniyor.")
+        for (pname, ptype), value in zip(fn.params, args):
+            _check_value(value, ptype, f"{fn.name}/{pname}")
+
+    def _call(self, k, args, depth):
+        return self._run(k, args, depth) if self.program is None else self.program.call(self, k, args, depth)
 
     def _run(self, fidx: int, args: list, depth: int):
         if depth > MAX_DEPTH:
             raise IRRuntimeError("Çağrı derinliği sınırı aşıldı.")
         fn = self.compiled.functions[fidx]
-        if len(args) != len(fn.params):
-            raise IRRuntimeError(f"{fn.name}: {len(fn.params)} argüman bekleniyor.")
-        for (pname, ptype), value in zip(fn.params, args):
-            _check_value(value, ptype, f"{fn.name}/{pname}")
+        self._check_arguments(fn, args)
         slots = [None] * fn.nslots
         slots[:len(args)] = args
         stack: list = []
@@ -252,7 +320,7 @@ class VM:
         pc = 0
         while True:
             self.steps += 1
-            if self.steps > MAX_STEPS:
+            if self.steps > self.max_steps:
                 raise IRRuntimeError("İşlem bütçesi aşıldı.")
             ins = code[pc]
             pc += 1
@@ -282,9 +350,51 @@ class VM:
                 call_args = stack[len(stack) - nargs:] if nargs else []
                 if nargs:
                     del stack[len(stack) - nargs:]
-                result = self._run(fidx_callee, call_args, depth + 1)
+                result = self._call(fidx_callee, call_args, depth + 1)
                 if self.compiled.functions[fidx_callee].returns_value:
                     stack.append(result)
+            elif op == "MKOK":
+                stack.append(make_ok(stack.pop()))
+            elif op == "MKERR":
+                stack.append(make_err(stack.pop()))
+            elif op == "ISOK":
+                stack.append(result_is_ok(stack.pop()))
+            elif op == "RVAL":
+                stack.append(result_value(stack.pop()))
+            elif op == "RERR":
+                stack.append(result_error(stack.pop()))
+            elif op == "TRY":
+                stack.append(try_convert(ins[1], stack.pop()))
+            elif op == "MKMAP":
+                n = ins[2]
+                flat = stack[len(stack) - n:] if n else []
+                if n:
+                    del stack[len(stack) - n:]
+                stack.append(make_map(flat))
+            elif op in _MAP_VM:
+                fn, arity = _MAP_VM[op]
+                args = stack[len(stack) - arity:]
+                del stack[len(stack) - arity:]
+                stack.append(fn(*args))
+            elif op == "ICAST":
+                stack.append(int_cast(stack.pop(), ins[1]))
+            elif op == "BIT":
+                if BIT_OPS[ins[1]] == 2:
+                    right = stack.pop(); left = stack.pop()
+                    stack.append(bit_op(ins[1], ins[2], left, right))
+                else:
+                    stack.append(bit_op(ins[1], ins[2], stack.pop()))
+            elif op == "MKREC":
+                n = ins[2]
+                values = stack[len(stack) - n:] if n else []
+                if n:
+                    del stack[len(stack) - n:]
+                stack.append(make_record(ins[1], values))
+            elif op == "RGET":
+                stack.append(record_get(stack.pop(), ins[1]))
+            elif op == "RSET":
+                value = stack.pop(); record = stack.pop()
+                stack.append(record_set(record, ins[1], value))
             elif op == "LIST":
                 n = ins[1]
                 if n > MAX_COLLECTION_ITEMS:
@@ -292,6 +402,12 @@ class VM:
                 items = stack[-n:]
                 del stack[-n:]
                 stack.append(list(items))
+            elif op == "LGROW":
+                second = stack.pop(); first = stack.pop()
+                stack.append(_list_grow(ins[1], first, second))
+            elif op == "SLICE":
+                stop = stack.pop(); start = stack.pop(); container = stack.pop()
+                stack.append(_slice(container, start, stop))
             elif op == "GET":
                 index = stack.pop(); container = stack.pop()
                 stack.append(_index(container, index))
@@ -330,7 +446,7 @@ class VM:
                 if not isinstance(name, str) or name not in self.compiled.index:
                     raise IRRuntimeError(f"Tanımsız işlev değeri: {name!r}")
                 callee = self.compiled.index[name]
-                result = self._run(callee, call_args, depth + 1)
+                result = self._call(callee, call_args, depth + 1)
                 if self.compiled.functions[callee].returns_value:
                     stack.append(result)
             elif op == "JMP":

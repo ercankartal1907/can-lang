@@ -1,0 +1,92 @@
+# VGA 320x200, 256 renk grafik sürücüsü. Çizim önce 0x300000'daki bir arabelleğe yapılır, sonra ekrana kopyalanır.
+# Yazı tipi: PC BIOS'un 8x8 tablosu (ilk 128 karakter), fiziksel adres 0xFFA6E.
+let EKRAN = 0xA0000
+let ARABELLEK = 0x300000
+let GENISLIK = 320
+let YUKSEKLIK = 200
+let YAZI_TIPI = 0xFFA6E
+
+# Renk dizini: 0 siyah 1 mavi 2 yeşil 3 camgöbeği 4 kırmızı 5 mor 6 kahve 7 açık gri 8 koyu gri 9 açık mavi
+# 10 açık yeşil 11 açık camgöbeği 12 açık kırmızı 13 pembe 14 sarı 15 beyaz; 16 masaüstü zemini, 17 başlık mavisi, 18 gölge
+fn palet_hazirla()
+  değişken v = "\x00\x00\x00\x00\x00\x2a\x00\x2a\x00\x00\x2a\x2a\x2a\x00\x00\x2a\x00\x2a\x2a\x15\x00\x2a\x2a\x2a\x15\x15\x15\x15\x15\x3f\x15\x3f\x15\x15\x3f\x3f\x3f\x15\x15\x3f\x15\x3f\x3f\x3f\x15\x3f\x3f\x3f\x00\x1c\x2a\x0a\x14\x2e\x08\x08\x0c"
+  port_yaz8(0x3C8, 0)
+  değişken i = 0
+  while i < bayt_say(v)
+    port_yaz8(0x3C9, bayt_al(v, i))
+    i = i + 1
+  end
+end
+
+fn nokta(x: tam, y: tam, renk: tam)
+  if x >= 0 and x < GENISLIK and y >= 0 and y < YUKSEKLIK
+    bellek_yaz8(ARABELLEK + y * GENISLIK + x, renk)
+  end
+end
+
+fn dikdortgen(x: tam, y: tam, w: tam, h: tam, renk: tam)
+  değişken j = 0
+  while j < h
+    değişken yy = y + j
+    if yy >= 0 and yy < YUKSEKLIK
+      değişken i = 0
+      while i < w
+        değişken xx = x + i
+        if xx >= 0 and xx < GENISLIK
+          bellek_yaz8(ARABELLEK + yy * GENISLIK + xx, renk)
+        end
+        i = i + 1
+      end
+    end
+    j = j + 1
+  end
+end
+
+fn cerceve(x: tam, y: tam, w: tam, h: tam, renk: tam)
+  dikdortgen(x, y, w, 1, renk)
+  dikdortgen(x, y + h - 1, w, 1, renk)
+  dikdortgen(x, y, 1, h, renk)
+  dikdortgen(x + w - 1, y, 1, h, renk)
+end
+
+fn harf(x: tam, y: tam, c: tam, renk: tam)
+  if c >= 32 and c <= 127
+    değişken satir = 0
+    while satir < 8
+      değişken bitler = bellek_oku8(YAZI_TIPI + c * 8 + satir)
+      değişken sutun = 0
+      while sutun < 8
+        if bit_ve(bitler, sola_kaydır(1, 7 - sutun)) != 0
+          nokta(x + sutun, y + satir, renk)
+        end
+        sutun = sutun + 1
+      end
+      satir = satir + 1
+    end
+  end
+end
+
+fn yazi(x: tam, y: tam, s: metin, renk: tam)
+  değişken i = 0
+  while i < bayt_say(s)
+    harf(x + i * 8, y, bayt_al(s, i), renk)
+    i = i + 1
+  end
+end
+
+# Bellekteki adresten n baytlık metni çizer.
+fn yazi_bellekten(x: tam, y: tam, adres: tam, n: tam, renk: tam)
+  değişken i = 0
+  while i < n
+    harf(x + i * 8, y, bellek_oku8(adres + i), renk)
+    i = i + 1
+  end
+end
+
+fn ekrana_kopyala()
+  değişken i = 0
+  while i < GENISLIK * YUKSEKLIK
+    bellek_yaz32(EKRAN + i, bellek_oku32(ARABELLEK + i))
+    i = i + 4
+  end
+end

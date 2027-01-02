@@ -1,0 +1,29 @@
+içe_aktar "konsol.can"
+içe_aktar "disk.can"
+
+seri_hazirla()
+konsol_yaz("var " + metin_yap(disk_var()) + " boyut " + metin_yap(disk_boyut()) + "\n")
+değişken ara = 0x300000
+değişken i = 0
+while i < 512
+  bellek_yaz8(ara + i, bit_ve(i * 7 + 3, 255))
+  i = i + 1
+end
+konsol_yaz("yaz " + metin_yap(disk_yaz(77, ara)) + "\n")
+i = 0
+while i < 512
+  bellek_yaz8(ara + 0x1000 + i, 0)
+  i = i + 1
+end
+konsol_yaz("oku " + metin_yap(disk_oku(77, ara + 0x1000)) + "\n")
+değişken fark = 0
+i = 0
+while i < 512
+  if bellek_oku8(ara + i) != bellek_oku8(ara + 0x1000 + i)
+    fark = fark + 1
+  end
+  i = i + 1
+end
+konsol_yaz("fark " + metin_yap(fark) + "\n")
+konsol_yaz("oku0 " + metin_yap(disk_oku(0, ara + 0x2000)) + " " + metin_yap(bellek_oku8(ara + 0x2000)) + "\n")
+konsol_yaz("bitti\n")

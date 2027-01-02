@@ -1,0 +1,85 @@
+# CAN standart kütüphanesi: isaretleme
+# Kullanım: içe_aktar "std/isaretleme.can"
+içe_aktar "std/metin.can"
+içe_aktar "std/web.can"
+
+# Satır içi biçim. isaretleme_satir("*su*") -> <em>su</em>
+fn isaretleme_satir(s: metin): metin
+    let i = 0
+    let r = ""
+    let n = uzunluk(s)
+    iken i < n
+        let a = s[i]
+        eğer a == "[" 
+            let j = metin_ara(kes(s,i,n),"](")
+            eğer j > 1
+                let kalan = kes(s,i + j + 2,n)
+                let k = metin_ara(kalan,")")
+                let url = kes(kalan,0,k)
+                eğer başlar(url,"https://") veya başlar(url,"http://")
+                    r = r + "<a href=\"" + html_kacis(url) + "\">" + html_kacis(kes(s,i + 1,i + j)) + "</a>"
+                    i = i + j + k + 3
+                    devam
+                son
+            son
+        son
+        eğer a == "*" veya a == "`"
+            let et = "em"
+            eğer a == "`"
+                et = "code"
+            son
+            eğer kes(s,i,i + 2) == "**"
+                et = "strong"
+                a = "**"
+            son
+            let b = i + uzunluk(a)
+            let yer = metin_ara(kes(s,b,n),a)
+            eğer yer > 0
+                r = r + "<" + et + ">" + html_kacis(kes(s,b,b + yer)) + "</" + et + ">"
+                i = b + yer + uzunluk(a)
+                devam
+            son
+        son
+        r = r + html_kacis(s[i])
+        i = i + 1
+    son
+    döndür r
+son
+
+# Basit Markdown dönüşümü. isaretleme_html("# Ay") -> <h1>Ay</h1>
+fn isaretleme_html(s: metin): metin
+    let r = ""
+    let acik = yanlış
+    her sat içinde ayir(s,"\n")
+        let m = kırp(sat)
+        eğer başlar(m,"- ") veya başlar(m,"* ")
+            eğer değil acik
+                r = r + "<ul>"
+                acik = doğru
+            son
+            r = r + "<li>" + isaretleme_satir(kes(m,2,uzunluk(m))) + "</li>"
+            devam
+        son
+        eğer acik
+            r = r + "</ul>"
+            acik = yanlış
+        son
+        eğer m != ""
+            let et = "p"
+            let i = 1
+            iken i <= 6
+                eğer başlar(m,tekrarla("#",i) + " ")
+                    et = "h" + metin_yap(i)
+                    m = kes(m,i + 1,uzunluk(m))
+                    kır
+                son
+                i = i + 1
+            son
+            r = r + "<" + et + ">" + isaretleme_satir(m) + "</" + et + ">"
+        son
+    son
+    eğer acik
+        r = r + "</ul>"
+    son
+    döndür r
+son

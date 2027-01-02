@@ -1,0 +1,184 @@
+# CAN standart kütüphanesi: oyun envanteri
+# içe_aktar "std/oyun_envanter.can"
+
+içe_aktar "std/metin.can"
+
+fn env_olustur(): sözlük[metin, tam]
+    değişken env: sözlük[metin, tam] = {}
+    env["_para"] = 0
+    döndür env
+son
+
+fn env_para_al(env: sözlük[metin, tam]): tam
+    eğer anahtar_var(env, "_para")
+        döndür env["_para"]
+    son
+    döndür 0
+son
+
+fn env_para_ekle(env: sözlük[metin, tam], miktar: tam): sözlük[metin, tam]
+    değişken yeni = env_para_al(env) + miktar
+    eğer yeni < 0
+        yeni = 0
+    son
+    env["_para"] = yeni
+    döndür env
+son
+
+fn env_para_harca(env: sözlük[metin, tam], miktar: tam): sözlük[metin, tam]
+    eğer miktar <= 0
+        döndür env
+    son
+    değişken mevcut = env_para_al(env)
+    eğer mevcut >= miktar
+        env["_para"] = mevcut - miktar
+    son
+    döndür env
+son
+
+fn env_adet(env: sözlük[metin, tam], esya: metin): tam
+    eğer esya == "_para"
+        döndür 0
+    son
+    eğer anahtar_var(env, esya)
+        döndür env[esya]
+    son
+    döndür 0
+son
+
+fn env_ekle(env: sözlük[metin, tam], esya: metin, adet: tam, en_cok_yigin: tam): sözlük[metin, tam]
+    eğer esya == "_para"
+        döndür env
+    son
+    eğer uzunluk(esya) == 0
+        döndür env
+    son
+    eğer adet <= 0
+        döndür env
+    son
+    değişken yeni = env_adet(env, esya) + adet
+    eğer en_cok_yigin > 0
+        eğer yeni > en_cok_yigin
+            yeni = en_cok_yigin
+        son
+    son
+    env[esya] = yeni
+    döndür env
+son
+
+fn env_cikar(env: sözlük[metin, tam], esya: metin, adet: tam): sözlük[metin, tam]
+    eğer esya == "_para"
+        döndür env
+    son
+    eğer adet <= 0
+        döndür env
+    son
+    değişken mevcut = env_adet(env, esya)
+    eğer mevcut < adet
+        döndür env
+    son
+    değişken kalan = mevcut - adet
+    eğer kalan == 0
+        anahtar_sil(env, esya)
+    değilse
+        env[esya] = kalan
+    son
+    döndür env
+son
+
+fn env_var_mi(env: sözlük[metin, tam], esya: metin, adet: tam): mantıksal
+    eğer adet <= 0
+        döndür doğru
+    son
+    döndür env_adet(env, esya) >= adet
+son
+
+fn env_yigin_sayisi(env: sözlük[metin, tam], esya: metin, yigin_boyu: tam): tam
+    değişken adet = env_adet(env, esya)
+    eğer adet <= 0
+        döndür 0
+    son
+    eğer yigin_boyu <= 0
+        döndür 1
+    son
+    değişken tam_yigin = tam_sayı(ondalık_sayı(adet) / ondalık_sayı(yigin_boyu))
+    eğer (adet % yigin_boyu) > 0
+        tam_yigin = tam_yigin + 1
+    son
+    döndür tam_yigin
+son
+
+fn env_uretilebilir_mi(env: sözlük[metin, tam], malzemeler: liste[metin], adetler: liste[tam]): mantıksal
+    değişken n = uzunluk(malzemeler)
+    eğer n != uzunluk(adetler)
+        döndür yanlış
+    son
+    değişken i = 0
+    iken i < n
+        eğer değil env_var_mi(env, malzemeler[i], adetler[i])
+            döndür yanlış
+        son
+        i = i + 1
+    son
+    döndür doğru
+son
+
+fn env_uret(env: sözlük[metin, tam], malzemeler: liste[metin], adetler: liste[tam], cikti: metin, cikti_adet: tam): sözlük[metin, tam]
+    eğer değil env_uretilebilir_mi(env, malzemeler, adetler)
+        döndür env
+    son
+    değişken n = uzunluk(malzemeler)
+    değişken i = 0
+    iken i < n
+        env = env_cikar(env, malzemeler[i], adetler[i])
+        i = i + 1
+    son
+    döndür env_ekle(env, cikti, cikti_adet, 0)
+son
+
+fn env_metne_kaydet(env: sözlük[metin, tam]): metin
+    değişken ks = anahtarlar(env)
+    değişken n = uzunluk(ks)
+    değişken sonuc = ""
+    değişken i = 0
+    iken i < n
+        değişken k = ks[i]
+        eğer i > 0
+            sonuc = sonuc + ";"
+        son
+        sonuc = sonuc + k + "=" + metin_yap(env[k])
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+fn env_metinden_yukle(veri: metin): sözlük[metin, tam]
+    değişken env = env_olustur()
+    eğer uzunluk(veri) == 0
+        döndür env
+    son
+    değişken parcalar = ayir(veri, ";")
+    değişken n = uzunluk(parcalar)
+    değişken i = 0
+    iken i < n
+        değişken cift = parcalar[i]
+        değişken es_yeri = metin_ara(cift, "=")
+        eğer es_yeri > 0
+            değişken anahtar = kes(cift, 0, es_yeri)
+            değişken deger_s = kes(cift, es_yeri + 1, uzunluk(cift))
+            değişken deger = tam_sayı(deger_s)
+            eğer anahtar == "_para"
+                eğer deger < 0
+                    deger = 0
+                son
+                env["_para"] = deger
+            değilse
+                eğer deger > 0
+                    env[anahtar] = deger
+                son
+            son
+        son
+        i = i + 1
+    son
+    döndür env
+son

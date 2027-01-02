@@ -1,0 +1,85 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+# Merkez ve üst kenardan araç çizer. _yaris_arac(60,10,"red") kırmızı araç verir.
+fn _yaris_arac(x: tam, y: tam, ton: metin): metin
+    let r = cizim_dikdortgen(x - 23,y,46,64,ton) + cizim_dikdortgen(x - 18,y + 12,36,14,"#132137")
+    r = r + cizim_dikdortgen(x - 17,y + 43,34,9,"#1e3048")
+    her j içinde [-19,9]
+        r = r + cizim_dikdortgen(x + j,y + 3,10,5,"#fff7b4")
+    son
+    döndür r
+son
+
+# Örnek olay("tus","tus=Right","") sağ şeride geçer.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    eğer ad == "yeniden"
+        durum = ""
+    son
+    let x = oyun_sayi(durum,"x",1)
+    let yol = oyun_sayi(durum,"yol",0)
+    let y = oyun_sayi(durum,"y",0)
+    let p = oyun_sayi(durum,"puan",0)
+    let m = oyun_sayi(durum,"mod",0)
+    let z = oyun_sayi(durum,"z",71)
+    let tus = girdi_al(degerler,"tus")
+    eğer m < 2
+        eğer ad == "alan"
+            x = sinirla(tam_sayı(ondalık_sayı(tam_sayı(girdi_al(degerler,"x"))) / 108.0),0,2)
+            m = 1
+        son
+        eğer ad == "tus"
+            eğer tus == "Left"
+                x = sinirla(x - 1,0,2)
+                m = 1
+            son
+            eğer tus == "Right"
+                x = sinirla(x + 1,0,2)
+                m = 1
+            son
+            eğer tus == "space"
+                m = 1 - m
+            son
+        son
+        eğer ad == "tik" ve m == 1
+            y = y + 12 + p
+            eğer y + 64 > 304 ve y < 368 ve x != yol
+                m = 2
+            son
+            eğer y >= 368
+                p = p + 1
+                y = 0
+                z = rastgele_sonraki(z)
+                yol = (yol + rastgele_aralik(z,1,2)) % 3
+                eğer p == 12
+                    m = 3
+                son
+            son
+        son
+    son
+    let c = cizim_zemin(324,440,"#26354c")
+    her i içinde [108,216]
+        let j = y % 40
+        iken j < 420
+            c = c + cizim_dikdortgen(i - 2,j,4,19,"#8395ac")
+            j = j + 40
+        son
+    son
+    her k içinde [0,1,2]
+        eğer k != yol ve m != 3
+            c = c + _yaris_arac(54 + k * 108,y,"#f06b65")
+        son
+    son
+    c = c + _yaris_arac(54 + x * 108,304,"#46dfc1")
+    let ms = ["Oklar veya tıklama ile sür. Boşluk duraklatır.","Boş şeride geç!","Çarpıştın. Yarış bitti.","Finiş! 12 geçiş tamamlandı."]
+    let u = pencere_baslik("Gece yarışı   •   Puan " + metin_yap(p) + "/12") + pencere_yazi(ms[m]) + pencere_tuval("alan",324,440,c)
+    eğer m == 1
+        u = u + pencere_zaman(70)
+    son
+    let d = "puan=" + metin_yap(p) + ";mod=" + metin_yap(m) + ";x=" + metin_yap(x) + ";yol=" + metin_yap(yol) + ";y=" + metin_yap(y) + ";z=" + metin_yap(z)
+    döndür u + pencere_klavye() + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

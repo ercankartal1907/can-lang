@@ -1,0 +1,131 @@
+# CAN standart kütüphanesi: Türkçe sayılar ve Roma rakamları
+# Kullanım: içe_aktar "std/sayi_yazi.can"
+içe_aktar "std/metin.can"
+
+# Üçlü basamakları sağdan okur. sayi_yazi(1234) -> bin iki yüz otuz dört
+fn sayi_yazi(n: tam): metin
+    eğer n == 0
+        döndür "sıfır"
+    son
+    let bir = ["", "bir", "iki", "üç", "dört", "beş", "altı", "yedi", "sekiz", "dokuz"]
+    let on = ["", "on", "yirmi", "otuz", "kırk", "elli", "altmış", "yetmiş", "seksen", "doksan"]
+    let grup = ["", "bin", "milyon", "milyar", "trilyon", "katrilyon", "kentilyon"]
+    let s = degistir(metin_yap(n), "-", "")
+    iken uzunluk(s) % 3 != 0
+        s = "0" + s
+    son
+    let i = uzunluk(s)
+    let k = 0
+    let r = ""
+    iken i > 0
+        i = i - 3
+        let a = tam_sayı(s[i])
+        let b = tam_sayı(s[i + 1])
+        let c = tam_sayı(s[i + 2])
+        eğer a + b + c > 0
+            let p = ""
+            eğer a > 1
+                p = bir[a] + " "
+            son
+            eğer a > 0
+                p = p + "yüz "
+            son
+            eğer b > 0
+                p = p + on[b] + " "
+            son
+            eğer c > 0 ve değil (k == 1 ve a + b == 0 ve c == 1)
+                p = p + bir[c] + " "
+            son
+            r = kırp(p + grup[k] + " " + r)
+        son
+        k = k + 1
+    son
+    eğer n < 0
+        r = "eksi " + r
+    son
+    döndür r
+son
+
+# Son ünlüye göre ekler. sayi_yazi_sira(24) -> yirmi dördüncü
+fn sayi_yazi_sira(n: tam): metin
+    let s = sayi_yazi(n)
+    let i = uzunluk(s) - 1
+    iken değil sesli_mi(s[i])
+        i = i - 1
+    son
+    let u = "i"
+    eğer içerir("aı", s[i])
+        u = "ı"
+    son
+    eğer içerir("ou", s[i])
+        u = "u"
+    son
+    eğer içerir("öü", s[i])
+        u = "ü"
+    son
+    eğer biter(s, "dört")
+        s = kes(s, 0, uzunluk(s) - 1) + "d"
+    son
+    eğer i < uzunluk(s) - 1
+        s = s + u
+    son
+    döndür s + "nc" + u
+son
+
+# 1..3999 dışında boş metin. sayi_yazi_roma(49) -> XLIX
+fn sayi_yazi_roma(n: tam): metin
+    eğer n < 1 veya n > 3999
+        döndür ""
+    son
+    let v = [1000,900,500,400,100,90,50,40,10,9,5,4,1]
+    let h = ["M","CM","D","CD","C","XC","L","XL","X","IX","V","IV","I"]
+    let s = ""
+    let i = 0
+    iken n > 0
+        iken n >= v[i]
+            s = s + h[i]
+            n = n - v[i]
+        son
+        i = i + 1
+    son
+    döndür s
+son
+
+# Standart büyük harfli biçimi doğrular. sayi_yazi_coz("IV") -> 4, hatada 0
+fn sayi_yazi_coz(s: metin): tam
+    eğer uzunluk(s) > 15
+        döndür 0
+    son
+    let v = [1,5,10,50,100,500,1000]
+    let i = uzunluk(s) - 1
+    let once = 0
+    let n = 0
+    iken i >= 0
+        let j = metin_ara("IVXLCDM", s[i])
+        eğer j < 0
+            döndür 0
+        son
+        eğer v[j] < once
+            n = n - v[j]
+        değilse
+            n = n + v[j]
+        son
+        once = v[j]
+        i = i - 1
+    son
+    eğer sayi_yazi_roma(n) == s
+        döndür n
+    son
+    döndür 0
+son
+
+# Tutar kuruş cinsindendir. sayi_yazi_para(305) -> üç lira beş kuruş
+fn sayi_yazi_para(k: tam): metin
+    let s = "000" + degistir(metin_yap(k), "-", "")
+    let i = uzunluk(s) - 2
+    let r = sayi_yazi(tam_sayı(kes(s, 0, i))) + " lira " + sayi_yazi(tam_sayı(kes(s, i, i + 2))) + " kuruş"
+    eğer k < 0
+        döndür "eksi " + r
+    son
+    döndür r
+son

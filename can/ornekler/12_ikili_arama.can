@@ -1,0 +1,8 @@
+# 12. İkili arama: sıralı listede çok hızlı bulur (her adımda aranan yerin yarısını eler).
+içe_aktar "std/sayi.can"
+let veri: liste[tam] = [1, 4, 4, 7, 9, 15, 22]
+yazdır(ikili_ara(veri, 4))     # 1  (ilk 4'ün yeri)
+yazdır(ikili_ara(veri, 22))    # 6
+yazdır(ikili_ara(veri, 10))    # -1 (yok)
+yazdır(alt_sinir(veri, 10))    # 5  (10 olsaydı buraya girerdi)
+yazdır(ikili_ara(liste_yap(0, 0), 1))

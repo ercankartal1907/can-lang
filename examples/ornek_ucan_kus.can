@@ -1,0 +1,66 @@
+içe_aktar "std/pencere.can"
+içe_aktar "std/oyun.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+# Örnek olay("tus","tus=space","") kuşu havalandırır.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    eğer ad == "yeniden"
+        durum = ""
+    son
+    let y = oyun_sayi(durum,"y",180)
+    let v = oyun_sayi(durum,"v",0)
+    let x = oyun_sayi(durum,"x",310)
+    let g = oyun_sayi(durum,"g",180)
+    let p = oyun_sayi(durum,"puan",0)
+    let z = oyun_sayi(durum,"z",23)
+    let m = oyun_sayi(durum,"mod",0)
+    let k = girdi_al(degerler,"tus")
+    eğer m != 2 ve (ad == "alan" veya (ad == "tus" ve (k == "space" veya k == "Up")))
+        v = -9
+        m = 1
+    son
+    eğer ad == "tik" ve m == 1
+        v = sinirla(v + 1,-9,12)
+        y = y + v
+        let eski = x
+        x = x - 6 - sinirla(p,0,4)
+        eğer y < 12 veya y > 348
+            m = 2
+            y = sinirla(y,12,348)
+        son
+        eğer x < 92 ve x + 48 > 68 ve (y < g - 46 veya y > g + 46)
+            m = 2
+        son
+        eğer eski + 48 > 68 ve x + 48 <= 68 ve m == 1
+            p = p + 1
+        son
+        eğer x < -48
+            x = 360
+            z = rastgele_sonraki(z)
+            g = rastgele_aralik(z,100,260)
+        son
+    son
+    let c = cizim_zemin(360,376,"#143358") + cizim_daire(290,56,30,"#ffe6aa")
+    her i içinde [24,112,178,260,345]
+        c = c + cizim_daire(i,360,52,"#22516e")
+    son
+    c = c + cizim_dikdortgen(0,360,360,16,"#36b593")
+    eğer x < 360 ve x > -48
+        let sol = sinirla(x,0,359)
+        let w = sinirla(x + 48,1,360) - sol
+        c = c + cizim_dikdortgen(sol,0,w,g - 58,"#20a383") + cizim_dikdortgen(sol,g + 58,w,302 - g,"#20a383")
+        c = c + cizim_dikdortgen(sol,g - 66,w,8,"#68ebc2") + cizim_dikdortgen(sol,g + 58,w,8,"#68ebc2")
+    son
+    c = c + cizim_dikdortgen(88,y,9,4,"#ff8052") + cizim_daire(80,y,12,"#facc15") + cizim_daire(85,y - 4,3,"#10172a")
+    c = c + cizim_daire(72,y + sinirla(v,-4,4),6,"#fff5b5")
+    let ms = ["Tıkla veya boşlukla uç.","Geçitlerin arasından uç.","Oyun bitti."]
+    let u = pencere_baslik("Gece uçuşu   •   Puan " + metin_yap(p)) + pencere_yazi(ms[m]) + pencere_tuval("alan",360,376,c)
+    eğer m == 1
+        u = u + pencere_zaman(55)
+    son
+    let d = "puan=" + metin_yap(p) + ";mod=" + metin_yap(m) + ";x=" + metin_yap(x) + ";y=" + metin_yap(y) + ";v=" + metin_yap(v) + ";g=" + metin_yap(g) + ";z=" + metin_yap(z)
+    döndür u + pencere_klavye() + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

@@ -1,0 +1,86 @@
+# CAN OS donanım tanılama (2.12.0, karar 0114): `pci` komutu PCI aygıtlarını listeler (yol:aygıt.işlev satıcı:aygıt sınıf), `donanim` komutu
+# sürücülerin ne bulduğunu özetler. Gerçek bir PC'de neyin çalışmadığını anlamak için: çıktıyı olduğu gibi bildirin.
+içe_aktar "konsol.can"
+içe_aktar "usb.can"
+içe_aktar "disk.can"
+içe_aktar "ahci.can"
+içe_aktar "nvme.can"
+içe_aktar "e1000.can"
+içe_aktar "rtl8169.can"
+
+let HX_ARA = 0x9A1900
+
+# v sayısının n basamaklı onaltılık yazımı.
+fn hex_metin(v: tam, n: tam): metin
+  değişken i = 0
+  while i < n
+    değişken d = bit_ve(sağa_kaydır(v, (n - 1 - i) * 4), 15)
+    if d < 10
+      bellek_yaz8(HX_ARA + i, 48 + d)
+    değilse
+      bellek_yaz8(HX_ARA + i, 87 + d)
+    end
+    i = i + 1
+  end
+  return bellek_metin(HX_ARA, n)
+end
+
+# PCI aygıtlarını yazar; kaç aygıt bulduğunu döndürür.
+fn pci_listele(): tam
+  if pci_var() == 0
+    konsol_yaz("PCI yapilandirma yolu yok\n")
+    return 0
+  end
+  bellek_yaz32(P_DUR, 0)
+  pci_tara()
+  değişken say = 0
+  değişken bus = 0
+  while bus < 256
+    if bellek_oku8(P_BUS + bus) != 0
+      değişken ay = 0
+      while ay < 32
+        değişken v0 = pci_oku(bus, ay, 0, 0)
+        if bit_ve(v0, 0xFFFF) != 0xFFFF
+          değişken tur = sağa_kaydır(pci_oku(bus, ay, 0, 12), 16)
+          değişken nf = 1
+          if bit_ve(tur, 0x80) != 0
+            nf = 8
+          end
+          değişken isl = 0
+          while isl < nf
+            değişken v = pci_oku(bus, ay, isl, 0)
+            if bit_ve(v, 0xFFFF) != 0xFFFF
+              değişken sinif = sağa_kaydır(pci_oku(bus, ay, isl, 8), 8)
+              konsol_yaz(hex_metin(bus, 2) + ":" + hex_metin(ay, 2) + "." + hex_metin(isl, 1) + " " + hex_metin(bit_ve(v, 0xFFFF), 4) + ":" + hex_metin(sağa_kaydır(v, 16), 4) + " sinif " + hex_metin(sinif, 6) + "\n")
+              say = say + 1
+            end
+            isl = isl + 1
+          end
+        end
+        ay = ay + 1
+      end
+    end
+    bus = bus + 1
+  end
+  return say
+end
+
+# Sürücülerin ne bulduğunu özetler.
+fn donanim_ozet()
+  konsol_yaz("PCI aygit sayisi: " + metin_yap(pci_listele()) + "\n")
+  konsol_yaz("USB: " + usb_ozet() + "\n")
+  if ahci_var() == 1
+    konsol_yaz("disk: SATA (AHCI), " + metin_yap(ahci_boyut()) + " sektor\n")
+  değilse
+    if nvme_var() == 1
+      konsol_yaz("disk: NVMe, " + metin_yap(nvme_boyut()) + " sektor\n")
+    değilse
+      if disk_var() == 1
+        konsol_yaz("disk: IDE, " + metin_yap(disk_boyut()) + " sektor\n")
+      değilse
+        konsol_yaz("disk: yok\n")
+      end
+    end
+  end
+  konsol_yaz("ag: NE2000/e1000/Realtek icin `ag` komutunu calistirin\n")
+end

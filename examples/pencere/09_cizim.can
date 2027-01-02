@@ -1,0 +1,17 @@
+# 9. Çizim: pencere açıp şekiller çizer. (Çalıştır ▶ ile pencere açılır.)
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+
+fn arayuz(durum: metin): metin
+    let sahne: metin = cizim_zemin(300, 200, "#e8f4ff")
+    sahne = sahne + cizim_dikdortgen(40, 100, 120, 70, "#c0392b")
+    sahne = sahne + cizim_dikdortgen(90, 125, 20, 45, "#5d4037")
+    sahne = sahne + cizim_daire(240, 50, 25, "orange")
+    sahne = sahne + cizim_cizgi(0, 170, 300, 170, "green")
+    sahne = sahne + cizim_yazi(10, 10, "Benim evim", "black")
+    döndür pencere_baslik("İlk resmim") + pencere_tuval("sahne", 300, 200, sahne)
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    döndür durum
+son

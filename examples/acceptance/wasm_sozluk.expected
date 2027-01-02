@@ -1,0 +1,12 @@
+{'elma': 3, 'armut': 1, 'kiraz': 1}
+['elma', 'armut', 'kiraz']
+[3, 1, 1]
+3
+3
+Can
+{1: Kişi(ad: 'Ali', yaş: 30), 2: Kişi(ad: 'Ece', yaş: 25), 3: Kişi(ad: 'Can', yaş: 7)}
+False
+True
+{'a': {'x': 1}, 'b': {'y': 2}}
+1
+{0: 994, 1: 995, 2: 996, 3: 997, 4: 998, 5: 999, 6: 993}

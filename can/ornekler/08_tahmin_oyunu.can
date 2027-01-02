@@ -1,0 +1,16 @@
+# 8. Sayı tahmin oyunu: 1 ile 20 arasında tuttuğum sayıyı bul. (Her açılışta farklı sayı)
+içe_aktar "std/rastgele.can"
+let tutulan = rastgele_aralik(rastgele_sonraki(simdi()), 1, 20)
+let tahmin = 0
+let hak = 0
+iken tahmin != tutulan
+    tahmin = tam_sayı(istem("Tahminin (1-20): "))
+    hak = hak + 1
+    eğer tahmin < tutulan
+        yazdır("Daha büyük bir sayı söyle.")
+    son
+    eğer tahmin > tutulan
+        yazdır("Daha küçük bir sayı söyle.")
+    son
+son
+yazdır("Bildin! " + metin_yap(hak) + " denemede buldun.")

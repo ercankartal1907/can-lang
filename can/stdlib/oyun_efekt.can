@@ -1,0 +1,196 @@
+# CAN standart kütüphanesi: sabit boyutlu parçacık sistemi (patlama, duman, kıvılcım)
+# Kullanım: içe_aktar "std/oyun_efekt.can"
+# Havuz = düz liste[ondalık], parçacık başına 7 alan: [x, y, vx, vy, omur, maks_omur, tur]; omur <= 0 = boş yuva.
+# Her işlev güncellenmiş havuzu döndürür: havuz = efekt_guncelle(havuz, kapasite, dt, yercekimi)
+
+içe_aktar "std/rastgele.can"
+
+# Parçacık başına alan sayısı: efekt_alan_sayisi() -> 7
+fn efekt_alan_sayisi(): tam
+    döndür 7
+son
+
+# Tür kodları: patlama 1, duman 2, kıvılcım 3
+fn efekt_tur_patlama(): tam
+    döndür 1
+son
+
+fn efekt_tur_duman(): tam
+    döndür 2
+son
+
+fn efekt_tur_kivilcim(): tam
+    döndür 3
+son
+
+# Boş havuz (kapasite adet ölü parçacık): efekt_havuz_olustur(100) -> 700 elemanlı liste
+fn efekt_havuz_olustur(kapasite: tam): liste[ondalık]
+    eğer kapasite <= 0
+        döndür liste_yap(0, 0.0)
+    son
+    döndür liste_yap(kapasite * 7, 0.0)
+son
+
+# Aktif (omur > 0) parçacık sayısı: efekt_aktif_say(havuz, 10) -> 3
+fn efekt_aktif_say(havuz: liste[ondalık], kapasite: tam): tam
+    değişken say = 0
+    değişken i = 0
+    iken i < kapasite
+        eğer havuz[(i * 7) + 4] > 0.0
+            say = say + 1
+        son
+        i = i + 1
+    son
+    döndür say
+son
+
+# İlk boş yuvaya parçacık ekler; yer yoksa havuzu değiştirmez
+fn efekt_ekle(havuz: liste[ondalık], kapasite: tam, x: ondalık, y: ondalık, vx: ondalık, vy: ondalık, omur: ondalık, tur: tam): liste[ondalık]
+    eğer omur <= 0.0
+        döndür havuz
+    son
+    değişken sonuc = havuz
+    değişken i = 0
+    iken i < kapasite
+        değişken b = i * 7
+        eğer sonuc[b + 4] <= 0.0
+            sonuc[b] = x
+            sonuc[b + 1] = y
+            sonuc[b + 2] = vx
+            sonuc[b + 3] = vy
+            sonuc[b + 4] = omur
+            sonuc[b + 5] = omur
+            sonuc[b + 6] = ondalık_sayı(tur)
+            döndür sonuc
+        son
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Aktif parçacıkları günceller (duman yerçekimine ters yavaş yükselir); ömrü bitenin omru 0.0 olur
+fn efekt_guncelle(havuz: liste[ondalık], kapasite: tam, dt: ondalık, yercekimi: ondalık): liste[ondalık]
+    değişken sonuc = havuz
+    değişken i = 0
+    iken i < kapasite
+        değişken b = i * 7
+        değişken omur = sonuc[b + 4]
+        eğer omur > 0.0
+            değişken yeni_omur = omur - dt
+            eğer yeni_omur <= 0.0
+                sonuc[b + 4] = 0.0
+            değilse
+                değişken tur = tam_sayı(sonuc[b + 6])
+                değişken vy = sonuc[b + 3]
+                eğer tur == 2
+                    vy = vy - (yercekimi * 0.25 * dt)
+                değilse
+                    vy = vy + (yercekimi * dt)
+                son
+                sonuc[b] = sonuc[b] + (sonuc[b + 2] * dt)
+                sonuc[b + 1] = sonuc[b + 1] + (vy * dt)
+                sonuc[b + 3] = vy
+                sonuc[b + 4] = yeni_omur
+            son
+        son
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# i. yuva aktif mi: efekt_aktif_mi(havuz, 0) -> doğru
+fn efekt_aktif_mi(havuz: liste[ondalık], i: tam): mantıksal
+    değişken b = i * 7
+    eğer b < 0
+        döndür yanlış
+    son
+    eğer (b + 4) >= uzunluk(havuz)
+        döndür yanlış
+    son
+    döndür havuz[b + 4] > 0.0
+son
+
+# Kalan ömür oranı (0.0..1.0; saydamlık/boyut için)
+fn efekt_omur_orani(havuz: liste[ondalık], i: tam): ondalık
+    değişken b = i * 7
+    eğer b < 0
+        döndür 0.0
+    son
+    eğer (b + 5) >= uzunluk(havuz)
+        döndür 0.0
+    son
+    değişken omur = havuz[b + 4]
+    değişken maks = havuz[b + 5]
+    eğer omur <= 0.0
+        döndür 0.0
+    son
+    eğer maks <= 0.0
+        döndür 0.0
+    son
+    döndür omur / maks
+son
+
+# (x, y) noktasında patlama (hızlı dağılan parçacıklar); tohum rastgeleliği belirler
+fn efekt_patlama(havuz: liste[ondalık], kapasite: tam, x: ondalık, y: ondalık, adet: tam, tohum: tam): liste[ondalık]
+    değişken sonuc = havuz
+    değişken t = tohum
+    değişken i = 0
+    iken i < adet
+        t = rastgele_sonraki(t)
+        değişken vx = ondalık_sayı(rastgele_aralik(t, -120, 120))
+        t = rastgele_sonraki(t)
+        değişken vy = ondalık_sayı(rastgele_aralik(t, -150, 80))
+        t = rastgele_sonraki(t)
+        değişken omur = ondalık_sayı(rastgele_aralik(t, 3, 9)) / 10.0
+        sonuc = efekt_ekle(sonuc, kapasite, x, y, vx, vy, omur, 1)
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# (x, y) noktasında yukarı süzülen duman
+fn efekt_duman(havuz: liste[ondalık], kapasite: tam, x: ondalık, y: ondalık, adet: tam, tohum: tam): liste[ondalık]
+    değişken sonuc = havuz
+    değişken t = tohum
+    değişken i = 0
+    iken i < adet
+        t = rastgele_sonraki(t)
+        değişken vx = ondalık_sayı(rastgele_aralik(t, -25, 25))
+        t = rastgele_sonraki(t)
+        değişken vy = ondalık_sayı(rastgele_aralik(t, -60, -20))
+        t = rastgele_sonraki(t)
+        değişken omur = ondalık_sayı(rastgele_aralik(t, 8, 18)) / 10.0
+        sonuc = efekt_ekle(sonuc, kapasite, x, y, vx, vy, omur, 2)
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# (x, y) noktasında hızlı, kısa ömürlü kıvılcım
+fn efekt_kivilcim(havuz: liste[ondalık], kapasite: tam, x: ondalık, y: ondalık, adet: tam, tohum: tam): liste[ondalık]
+    değişken sonuc = havuz
+    değişken t = tohum
+    değişken i = 0
+    iken i < adet
+        t = rastgele_sonraki(t)
+        değişken vx = ondalık_sayı(rastgele_aralik(t, -200, 200))
+        t = rastgele_sonraki(t)
+        değişken vy = ondalık_sayı(rastgele_aralik(t, -220, -40))
+        t = rastgele_sonraki(t)
+        değişken omur = ondalık_sayı(rastgele_aralik(t, 1, 5)) / 10.0
+        sonuc = efekt_ekle(sonuc, kapasite, x, y, vx, vy, omur, 3)
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Tüm parçacıkları temizler (omur = 0.0)
+fn efekt_temizle(havuz: liste[ondalık], kapasite: tam): liste[ondalık]
+    değişken sonuc = havuz
+    değişken i = 0
+    iken i < kapasite
+        sonuc[(i * 7) + 4] = 0.0
+        i = i + 1
+    son
+    döndür sonuc
+son

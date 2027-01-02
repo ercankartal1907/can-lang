@@ -1,0 +1,5 @@
+# 3. İki sayıyı toplar.
+let a = tam_sayı(istem("Birinci sayı: "))
+let b = tam_sayı(istem("İkinci sayı: "))
+yazdır("Toplam: " + metin_yap(a + b))
+yazdır("Çarpım: " + metin_yap(a * b))

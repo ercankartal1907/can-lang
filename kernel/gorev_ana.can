@@ -1,0 +1,36 @@
+# Çok görevlilik denemesi: iki görev ve ana görev, zamanlayıcı kesmesiyle sırayla çalışır.
+içe_aktar "seri.can"
+içe_aktar "gorev.can"
+
+fn harfli(c: tam)
+  kesme_ac()
+  değişken i = 0
+  while i < 5
+    seri_harf(c)
+    değişken hedef = bellek_oku32(TIK) + 3
+    while bellek_oku32(TIK) < hedef
+      bekle()
+    end
+    i = i + 1
+  end
+end
+
+fn gorev_a()
+  harfli(65)
+end
+
+fn gorev_b()
+  harfli(66)
+end
+
+seri_hazirla()
+gorev_hazirla()
+gorev_ekle(islev_adresi("gorev_a"))
+gorev_ekle(islev_adresi("gorev_b"))
+pic_hazirla()
+zamanlayici_hazirla(11932)
+kesme_ac()
+while bellek_oku32(BITEN) < 2
+  bekle()
+end
+seri_yaz("\nTAMAM\n")

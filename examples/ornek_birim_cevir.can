@@ -1,0 +1,72 @@
+içe_aktar "std/pencere.can"
+içe_aktar "std/birim.can"
+
+# Aynı grupta bulunmayı sınar. _cevir_grup("km") -> 1
+fn _cevir_grup(u: metin): tam
+    eğer metin_liste_ara(["mm","cm","m","km","mil"],u) >= 0
+        döndür 1
+    son
+    eğer metin_liste_ara(["g","kg","ton","lb"],u) >= 0
+        döndür 2
+    son
+    eğer metin_liste_ara(["C","F","K"],u) >= 0
+        döndür 3
+    son
+    eğer metin_liste_ara(["ms","kmh","mph"],u) >= 0
+        döndür 4
+    son
+    eğer metin_liste_ara(["B","KB","MB","GB"],u) >= 0
+        döndür 5
+    son
+    döndür 0
+son
+
+# Örnek olay("cevir","sayi=2&kaynak=km&hedef=m","") metreye çevirir.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let birimler = ["mm","cm","m","km","mil","g","kg","ton","lb","C","F","K","ms","kmh","mph","B","KB","MB","GB"]
+    let mesaj = "Aynı gruptan iki birim seç."
+    eğer ad == "cevir" veya ad == "ters"
+        let a = girdi_al(degerler,"kaynak")
+        let b = girdi_al(degerler,"hedef")
+        eğer ad == "ters"
+            let gecici = a
+            a = b
+            b = gecici
+        son
+        let g = _cevir_grup(a)
+        let s = degistir(kırp(girdi_al(degerler,"sayi")),",",".")
+        let r = ondalık_dene(s)
+        mesaj = "Geçerli bir sayı gir."
+        eğer g == 0 veya g != _cevir_grup(b)
+            mesaj = "Birim grupları farklı."
+        değilse
+            eğer başarılı(r)
+                let x = değer(r)
+                let y = x
+                eğer g == 1
+                    y = birim_uzunluk_cevir(x,a,b)
+                son
+                eğer g == 2
+                    y = birim_agirlik_cevir(x,a,b)
+                son
+                eğer g == 3
+                    y = birim_sicaklik_cevir(x,a,b)
+                son
+                eğer g == 4
+                    y = birim_hiz_cevir(x,a,b)
+                son
+                eğer g == 5
+                    y = birim_veri_cevir(x,a,b)
+                son
+                mesaj = metin_yap(x) + " " + a + " = " + metin_yap(y) + " " + b
+            son
+        son
+    son
+    let u = pencere_baslik("Birim çevirici") + pencere_yazi("Uzunluk • Kütle • Sıcaklık • Hız • Veri")
+    u = u + pencere_yazi("ms = m/s, kmh = km/sa. Veri için 1024 tabanı kullanılır.")
+    u = u + pencere_girdi("sayi","Değer","1") + pencere_liste("kaynak","Kaynak",birimler,"km") + pencere_liste("hedef","Hedef",birimler,"m")
+    u = u + pencere_dugme("cevir","Çevir") + pencere_dugme("ters","Aynı değeri ters yönde çevir") + pencere_ayirici()
+    döndür u + pencere_yazi(mesaj) + "\nDURUM:" + mesaj
+son
+
+yazdır(olay("ciz","",""))

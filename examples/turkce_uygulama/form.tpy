@@ -1,0 +1,16 @@
+şuradan can.turkform içe_aktar Pencere, Etiket, Düğme, Girdi, ListeKutusu, mesaj_göster
+
+pencere = Pencere("Yapılacaklar", 360, 320)
+Etiket(pencere, "Ne yapacaksın?").yerleştir()
+girdi = Girdi(pencere, 30).yerleştir()
+liste = ListeKutusu(pencere, 34, 8).yerleştir(doldur="hepsi", genişlet=doğru)
+
+fonksiyon ekle():
+    eğer girdi.oku().strip():
+        liste.ekle(girdi.oku().strip())
+        girdi.temizle()
+    yoksa:
+        mesaj_göster("Uyarı", "Önce bir şey yaz")
+
+Düğme(pencere, "Ekle", komut=ekle).yerleştir()
+pencere.çalıştır()

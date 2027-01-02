@@ -1,0 +1,13 @@
+şuradan can.turkweb içe_aktar Uygulama
+
+uygulama = Uygulama("Selamlama")
+
+@uygulama.sayfa("/")
+fonksiyon ana(istek):
+    ad = istek.parametre("ad", "dünya")
+    döndür f"""<sayfa><baş><sayfa_başlığı>Selam</sayfa_başlığı>
+    <biçim>gövde {{ arka_plan: siyah; renk: beyaz; yazı_tipi: sans-serif; iç_boşluk: 24px; }}</biçim></baş>
+    <gövde><başlık1>Merhaba {ad}!</başlık1>
+    <paragraf>Adresin sonuna ?ad=Çino yaz.</paragraf></gövde></sayfa>"""
+
+uygulama.çalıştır(8000)

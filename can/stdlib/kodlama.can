@@ -1,0 +1,272 @@
+# CAN standart kütüphanesi: kodlama ve özet işlevleri (Base64, Hex, CRC32, FNV-1a); metinler UTF-8 baytlarıyla işlenir (Türkçe dahil)
+# Kullanım: içe_aktar "std/kodlama.can"
+# UYARI: CRC32, FNV-1a, Base64 ve Hex kriptografik DEĞİLDİR; şifre saklamak, parola doğrulamak ya da güvenlik amacıyla KULLANMAYIN.
+
+içe_aktar "std/matematik.can"
+
+# Metnin UTF-8 baytları (0..255 listesi): kodlama_baytlar("çok") -> [195, 167, 111, 107]
+fn kodlama_baytlar(s: metin): liste[tam]
+    değişken n = bayt_say(s)
+    değişken sonuc: liste[tam] = liste_yap(n, 0)
+    değişken i = 0
+    iken i < n
+        sonuc[i] = bayt_al(s, i)
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# UTF-8 bayt listesinden metin (geçersiz diziler "?" olur): kodlama_metin([195, 167, 111]) -> "ço"
+fn kodlama_metin(baytlar: liste[tam]): metin
+    değişken n = uzunluk(baytlar)
+    değişken sonuc = ""
+    değişken i = 0
+    iken i < n
+        değişken b = baytlar[i]
+        değişken ek = 0
+        değişken kp = b
+        eğer b >= 240
+            ek = 3
+            kp = b % 8
+        değilse
+            eğer b >= 224
+                ek = 2
+                kp = b % 16
+            değilse
+                eğer b >= 192
+                    ek = 1
+                    kp = b % 32
+                değilse
+                    eğer b >= 128
+                        ek = -1
+                    son
+                son
+            son
+        son
+        eğer ek == -1
+            sonuc = sonuc + "?"
+            i = i + 1
+        değilse
+            eğer (i + ek) >= n
+                sonuc = sonuc + "?"
+                i = n
+            değilse
+                değişken j = 1
+                değişken gecerli = doğru
+                iken j <= ek
+                    değişken c = baytlar[i + j]
+                    eğer (c < 128) or (c > 191)
+                        gecerli = yanlış
+                    değilse
+                        kp = (kp * 64) + (c % 64)
+                    son
+                    j = j + 1
+                son
+                eğer gecerli
+                    eğer kp == 0
+                        sonuc = sonuc + "?"
+                    değilse
+                        sonuc = sonuc + kod_metin(kp)
+                    son
+                    i = i + ek + 1
+                değilse
+                    sonuc = sonuc + "?"
+                    i = i + 1
+                son
+            son
+        son
+    son
+    döndür sonuc
+son
+
+# Bayt listesini küçük harfli Hex metne çevirir: kodlama_hex_kodla([10, 255]) -> "0aff"
+fn kodlama_hex_kodla(baytlar: liste[tam]): metin
+    değişken alfabe = "0123456789abcdef"
+    değişken sonuc = ""
+    değişken i = 0
+    iken i < uzunluk(baytlar)
+        değişken v = baytlar[i] % 256
+        sonuc = sonuc + alfabe[bolum(v, 16)] + alfabe[v % 16]
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Hex karakterin değeri (0..15), geçersizse -1
+fn _kod_hex_deger(c: metin): tam
+    eğer uzunluk(c) == 0
+        döndür -1
+    son
+    değişken i = 0
+    değişken kucuk = "0123456789abcdef"
+    iken i < 16
+        eğer kucuk[i] == c[0]
+            döndür i
+        son
+        i = i + 1
+    son
+    değişken buyuk = "ABCDEF"
+    i = 0
+    iken i < 6
+        eğer buyuk[i] == c[0]
+            döndür 10 + i
+        son
+        i = i + 1
+    son
+    döndür -1
+son
+
+# Hex metni bayt listesine çözer; geçersiz karakter ya da tek uzunlukta []: kodlama_hex_coz("0aff") -> [10, 255]
+fn kodlama_hex_coz(hex_metin: metin): liste[tam]
+    değişken n = uzunluk(hex_metin)
+    eğer (n % 2) != 0
+        döndür liste_yap(0, 0)
+    son
+    değişken sonuc: liste[tam] = liste_yap(bolum(n, 2), 0)
+    değişken i = 0
+    iken i < n
+        değişken h = _kod_hex_deger(hex_metin[i])
+        değişken d = _kod_hex_deger(hex_metin[i + 1])
+        eğer h == -1
+            döndür liste_yap(0, 0)
+        son
+        eğer d == -1
+            döndür liste_yap(0, 0)
+        son
+        sonuc[bolum(i, 2)] = (h * 16) + d
+        i = i + 2
+    son
+    döndür sonuc
+son
+
+# Metni (UTF-8 baytlarıyla) Base64'e çevirir: kodlama_base64_kodla("CAN") -> "Q0FO"
+fn kodlama_base64_kodla(s: metin): metin
+    değişken alfabe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    değişken baytlar = kodlama_baytlar(s)
+    değişken n = uzunluk(baytlar)
+    değişken sonuc = ""
+    değişken i = 0
+    iken i < n
+        değişken b2 = 0
+        değişken b3 = 0
+        değişken kalan = n - i
+        eğer kalan >= 2
+            b2 = baytlar[i + 1]
+        son
+        eğer kalan >= 3
+            b3 = baytlar[i + 2]
+        son
+        değişken uclu = (baytlar[i] * 65536) + (b2 * 256) + b3
+        sonuc = sonuc + alfabe[bolum(uclu, 262144) % 64] + alfabe[bolum(uclu, 4096) % 64]
+        eğer kalan >= 2
+            sonuc = sonuc + alfabe[bolum(uclu, 64) % 64]
+        değilse
+            sonuc = sonuc + "="
+        son
+        eğer kalan >= 3
+            sonuc = sonuc + alfabe[uclu % 64]
+        değilse
+            sonuc = sonuc + "="
+        son
+        i = i + 3
+    son
+    döndür sonuc
+son
+
+# Base64 karakterin değeri (0..63), '=' ya da geçersizse -1
+fn _kod_b64_deger(c: metin): tam
+    eğer uzunluk(c) == 0
+        döndür -1
+    son
+    değişken alfabe = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    değişken i = 0
+    iken i < 64
+        eğer alfabe[i] == c[0]
+            döndür i
+        son
+        i = i + 1
+    son
+    döndür -1
+son
+
+# Base64'ü bayt listesine çözer; bozuksa []
+fn kodlama_base64_baytlar(b64: metin): liste[tam]
+    değişken n = uzunluk(b64)
+    eğer (n % 4) != 0
+        döndür liste_yap(0, 0)
+    son
+    değişken sonuc: liste[tam] = liste_yap(0, 0)
+    değişken i = 0
+    iken i < n
+        değişken v1 = _kod_b64_deger(b64[i])
+        değişken v2 = _kod_b64_deger(b64[i + 1])
+        değişken dolgu3 = b64[i + 2] == "="
+        değişken dolgu4 = b64[i + 3] == "="
+        değişken v3 = 0
+        değişken v4 = 0
+        eğer (v1 == -1) or (v2 == -1)
+            döndür liste_yap(0, 0)
+        son
+        eğer değil dolgu3
+            v3 = _kod_b64_deger(b64[i + 2])
+            eğer v3 == -1
+                döndür liste_yap(0, 0)
+            son
+        son
+        eğer değil dolgu4
+            v4 = _kod_b64_deger(b64[i + 3])
+            eğer v4 == -1
+                döndür liste_yap(0, 0)
+            son
+        son
+        değişken uclu = (v1 * 262144) + (v2 * 4096) + (v3 * 64) + v4
+        sonuc = liste_ekle(sonuc, bolum(uclu, 65536) % 256)
+        eğer değil dolgu3
+            sonuc = liste_ekle(sonuc, bolum(uclu, 256) % 256)
+        son
+        eğer değil dolgu4
+            sonuc = liste_ekle(sonuc, uclu % 256)
+        son
+        i = i + 4
+    son
+    döndür sonuc
+son
+
+# Base64'ü metne (UTF-8) çözer; bozuksa "": kodlama_base64_coz("Q0FO") -> "CAN"
+fn kodlama_base64_coz(b64: metin): metin
+    döndür kodlama_metin(kodlama_base64_baytlar(b64))
+son
+
+# Metnin (UTF-8 baytları üzerinden) 32-bit FNV-1a özeti
+fn kodlama_fnv1a(s: metin): tam
+    değişken ozet = 2166136261
+    değişken baytlar = kodlama_baytlar(s)
+    değişken i = 0
+    iken i < uzunluk(baytlar)
+        ozet = bit_özel(ozet, baytlar[i])
+        ozet = bit_ve(ozet * 16777619, 4294967295)
+        i = i + 1
+    son
+    döndür ozet
+son
+
+# Metnin (UTF-8 baytları üzerinden) standart CRC32 (IEEE 802.3) sağlama toplamı: kodlama_crc32("123456789") -> 3421780262
+fn kodlama_crc32(s: metin): tam
+    değişken crc = 4294967295
+    değişken baytlar = kodlama_baytlar(s)
+    değişken i = 0
+    iken i < uzunluk(baytlar)
+        crc = bit_özel(crc, baytlar[i])
+        değişken bit = 0
+        iken bit < 8
+            eğer bit_ve(crc, 1) == 1
+                crc = bit_özel(sağa_kaydır(crc, 1), 3988292384)
+            değilse
+                crc = sağa_kaydır(crc, 1)
+            son
+            bit = bit + 1
+        son
+        i = i + 1
+    son
+    döndür bit_özel(crc, 4294967295)
+son

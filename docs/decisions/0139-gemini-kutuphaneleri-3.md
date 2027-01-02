@@ -1,0 +1,11 @@
+# 0139 — Gemini 3. ve 4. tur: geometri, yapay zekâ, envanter, karar, çizge, birim, büyük sayı, zindan, çiftlik, 25 ders
+
+Status: accepted
+
+Karar: Gemini'nin üçüncü ve dördüncü paketlerinden yeni olan 7 modül (ayrıca `std/cizge`, `std/birim`, `std/buyuk_sayi`; bunların testleri yorum olarak geliyordu, gerçek teste çevrildi), `examples/ornek_ciftlik.can` ve `docs/CAN_DERSLERI.md` (25 ders; her dersin kodu çalıştırılıp çıktısı doğrulandı; `not` ayrılmış sözcük olduğundan `puan` yapıldı; metin içindeki `\n` yazıları gerçek satırlara çevrildi). İlk 4 modül (`std/geometri`, `std/oyun_yapayzeka`, `std/oyun_envanter`, `std/karar`) ve `examples/ornek_zindan.can` CAN'da çalıştırılıp alındı. Paketteki diğer 11 bölüm 2.18.14'te düzeltilmiş modüllerle aynı adlıydı; düzeltilmiş sürümler korundu.
+
+Düzeltmeler (zindan): `std/matematik` içe aktarması `sinirla` adıyla `std/oyun` ile çakışıyordu, kaldırıldı (`mutlak` yerine kare karşılaştırma); dosyada başlangıç çağrısı yoktu, eklendi; harita yazımı karakter karakter kopyalıyordu, `kes` ile değiştirildi; 225 duvar kutusu yerine satır başına birleşik kutular çiziliyor; harita bilgisi durum metninin sonuna alındı.
+Sınırlar: `geo_dondur` sin/cos yaklaşığı nedeniyle 90°'de ~1e-6 sapar. Zindanda bir olay VM'de ~0.3-0.4 sn sürer (akıcı değil, gerçek Tk'de denenmedi). Testler: `tests/test_stdlib_gemini.py` (18 modül + zindan).
+
+Beşinci paket (yeniden yazılan oyunlar): `ornek_tetris`, `ornek_uzay`, `ornek_platform`, `ornek_butce`, `ornek_kelime` alındı. Düzeltmeler: butce/kelime `pencere_girdi` 3 parametre ister (eksikti, açılışta hata); butce tutarı `tam_dene` ile okur (boş/yazı girilince çökmez), açıklamadaki `;` ve `=` boşluğa çevrilir (durum metnini bozmasın), "AYLIK ÖZET" → "TOPLAM ÖZET" (ay bilgisi yok); kelime cevabın başındaki/sonundaki boşluğu keser.
+Bilinen sınırlar (düzeltilmedi): uzay bir `tik` olayında ~2 sn sürer (durum metni çok anahtarlı, her okuma metni baştan tarar) — oynanabilir değil, hafif yeniden yazım gerekir; tetris ve platform olay başına ~0.3-0.4 sn (80/70 ms zamanlayıcının gerisinde); uzayda düşman gemiye ulaşınca bir şey olmaz; platformda çıkış altın toplamadan açılır; tetris tohumu sabit. Gerçek Tk'de hiçbiri denenmedi.

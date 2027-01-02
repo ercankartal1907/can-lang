@@ -1,0 +1,37 @@
+# Küçük bir web sitesi. Çalıştır:  python -m can web examples/web/site.can   sonra tarayıcıda http://localhost:8000
+içe_aktar "std/web.can"
+
+fn menu(): metin
+    döndür baglanti("/", "Ana sayfa") + " | " + baglanti("/hakkinda", "Hakkında") + " | " + baglanti("/kareler?n=8", "Kareler")
+son
+
+fn istek(yol: metin, sorgu: metin): metin
+    eğer yol == "/"
+        döndür sayfa("CAN Sitesi", menu() + baslik1("Merhaba!") + paragraf("Bu sayfa CAN diliyle yazıldı.") + form_html("/selam", "ad", "Selam ver"))
+    son
+    eğer yol == "/hakkinda"
+        döndür sayfa("Hakkında", menu() + baslik2("Hakkında") + madde_listesi(["Türkçe yazılan bir dil", "Kendi web sunucusu var"]))
+    son
+    eğer yol == "/selam"
+        let ad: metin = sorgu_al(sorgu, "ad")
+        eğer uzunluk(ad) == 0
+            ad = "yabancı"
+        son
+        döndür sayfa("Selam", menu() + baslik1("Selam " + ad + "!"))
+    son
+    eğer yol == "/kareler"
+        let n: tam = tam_sayı(sorgu_al(sorgu, "n"))
+        let hucreler: liste[metin] = liste_yap(0, "")
+        let i: tam = 1
+        iken i <= n
+            hucreler = liste_ekle(hucreler, metin_yap(i))
+            hucreler = liste_ekle(hucreler, metin_yap(i * i))
+            i = i + 1
+        son
+        döndür sayfa("Kareler", menu() + tablo(["Sayı", "Karesi"], hucreler))
+    son
+    eğer yol == "/api/saat"
+        döndür "{\"mesaj\": \"merhaba\"}"
+    son
+    döndür "DURUM 404\n" + sayfa("Yok", menu() + baslik1("404: sayfa bulunamadı"))
+son

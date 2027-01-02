@@ -1,0 +1,34 @@
+# CAN standart kütüphanesi: sıralı listede arama
+# Kullanım: içe_aktar "std/sayi.can"   (liste artan sırada olmalı)
+içe_aktar "std/matematik.can"
+
+# Artan sıralı listede hedefin gireceği ilk yer: hedeften küçük eleman sayısı (0..uzunluk). Hızlıdır (ikili arama).
+fn alt_sinir(dizi: liste[tam], hedef: tam): tam
+    let sol: tam = 0
+    let sag: tam = uzunluk(dizi)
+    iken sol < sag
+        let orta: tam = sol + bolum(sag - sol, 2)
+        eğer dizi[orta] < hedef
+            sol = orta + 1
+        değilse
+            sag = orta
+        son
+    son
+    döndür sol
+son
+
+# Artan sıralı listede hedefin İLK konumu (0'dan); yoksa -1. Liste sıralı değilse sonuç anlamsızdır.
+fn ikili_ara(dizi: liste[tam], hedef: tam): tam
+    let yer: tam = alt_sinir(dizi, hedef)
+    eğer yer < uzunluk(dizi)
+        eğer dizi[yer] == hedef
+            döndür yer
+        son
+    son
+    döndür 0 - 1
+son
+
+# Hedef listede var mı? (sıralı liste)
+fn sirali_icinde_mi(dizi: liste[tam], hedef: tam): mantıksal
+    döndür ikili_ara(dizi, hedef) >= 0
+son

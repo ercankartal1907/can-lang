@@ -1,0 +1,230 @@
+# RAM dosya sistemi: düz bir dizin (128 kayıt) ve içerikleri ayırıcıdan alınan bloklar. Güç kesilince her şey gider.
+# Adlar ve veriler ham bellekte adres + uzunluk olarak geçer (metin türünde alt-metin işlevi yok); metin alan
+# yardımcılar adı ve içeriği önce ara belleklere kopyalar.
+içe_aktar "ayirici.can"
+
+let DIZIN_ADRESI = 0x6C0
+let KAYIT_BOYU = 48
+let KAYIT_SAYISI = 128
+let AD_EN_FAZLA = 31
+let DOSYA_EN_FAZLA = 4194304
+let AD_ARABELLEK = 0x1100
+let VERI_ARABELLEK = 0x1200
+
+fn kopyala(kaynak: tam, hedef: tam, n: tam)
+  değişken i = 0
+  while i < n
+    bellek_yaz8(hedef + i, bellek_oku8(kaynak + i))
+    i = i + 1
+  end
+end
+
+fn dizin_kaydi(i: tam): tam
+  return bellek_oku32(DIZIN_ADRESI) + i * KAYIT_BOYU
+end
+
+# Dizini ayırıcıdan alır ve boşaltır. 0: tamam, 1: bellek yok.
+fn fs_hazirla(): tam
+  değişken d = ayir(KAYIT_SAYISI * KAYIT_BOYU)
+  if d == 0
+    return 1
+  end
+  değişken i = 0
+  while i < KAYIT_SAYISI * KAYIT_BOYU
+    bellek_yaz32(d + i, 0)
+    i = i + 4
+  end
+  bellek_yaz32(DIZIN_ADRESI, d)
+  return 0
+end
+
+fn ad_gecerli(ad: tam, uz: tam): mantıksal
+  if uz < 1 or uz > AD_EN_FAZLA
+    return yanlış
+  end
+  değişken i = 0
+  while i < uz
+    değişken c = bellek_oku8(ad + i)
+    if c < 33 or c > 126
+      return yanlış
+    end
+    i = i + 1
+  end
+  return doğru
+end
+
+# Adı eşleşen kullanımdaki kaydın sırası, yoksa -1.
+fn fs_bul(ad: tam, uz: tam): tam
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    değişken k = dizin_kaydi(i)
+    if bellek_oku32(k + 40) == 1 and bellek_oku8(k + uz) == 0
+      değişken j = 0
+      while j < uz and bellek_oku8(k + j) == bellek_oku8(ad + j)
+        j = j + 1
+      end
+      if j == uz
+        return i
+      end
+    end
+    i = i + 1
+  end
+  return 0 - 1
+end
+
+fn fs_bos_kayit(): tam
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    if bellek_oku32(dizin_kaydi(i) + 40) == 0
+      return i
+    end
+    i = i + 1
+  end
+  return 0 - 1
+end
+
+# Dosyayı veri[0..n) ile yazar (ekle == 0, dosya yoksa oluşturur) ya da sonuna ekler (ekle == 1, yoksa oluşturur).
+# 0: tamam, 1: geçersiz ad, 2: dizin dolu, 3: bellek yok, 4: dosya çok büyük.
+fn fs_yaz(ad: tam, uz: tam, veri: tam, n: tam, ekle: tam): tam
+  if not ad_gecerli(ad, uz)
+    return 1
+  end
+  değişken i = fs_bul(ad, uz)
+  değişken eski_boyut = 0
+  değişken eski_veri = 0
+  if i >= 0
+    eski_boyut = bellek_oku32(dizin_kaydi(i) + 36)
+    eski_veri = bellek_oku32(dizin_kaydi(i) + 32)
+  değilse
+    i = fs_bos_kayit()
+    if i < 0
+      return 2
+    end
+  end
+  değişken yeni_boyut = n
+  if ekle == 1
+    yeni_boyut = eski_boyut + n
+  end
+  if yeni_boyut > DOSYA_EN_FAZLA
+    return 4
+  end
+  değişken yeni_veri = 0
+  if yeni_boyut > 0
+    yeni_veri = ayir(yeni_boyut)
+    if yeni_veri == 0
+      return 3
+    end
+    if ekle == 1
+      kopyala(eski_veri, yeni_veri, eski_boyut)
+      kopyala(veri, yeni_veri + eski_boyut, n)
+    değilse
+      kopyala(veri, yeni_veri, n)
+    end
+  end
+  if eski_veri != 0
+    birak(eski_veri)
+  end
+  değişken k = dizin_kaydi(i)
+  değişken j = 0
+  while j < 32
+    bellek_yaz8(k + j, 0)
+    j = j + 1
+  end
+  kopyala(ad, k, uz)
+  bellek_yaz32(k + 32, yeni_veri)
+  bellek_yaz32(k + 36, yeni_boyut)
+  bellek_yaz32(k + 40, 1)
+  return 0
+end
+
+# Dosya boyutu, yoksa -1.
+fn fs_boyut(ad: tam, uz: tam): tam
+  değişken i = fs_bul(ad, uz)
+  if i < 0
+    return 0 - 1
+  end
+  return bellek_oku32(dizin_kaydi(i) + 36)
+end
+
+# İçeriğin bellekteki adresi (boş dosya ya da dosya yok: 0).
+fn fs_veri(ad: tam, uz: tam): tam
+  değişken i = fs_bul(ad, uz)
+  if i < 0
+    return 0
+  end
+  return bellek_oku32(dizin_kaydi(i) + 32)
+end
+
+# 0: silindi, 1: dosya yok.
+fn fs_sil(ad: tam, uz: tam): tam
+  değişken i = fs_bul(ad, uz)
+  if i < 0
+    return 1
+  end
+  değişken k = dizin_kaydi(i)
+  if bellek_oku32(k + 32) != 0
+    birak(bellek_oku32(k + 32))
+  end
+  değişken j = 0
+  while j < KAYIT_BOYU
+    bellek_yaz8(k + j, 0)
+    j = j + 1
+  end
+  return 0
+end
+
+fn fs_say(): tam
+  değişken sayi = 0
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    if bellek_oku32(dizin_kaydi(i) + 40) == 1
+      sayi = sayi + 1
+    end
+    i = i + 1
+  end
+  return sayi
+end
+
+# --- metin alan kolaylık işlevleri (çekirdeğin kendi kodu ve testler için) ---
+
+fn ad_yaz(s: metin): tam
+  değişken n = bayt_say(s)
+  if n > AD_EN_FAZLA
+    n = AD_EN_FAZLA + 1
+  end
+  değişken i = 0
+  while i < n
+    bellek_yaz8(AD_ARABELLEK + i, bayt_al(s, i))
+    i = i + 1
+  end
+  return n
+end
+
+fn fs_yaz_metin(ad: metin, icerik: metin, ekle: tam): tam
+  değişken uz = ad_yaz(ad)
+  değişken n = bayt_say(icerik)
+  if n > 200
+    return 4
+  end
+  değişken i = 0
+  while i < n
+    bellek_yaz8(VERI_ARABELLEK + i, bayt_al(icerik, i))
+    i = i + 1
+  end
+  return fs_yaz(AD_ARABELLEK, uz, VERI_ARABELLEK, n, ekle)
+end
+
+# İçeriği metin olarak döndürür (yalnızca ASCII içerik); dosya yoksa boş metin.
+fn fs_oku_metin(ad: metin): metin
+  değişken uz = ad_yaz(ad)
+  değişken n = fs_boyut(AD_ARABELLEK, uz)
+  if n <= 0
+    return ""
+  end
+  return bellek_metin(fs_veri(AD_ARABELLEK, uz), n)
+end
+
+fn fs_sil_metin(ad: metin): tam
+  değişken uz = ad_yaz(ad)
+  return fs_sil(AD_ARABELLEK, uz)
+end

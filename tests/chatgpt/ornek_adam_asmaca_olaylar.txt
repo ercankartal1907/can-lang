@@ -1,0 +1,13 @@
+alan|x=136&y=240|puan=10;bitti=0
+tus|tus=ı|puan=20;bitti=0
+tus|tus=n|puan=30;bitti=0
+tus|tus=a|puan=40;bitti=0
+tus|tus=r|puan=80;bitti=1
+yeniden||n=1;
+tus|tus=b|bitti=0;hata=1;
+tus|tus=c|bitti=0;hata=2;
+tus|tus=d|bitti=0;hata=3;
+tus|tus=e|bitti=0;hata=4;
+tus|tus=f|bitti=0;hata=5;
+tus|tus=h|bitti=2;hata=6;
+yeniden||n=2;

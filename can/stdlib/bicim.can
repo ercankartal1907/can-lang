@@ -1,0 +1,183 @@
+# CAN standart kütüphanesi: metin biçimlendirme (yer tutucu, doldurma, ortalama, binlik ayraç, ondalık sınırlama, basit tablo)
+# Kullanım: içe_aktar "std/bicim.can"
+
+içe_aktar "std/metin.can"
+içe_aktar "std/matematik.can"
+
+# Dolgu karakterini adet kez tekrarlar (dolgu boşsa boşluk): _bicim_tekrar(" ", 3) -> "   "
+fn _bicim_tekrar(dolgu: metin, adet: tam): metin
+    eğer adet <= 0
+        döndür ""
+    son
+    eğer uzunluk(dolgu) == 0
+        döndür tekrarla(" ", adet)
+    son
+    döndür tekrarla(dolgu[0], adet)
+son
+
+# Sola yaslar (sağdan doldurur): bicim_sola_yasla("CAN", 6, " ") -> "CAN   "
+fn bicim_sola_yasla(s: metin, genislik: tam, dolgu: metin): metin
+    değişken eksik = genislik - uzunluk(s)
+    eğer eksik <= 0
+        döndür s
+    son
+    döndür s + _bicim_tekrar(dolgu, eksik)
+son
+
+# Sağa yaslar (soldan doldurur): bicim_saga_yasla("CAN", 6, " ") -> "   CAN"
+fn bicim_saga_yasla(s: metin, genislik: tam, dolgu: metin): metin
+    değişken eksik = genislik - uzunluk(s)
+    eğer eksik <= 0
+        döndür s
+    son
+    döndür _bicim_tekrar(dolgu, eksik) + s
+son
+
+# Ortalar (fazla 1 dolgu sağa gider): bicim_ortala("CAN", 7, "-") -> "--CAN--"
+fn bicim_ortala(s: metin, genislik: tam, dolgu: metin): metin
+    değişken eksik = genislik - uzunluk(s)
+    eğer eksik <= 0
+        döndür s
+    son
+    değişken sol = bolum(eksik, 2)
+    değişken sag = eksik - sol
+    döndür _bicim_tekrar(dolgu, sol) + s + _bicim_tekrar(dolgu, sag)
+son
+
+# "{}" yer tutucularını sırayla doldurur (değer yoksa "{}" kalır): bicim_yer_tutucu("Ad: {}, Yaş: {}", ["Ali", "25"]) -> "Ad: Ali, Yaş: 25"
+fn bicim_yer_tutucu(sablon: metin, degerler: liste[metin]): metin
+    değişken n = uzunluk(sablon)
+    değişken m = uzunluk(degerler)
+    değişken sonuc = ""
+    değişken i = 0
+    değişken d_idx = 0
+    iken i < n
+        değişken yer_tutucu_mu = yanlış
+        eğer (i + 1) < n
+            eğer sablon[i] == "{"
+                eğer sablon[i + 1] == "}"
+                    yer_tutucu_mu = doğru
+                son
+            son
+        son
+        eğer yer_tutucu_mu
+            eğer d_idx < m
+                sonuc = sonuc + degerler[d_idx]
+                d_idx = d_idx + 1
+            değilse
+                sonuc = sonuc + "{}"
+            son
+            i = i + 2
+        değilse
+            sonuc = sonuc + sablon[i]
+            i = i + 1
+        son
+    son
+    döndür sonuc
+son
+
+# Tam sayıyı binlik ayraçlı yazar: bicim_binlik_ayrac(1234567, ".") -> "1.234.567"
+fn bicim_binlik_ayrac(sayi: tam, ayrac: metin): metin
+    değişken negatif = yanlış
+    değişken mutlak_deger = sayi
+    eğer mutlak_deger < 0
+        negatif = doğru
+        mutlak_deger = -mutlak_deger
+    son
+    değişken s = metin_yap(mutlak_deger)
+    değişken n = uzunluk(s)
+    değişken sonuc = ""
+    değişken sayac = 0
+    değişken i = n - 1
+    iken i >= 0
+        eğer sayac == 3
+            sonuc = ayrac + sonuc
+            sayac = 0
+        son
+        sonuc = s[i] + sonuc
+        sayac = sayac + 1
+        i = i - 1
+    son
+    eğer negatif
+        döndür "-" + sonuc
+    son
+    döndür sonuc
+son
+
+# Ondalık sayıyı verilen basamakla yuvarlayıp yazar ("-0.00" çıkmaz): bicim_ondalik(3.14159, 2) -> "3.14"
+fn bicim_ondalik(sayi: ondalık, basamak: tam): metin
+    değişken b = basamak
+    eğer b < 0
+        b = 0
+    son
+    değişken negatif = yanlış
+    değişken x = sayi
+    eğer x < 0.0
+        negatif = doğru
+        x = -x
+    son
+    değişken carpan = 1
+    değişken i = 0
+    iken i < b
+        carpan = carpan * 10
+        i = i + 1
+    son
+    değişken olcekli = tam_sayı((x * ondalık_sayı(carpan)) + 0.5)
+    değişken tam_kisim = bolum(olcekli, carpan)
+    değişken kalan = olcekli - (tam_kisim * carpan)
+    değişken isaret = ""
+    eğer negatif
+        eğer olcekli > 0
+            isaret = "-"
+        son
+    son
+    eğer b == 0
+        döndür isaret + metin_yap(tam_kisim)
+    son
+    döndür isaret + metin_yap(tam_kisim) + "." + bicim_saga_yasla(metin_yap(kalan), b, "0")
+son
+
+# Basit metin tablosu: basliklar ve düz hücre listesi (satır satır, sutun sayısı = başlık sayısı); sutun_genislik her sütunun genişliği
+fn bicim_tablo(basliklar: liste[metin], satirlar: liste[metin], sutun_genislik: tam): metin
+    değişken sutun_sayisi = uzunluk(basliklar)
+    eğer sutun_sayisi == 0
+        döndür ""
+    son
+    değişken g = sutun_genislik
+    eğer g < 1
+        g = 1
+    son
+    değişken ust = ""
+    değişken cizgi = ""
+    değişken i = 0
+    iken i < sutun_sayisi
+        eğer i > 0
+            ust = ust + " | "
+            cizgi = cizgi + "-+-"
+        son
+        ust = ust + bicim_sola_yasla(basliklar[i], g, " ")
+        cizgi = cizgi + _bicim_tekrar("-", g)
+        i = i + 1
+    son
+    değişken sonuc = ust + "\n" + cizgi
+    değişken toplam_hucre = uzunluk(satirlar)
+    değişken r = 0
+    iken r < toplam_hucre
+        değişken satir_metin = ""
+        değişken j = 0
+        iken j < sutun_sayisi
+            eğer j > 0
+                satir_metin = satir_metin + " | "
+            son
+            değişken hucre = ""
+            eğer (r + j) < toplam_hucre
+                hucre = satirlar[r + j]
+            son
+            satir_metin = satir_metin + bicim_sola_yasla(hucre, g, " ")
+            j = j + 1
+        son
+        sonuc = sonuc + "\n" + satir_metin
+        r = r + sutun_sayisi
+    son
+    döndür sonuc
+son

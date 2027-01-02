@@ -1,0 +1,15 @@
+# 7. Liste: birden çok değeri bir arada tutar.
+içe_aktar "std/liste.can"
+let notlar: liste[tam] = liste_yap(0, 0)
+notlar = liste_ekle(notlar, 70)
+notlar = liste_ekle(notlar, 85)
+notlar = liste_ekle(notlar, 100)
+let toplam = 0
+let i = 0
+iken i < uzunluk(notlar)
+    toplam = toplam + notlar[i]
+    i = i + 1
+son
+yazdır(notlar)
+yazdır("Not sayısı: " + metin_yap(uzunluk(notlar)))
+yazdır("Toplam: " + metin_yap(toplam))

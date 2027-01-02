@@ -1,0 +1,147 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+# Örnek olay("tus","tus=space","") topu fırlatır.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let d = durum
+    eğer ad == "yeniden"
+        d = ""
+    son
+    let x = oyun_sayi(d,"x",180)
+    let y = oyun_sayi(d,"y",334)
+    let dx = oyun_sayi(d,"dx",2)
+    let dy = oyun_sayi(d,"dy",-3)
+    let raket = oyun_sayi(d,"r",180)
+    let kalan = oyun_sayi(d,"hak",3)
+    let mod = oyun_sayi(d,"mod",0)
+    let t = oyun_al(d,"t")
+    eğer t == ""
+        t = tekrarla("1",24)
+    son
+    let tus = girdi_al(degerler,"tus")
+    eğer mod < 2 veya mod == 4
+        eğer ad == "alan"
+            raket = sinirla(tam_sayı(girdi_al(degerler,"x")),42,318)
+        son
+        eğer ad == "tus"
+            eğer tus == "Left"
+                raket = sinirla(raket - 26,42,318)
+            son
+            eğer tus == "Right"
+                raket = sinirla(raket + 26,42,318)
+            son
+        son
+        eğer mod == 0
+            x = raket
+        son
+        eğer ad == "basla" veya (ad == "tus" ve tus == "space")
+            eğer mod == 1
+                mod = 4
+            değilse
+                mod = 1
+            son
+        son
+    son
+
+    # Küçük alt adımlar, hızlı topun ince bir tuğlayı atlamasını önler.
+    eğer ad == "tik" ve mod == 1
+        let adim = 0
+        iken adim < 4
+            let ox = x
+            let oy = y
+            x = x + dx
+            y = y + dy
+            eğer x < 6 veya x > 354
+                x = sinirla(x,6,354)
+                dx = 0 - dx
+            son
+            eğer y < 6
+                y = 6
+                dy = 3
+            son
+            eğer dy > 0 ve oy <= 336 ve y >= 336 ve x >= raket - 46 ve x <= raket + 46
+                dy = -3
+                y = 336
+                eğer x < raket - 12
+                    dx = -3
+                değilse
+                    eğer x > raket + 12
+                        dx = 3
+                    değilse
+                        eğer dx < 0
+                            dx = -1
+                        değilse
+                            dx = 1
+                        son
+                    son
+                son
+            son
+            eğer y > 366
+                kalan = kalan - 1
+                mod = 0
+                eğer kalan == 0
+                    mod = 2
+                son
+                y = 334
+                x = raket
+                dx = 2
+                dy = -3
+                kır
+            son
+            eğer y >= 24 ve y <= 142
+                let k = 0
+                iken k < 24
+                    let sol = k % 6 * 58 + 9
+                    let ust = tam_sayı(ondalık_sayı(k) / 6.0) * 28 + 30
+                    eğer t[k] == "1" ve x >= sol - 6 ve x <= sol + 58 ve y >= ust - 6 ve y <= ust + 27
+                        t = kes(t,0,k) + "0" + kes(t,k + 1,24)
+                        eğer ox < sol - 6 veya ox > sol + 58
+                            dx = 0 - dx
+                            x = ox
+                        değilse
+                            dy = 0 - dy
+                            y = oy
+                        son
+                        eğer değil içerir(t,"1")
+                            mod = 3
+                        son
+                        kır
+                    son
+                    k = k + 1
+                son
+            son
+            eğer mod == 3
+                kır
+            son
+            adim = adim + 1
+        son
+    son
+    let p = harf_say(t,"0") * 10
+    d = "puan=" + metin_yap(p) + ";hak=" + metin_yap(kalan) + ";mod=" + metin_yap(mod) + ";r=" + metin_yap(raket)
+    d = d + ";x=" + metin_yap(x) + ";y=" + metin_yap(y) + ";dx=" + metin_yap(dx) + ";dy=" + metin_yap(dy) + ";t=" + t
+    let c = cizim_zemin(360,370,"#0c1529")
+    let palet = ["#ff6c88","#ffa159","#38c8b4","#639cff"]
+    let i = 0
+    iken i < 24
+        eğer t[i] == "1"
+            let a = i % 6 * 58 + 9
+            let sira = tam_sayı(ondalık_sayı(i) / 6.0)
+            let b = sira * 28 + 30
+            c = c + cizim_dikdortgen(a,b,52,21,palet[sira]) + cizim_dikdortgen(a + 3,b + 3,20,2,"#ffedd5")
+        son
+        i = i + 1
+    son
+    c = c + cizim_dikdortgen(raket - 42,342,84,10,"#4bdac3") + cizim_dikdortgen(raket - 12,342,24,10,"#e0fcff")
+    c = c + cizim_daire(x,y,6,"#fff3b0")
+    let mesaj = ["Boşluk ile başla","Sol ve sağ oklar veya tıklama","Oyun bitti","Tüm tuğlalar kırıldı!","Duraklatıldı"]
+    let u = pencere_baslik("Tuğla kırma") + pencere_yazi("Puan " + metin_yap(p) + "   •   Hak " + metin_yap(kalan) + "   •   " + mesaj[mod])
+    u = u + pencere_tuval("alan",360,370,c) + pencere_dugme("basla","Başlat / Duraklat") + pencere_dugme("yeniden","Yeniden") + pencere_klavye()
+    eğer mod == 1
+        u = u + pencere_zaman(60)
+    son
+    döndür u + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

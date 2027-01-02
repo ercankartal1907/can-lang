@@ -1,0 +1,12 @@
+# CAN OS masaüstü (grafik modunda önyüklenir: can build --graphics).
+içe_aktar "masaustu.can"
+içe_aktar "seri.can"
+
+seri_hazirla()
+yigin_hazirla()
+fs_hazirla()
+fs_yaz_metin("merhaba.txt", "Merhaba dunya", 0)
+fs_yaz_metin("notlar.txt", "CAN ile yazildi", 0)
+fs_yaz_metin("kernel.log", "acildi", 0)
+masaustu_calistir()
+seri_yaz("masaustu kapandi\n")

@@ -1,0 +1,206 @@
+# CAN standart kütüphanesi: doğal dil işleme (Türkçe küçük harf, kelime sayımı, TF-IDF, n-gram, benzerlik)
+# Kullanım: içe_aktar "std/metin_ai.can"
+
+içe_aktar "std/metin.can"
+
+# ln(x) yaklaşımı (x > 0, değilse 0.0): _mai_ln(1.0) -> 0.0
+fn _mai_ln(x: ondalık): ondalık
+    eğer x <= 0.0
+        döndür 0.0
+    son
+    değişken z = x
+    değişken k = 0
+    iken z > 1.5
+        z = z / 2.718281828459045
+        k = k + 1
+    son
+    iken z < 0.5
+        z = z * 2.718281828459045
+        k = k - 1
+    son
+    değişken y = (z - 1.0) / (z + 1.0)
+    değişken y2 = y * y
+    değişken terim = y
+    değişken toplam = 0.0
+    değişken i = 1
+    iken i <= 15
+        toplam = toplam + (terim / ondalık_sayı(i))
+        terim = terim * y2
+        i = i + 2
+    son
+    döndür ondalık_sayı(k) + (2.0 * toplam)
+son
+
+# Türkçe İ/ı kuralına uyan küçük harfe çevirme: metin_ai_kucuk_tr("İSTANBUL IŞIK") -> "istanbul ışık"
+fn metin_ai_kucuk_tr(s: metin): metin
+    değişken n = uzunluk(s)
+    değişken sonuc = ""
+    değişken i = 0
+    iken i < n
+        değişken c = s[i]
+        eğer c == "İ"
+            sonuc = sonuc + "i"
+        değilse
+            eğer c == "I"
+                sonuc = sonuc + "ı"
+            değilse
+                sonuc = sonuc + küçük_harf(c)
+            son
+        son
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Kelime frekans sözlüğü (Türkçe küçük harfle): metin_ai_kelime_say("Ali ali Işık") -> {"ali": 2, "ışık": 1}
+fn metin_ai_kelime_say(metin_girdi: metin): sözlük[metin, tam]
+    değişken parcalar = kelimeler(metin_ai_kucuk_tr(metin_girdi))
+    değişken sayac: sözlük[metin, tam] = {}
+    değişken i = 0
+    iken i < uzunluk(parcalar)
+        değişken k = parcalar[i]
+        eğer uzunluk(k) > 0
+            eğer anahtar_var(sayac, k)
+                sayac[k] = sayac[k] + 1
+            değilse
+                sayac[k] = 1
+            son
+        son
+        i = i + 1
+    son
+    döndür sayac
+son
+
+# Terim sıklığı (TF = sayı / toplam kelime): metin_ai_tf("elma armut elma", "elma") -> ~0.6667
+fn metin_ai_tf(belge: metin, terim: metin): ondalık
+    değişken parcalar = kelimeler(metin_ai_kucuk_tr(belge))
+    değişken toplam = uzunluk(parcalar)
+    eğer toplam == 0
+        döndür 0.0
+    son
+    değişken aranan = metin_ai_kucuk_tr(terim)
+    değişken say = 0
+    değişken i = 0
+    iken i < toplam
+        eğer parcalar[i] == aranan
+            say = say + 1
+        son
+        i = i + 1
+    son
+    döndür ondalık_sayı(say) / ondalık_sayı(toplam)
+son
+
+# Yumuşatılmış ters belge sıklığı: IDF = ln((N+1)/(df+1)) + 1 (belge yoksa 0.0)
+fn metin_ai_idf(belgeler: liste[metin], terim: metin): ondalık
+    değişken n = uzunluk(belgeler)
+    eğer n == 0
+        döndür 0.0
+    son
+    değişken aranan = metin_ai_kucuk_tr(terim)
+    değişken df = 0
+    değişken i = 0
+    iken i < n
+        eğer anahtar_var(metin_ai_kelime_say(belgeler[i]), aranan)
+            df = df + 1
+        son
+        i = i + 1
+    son
+    döndür _mai_ln(ondalık_sayı(n + 1) / ondalık_sayı(df + 1)) + 1.0
+son
+
+# Bir belgedeki terim için TF-IDF skoru
+fn metin_ai_tfidf(belge: metin, belgeler: liste[metin], terim: metin): ondalık
+    döndür metin_ai_tf(belge, terim) * metin_ai_idf(belgeler, terim)
+son
+
+# Kelime tabanlı n-gram listesi: metin_ai_ngram("bir iki üç", 2) -> ["bir iki", "iki üç"]
+fn metin_ai_ngram(metin_girdi: metin, n: tam): liste[metin]
+    değişken sonuc: liste[metin] = []
+    eğer n <= 0
+        döndür sonuc
+    son
+    değişken parcalar = kelimeler(metin_ai_kucuk_tr(metin_girdi))
+    değişken toplam = uzunluk(parcalar)
+    eğer toplam < n
+        döndür sonuc
+    son
+    değişken i = 0
+    iken i <= (toplam - n)
+        değişken grup = parcalar[i]
+        değişken j = 1
+        iken j < n
+            grup = grup + " " + parcalar[i + j]
+            j = j + 1
+        son
+        sonuc = liste_ekle(sonuc, grup)
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Levenshtein (düzenleme) mesafesi: metin_ai_levenshtein("kedi", "yedi") -> 1
+fn metin_ai_levenshtein(a: metin, b: metin): tam
+    değişken m = uzunluk(a)
+    değişken n = uzunluk(b)
+    eğer m == 0
+        döndür n
+    son
+    eğer n == 0
+        döndür m
+    son
+    değişken onceki: liste[tam] = liste_yap(n + 1, 0)
+    değişken simdiki: liste[tam] = liste_yap(n + 1, 0)
+    değişken j = 0
+    iken j <= n
+        onceki[j] = j
+        j = j + 1
+    son
+    değişken i = 1
+    iken i <= m
+        simdiki[0] = i
+        j = 1
+        iken j <= n
+            değişken maliyet = 1
+            eğer a[i - 1] == b[j - 1]
+                maliyet = 0
+            son
+            değişken en_az = onceki[j] + 1
+            eğer simdiki[j - 1] + 1 < en_az
+                en_az = simdiki[j - 1] + 1
+            son
+            eğer onceki[j - 1] + maliyet < en_az
+                en_az = onceki[j - 1] + maliyet
+            son
+            simdiki[j] = en_az
+            j = j + 1
+        son
+        j = 0
+        iken j <= n
+            onceki[j] = simdiki[j]
+            j = j + 1
+        son
+        i = i + 1
+    son
+    döndür onceki[n]
+son
+
+# İki metnin kelime kümeleri arasındaki Jaccard benzerliği (0.0..1.0, Türkçe küçük harfle): metin_ai_jaccard("a b", "a c") -> ~0.3333
+fn metin_ai_jaccard(a: metin, b: metin): ondalık
+    değişken sa = metin_ai_kelime_say(a)
+    değişken sb = metin_ai_kelime_say(b)
+    değişken ka = anahtarlar(sa)
+    değişken kb = anahtarlar(sb)
+    değişken ortak = 0
+    değişken i = 0
+    iken i < uzunluk(ka)
+        eğer anahtar_var(sb, ka[i])
+            ortak = ortak + 1
+        son
+        i = i + 1
+    son
+    değişken birlesim = (uzunluk(ka) + uzunluk(kb)) - ortak
+    eğer birlesim == 0
+        döndür 1.0
+    son
+    döndür ondalık_sayı(ortak) / ondalık_sayı(birlesim)
+son

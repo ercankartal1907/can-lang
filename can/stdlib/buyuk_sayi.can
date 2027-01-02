@@ -1,0 +1,197 @@
+# CAN standart kütüphanesi: çok büyük negatif olmayan tam sayılar (metin tabanlı)
+# içe_aktar "std/buyuk_sayi.can"
+
+fn _bs_rakam_deger(c: metin): tam
+    eğer c == "0"
+        döndür 0
+    son
+    eğer c == "1"
+        döndür 1
+    son
+    eğer c == "2"
+        döndür 2
+    son
+    eğer c == "3"
+        döndür 3
+    son
+    eğer c == "4"
+        döndür 4
+    son
+    eğer c == "5"
+        döndür 5
+    son
+    eğer c == "6"
+        döndür 6
+    son
+    eğer c == "7"
+        döndür 7
+    son
+    eğer c == "8"
+        döndür 8
+    son
+    eğer c == "9"
+        döndür 9
+    son
+    döndür 0
+son
+
+# Baştaki gereksiz sıfırları temizler
+fn bs_temizle(s: metin): metin
+    değişken n = uzunluk(s)
+    eğer n == 0
+        döndür "0"
+    son
+    değişken i = 0
+    iken i < (n - 1)
+        eğer s[i] == "0"
+            i = i + 1
+        değilse
+            kır
+        son
+    son
+    değişken sonuc = ""
+    iken i < n
+        sonuc = sonuc + s[i]
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# İki büyük sayıyı karşılaştırır: a < b -> -1, a == b -> 0, a > b -> 1
+fn bs_karsilastir(a: metin, b: metin): tam
+    değişken sa = bs_temizle(a)
+    değişken sb = bs_temizle(b)
+    değişken na = uzunluk(sa)
+    değişken nb = uzunluk(sb)
+    eğer na < nb
+        döndür -1
+    son
+    eğer na > nb
+        döndür 1
+    son
+    değişken i = 0
+    iken i < na
+        değişken da = _bs_rakam_deger(sa[i])
+        değişken db = _bs_rakam_deger(sb[i])
+        eğer da < db
+            döndür -1
+        son
+        eğer da > db
+            döndür 1
+        son
+        i = i + 1
+    son
+    döndür 0
+son
+
+# İki büyük sayıyı toplar
+fn bs_topla(a: metin, b: metin): metin
+    değişken sa = bs_temizle(a)
+    değişken sb = bs_temizle(b)
+    değişken i = uzunluk(sa) - 1
+    değişken j = uzunluk(sb) - 1
+    değişken elde = 0
+    değişken sonuc = ""
+    iken i >= 0
+        değişken da = _bs_rakam_deger(sa[i])
+        değişken db = 0
+        eğer j >= 0
+            db = _bs_rakam_deger(sb[j])
+        son
+        değişken top = da + db + elde
+        elde = tam_sayı(ondalık_sayı(top) / 10.0)
+        sonuc = metin_yap(top % 10) + sonuc
+        i = i - 1
+        j = j - 1
+    son
+    iken j >= 0
+        değişken db2 = _bs_rakam_deger(sb[j])
+        değişken top2 = db2 + elde
+        elde = tam_sayı(ondalık_sayı(top2) / 10.0)
+        sonuc = metin_yap(top2 % 10) + sonuc
+        j = j - 1
+    son
+    eğer elde > 0
+        sonuc = metin_yap(elde) + sonuc
+    son
+    döndür bs_temizle(sonuc)
+son
+
+# İki büyük sayıyı çıkarır (a >= b varsayılır; a < b ise "0" döner)
+fn bs_cikar(a: metin, b: metin): metin
+    eğer bs_karsilastir(a, b) < 0
+        döndür "0"
+    son
+    değişken sa = bs_temizle(a)
+    değişken sb = bs_temizle(b)
+    değişken i = uzunluk(sa) - 1
+    değişken j = uzunluk(sb) - 1
+    değişken borc = 0
+    değişken sonuc = ""
+    iken i >= 0
+        değişken da = _bs_rakam_deger(sa[i]) - borc
+        değişken db = 0
+        eğer j >= 0
+            db = _bs_rakam_deger(sb[j])
+        son
+        eğer da < db
+            da = da + 10
+            borc = 1
+        değilse
+            borc = 0
+        son
+        sonuc = metin_yap(da - db) + sonuc
+        i = i - 1
+        j = j - 1
+    son
+    döndür bs_temizle(sonuc)
+son
+
+# İki büyük sayıyı çarpar (önceden liste_yap ile yer ayrılır)
+fn bs_carp(a: metin, b: metin): metin
+    değişken sa = bs_temizle(a)
+    değişken sb = bs_temizle(b)
+    eğer sa == "0"
+        döndür "0"
+    son
+    eğer sb == "0"
+        döndür "0"
+    son
+    değişken na = uzunluk(sa)
+    değişken nb = uzunluk(sb)
+    değişken basamak: liste[tam] = liste_yap(na + nb, 0)
+    değişken i = na - 1
+    iken i >= 0
+        değişken da = _bs_rakam_deger(sa[i])
+        değişken j = nb - 1
+        iken j >= 0
+            değişken db = _bs_rakam_deger(sb[j])
+            değişken p = i + j + 1
+            değişken top = basamak[p] + (da * db)
+            basamak[p] = top % 10
+            basamak[i + j] = basamak[i + j] + tam_sayı(ondalık_sayı(top) / 10.0)
+            j = j - 1
+        son
+        i = i - 1
+    son
+    değişken sonuc = ""
+    değişken k = 0
+    iken k < (na + nb)
+        sonuc = sonuc + metin_yap(basamak[k])
+        k = k + 1
+    son
+    döndür bs_temizle(sonuc)
+son
+
+# --- std/buyuk_sayi.can TESTLERİ ---
+# Test 1 (bs_temizle): bs_temizle("00042") -> "42"
+# Test 2 (bs_temizle): bs_temizle("000") -> "0"
+# Test 3 (bs_karsilastir): bs_karsilastir("1000", "999") -> 1
+# Test 4 (bs_karsilastir): bs_karsilastir("05", "5") -> 0
+# Test 5 (bs_topla): bs_topla("999999999999", "1") -> "1000000000000"
+# Test 6 (bs_topla): bs_topla("123", "456") -> "579"
+# Test 7 (bs_cikar): bs_cikar("1000", "1") -> "999"
+# Test 8 (bs_cikar): bs_cikar("5", "10") -> "0"
+# Test 9 (bs_carp): bs_carp("123456789", "2") -> "246913578"
+# Test 10 (bs_carp): bs_carp("99999", "0") -> "0"
+

@@ -99,7 +99,7 @@ class ParityTests(unittest.TestCase):
             engine_out(OVERFLOW)
 
     def test_functions_cannot_read_globals_in_any_engine(self):
-        src = "let g = 5\nfn f(): tam\n return g\nend\nyazdır(f())\n"
+        src = "let g = 2 + 3\nfn f(): tam\n return g\nend\nyazdır(f())\n"
         with self.assertRaises(CANError):
             interp_out(src)
         with self.assertRaises(Exception):

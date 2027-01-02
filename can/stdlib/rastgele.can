@@ -1,0 +1,42 @@
+# CAN standart kütüphanesi: rastgele sayılar (tohumlu, tekrarlanabilir)
+# Kullanım: içe_aktar "std/rastgele.can"
+# Durum tohum olarak taşınır: let t = rastgele_sonraki(t) ile ilerlenir.
+# Gerçek rastgelelik için ilk tohumu simdi() ile verin. Güvenlik amaçlı DEĞİLDİR.
+
+fn rastgele_sonraki(tohum: tam): tam
+    let x: tam = bit_ve(tohum, 2147483647)
+    döndür bit_ve(x * 1103515245 + 12345, 2147483647)
+son
+
+# [alt, ust] kapalı aralıkta bir sayı; tohumun yüksek bitleri kullanılır
+fn rastgele_aralik(tohum: tam, alt: tam, ust: tam): tam
+    eğer ust <= alt
+        döndür alt
+    son
+    let genislik: tam = ust - alt + 1
+    let y: tam = sağa_kaydır(bit_ve(tohum, 2147483647), 8)
+    döndür alt + y % genislik
+son
+
+# Fisher-Yates karıştırma; yeni liste döner
+fn rastgele_karistir(xs: liste[tam], tohum: tam): liste[tam]
+    let t: tam = tohum
+    let i: tam = uzunluk(xs) - 1
+    iken i > 0
+        t = rastgele_sonraki(t)
+        let j: tam = rastgele_aralik(t, 0, i)
+        let gecici: tam = xs[i]
+        xs[i] = xs[j]
+        xs[j] = gecici
+        i = i - 1
+    son
+    döndür xs
+son
+
+# Listeden bir eleman seçer
+fn rastgele_sec(xs: liste[tam], tohum: tam): tam
+    eğer uzunluk(xs) == 0
+        döndür 0
+    son
+    döndür xs[rastgele_aralik(rastgele_sonraki(tohum), 0, uzunluk(xs) - 1)]
+son

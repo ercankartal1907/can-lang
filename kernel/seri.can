@@ -1,0 +1,27 @@
+# COM1 sürücüsü: 115200 baud, 8N1. Yalnızca port_* ve bellek_* kullanır.
+let COM1 = 0x3F8
+
+fn seri_hazirla()
+  port_yaz8(COM1 + 1, 0)
+  port_yaz8(COM1 + 3, 0x80)
+  port_yaz8(COM1 + 0, 1)
+  port_yaz8(COM1 + 1, 0)
+  port_yaz8(COM1 + 3, 3)
+  port_yaz8(COM1 + 2, 0xC7)
+  port_yaz8(COM1 + 4, 3)
+end
+
+fn seri_harf(c: tam)
+  while bit_ve(port_oku8(COM1 + 5), 0x20) == 0
+  end
+  port_yaz8(COM1, c)
+end
+
+fn seri_yaz(s: metin)
+  değişken n = bayt_say(s)
+  değişken i = 0
+  while i < n
+    seri_harf(bayt_al(s, i))
+    i = i + 1
+  end
+end

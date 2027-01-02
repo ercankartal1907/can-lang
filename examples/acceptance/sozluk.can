@@ -1,0 +1,32 @@
+# maps (docs/decisions/0023-maps.md).
+kayıt Kişi
+    ad: metin
+    yaş: tam
+son
+
+fonksiyon say(kelimeler: liste[metin]): sözlük[metin, tam]
+    değişken sayım: sözlük[metin, tam] = {}
+    for k in kelimeler
+        eğer anahtar_var(sayım, k)
+            sayım[k] = sayım[k] + 1
+        değilse
+            sayım[k] = 1
+        son
+    son
+    döndür sayım
+son
+
+değişken s = say(["elma", "armut", "elma", "kiraz", "elma"])
+yazdır(s)
+for k içinde anahtarlar(s)
+    yazdır(k + " " + metin_yap(s[k]))
+son
+değişken rehber: sözlük[tam, Kişi] = {1: Kişi("Ali", 30), 2: Kişi("Ece", 25)}
+rehber[3] = Kişi("Can", 7)
+yazdır(rehber[3].ad)
+yazdır(uzunluk(rehber))
+değişken yeni = anahtar_sil(rehber, 1)
+yazdır(anahtar_var(yeni, 1))
+yazdır(anahtar_var(rehber, 1))
+değişken iç: sözlük[metin, sözlük[metin, tam]] = {"a": {"x": 1}}
+yazdır(iç["a"]["x"])

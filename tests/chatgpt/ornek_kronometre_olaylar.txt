@@ -1,0 +1,9 @@
+ac||tur=0;aktif=1;
+tik||tur=0;aktif=1;
+tur_al||tur=0;aktif=1;
+ac||tur=0;aktif=0;
+odak||tur=1;aktif=0;
+ac||tur=1;aktif=1;
+tik||tur=1;aktif=1;
+sifir||tur=1;aktif=0;
+saat||tur=0;aktif=0;

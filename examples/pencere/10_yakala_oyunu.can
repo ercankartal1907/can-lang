@@ -1,0 +1,31 @@
+# 10. Yakala oyunu: kırmızı kareye tıkla, puan kazan; kare her tıklamada yer değiştirir.
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/oyun.can"
+içe_aktar "std/rastgele.can"
+
+fn arayuz(durum: metin): metin
+    let x: tam = oyun_sayi(durum, "x", 100)
+    let y: tam = oyun_sayi(durum, "y", 80)
+    let puan: tam = oyun_sayi(durum, "puan", 0)
+    let sahne: metin = cizim_zemin(300, 200, "#fff8e1") + cizim_dikdortgen(x, y, 40, 40, "red")
+    döndür pencere_baslik("Yakala!") + pencere_yazi("Puan: " + metin_yap(puan)) + pencere_tuval("sahne", 300, 200, sahne)
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    eğer ad != "sahne"
+        döndür durum
+    son
+    let x: tam = oyun_sayi(durum, "x", 100)
+    let y: tam = oyun_sayi(durum, "y", 80)
+    let puan: tam = oyun_sayi(durum, "puan", 0)
+    let tx: tam = tam_sayı(girdi_al(degerler, "x"))
+    let ty: tam = tam_sayı(girdi_al(degerler, "y"))
+    eğer nokta_icinde_mi(tx, ty, x, y, 40, 40)
+        puan = puan + 1
+        let tohum: tam = rastgele_sonraki(simdi() + puan * 31 + tx)
+        x = rastgele_aralik(tohum, 0, 260)
+        y = rastgele_aralik(rastgele_sonraki(tohum), 0, 160)
+    son
+    döndür "x=" + metin_yap(x) + ";y=" + metin_yap(y) + ";puan=" + metin_yap(puan)
+son

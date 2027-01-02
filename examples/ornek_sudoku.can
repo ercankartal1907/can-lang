@@ -1,0 +1,95 @@
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/tahta.can"
+içe_aktar "std/oyun.can"
+
+# Hücre genişliği 42 piksel. _sudoku_konum(50) -> 1
+fn _sudoku_konum(x: tam): tam
+    döndür tam_sayı(ondalık_sayı(x) / 42.0)
+son
+
+# Örnek olay("alan","x=100&y=15","") üçüncü kareyi seçer.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let sabit = "530070000600195000098000060800060003400803001700020006060000280000419005000080079"
+    let cevap = "534678912672195348198342567859761423426853791713924856961537284287419635345286179"
+    let t = oyun_al(durum,"t")
+    let sec = oyun_sayi(durum,"sec",2)
+    let yanlis = oyun_sayi(durum,"hata",0)
+    eğer t == "" veya ad == "yeniden"
+        t = sabit
+        sec = 2
+        yanlis = 0
+    son
+    let tus = ""
+    eğer ad == "alan"
+        let x = tam_sayı(girdi_al(degerler,"x"))
+        let y = tam_sayı(girdi_al(degerler,"y"))
+        eğer x >= 0 ve x < 378 ve y >= 0 ve y < 378
+            sec = _sudoku_konum(x) + 9 * _sudoku_konum(y)
+        son
+        eğer x >= 0 ve x < 378 ve y >= 390 ve y < 432
+            tus = metin_yap(_sudoku_konum(x) + 1)
+        son
+    son
+    eğer ad == "tus"
+        tus = girdi_al(degerler,"tus")
+    son
+    eğer tus == "Left" ve sec % 9 > 0
+        sec = sec - 1
+    son
+    eğer tus == "Right" ve sec % 9 < 8
+        sec = sec + 1
+    son
+    eğer tus == "Up" ve sec > 8
+        sec = sec - 9
+    son
+    eğer tus == "Down" ve sec < 72
+        sec = sec + 9
+    son
+    let bilgi = "Boş kareyi seç, alttan veya klavyeden sayı gir."
+    eğer t[sec] == "0" ve uzunluk(tus) == 1 ve içerir("123456789",tus)
+        eğer cevap[sec] == tus
+            t = tahta_yaz(t,sec,tus)
+            bilgi = "Doğru!"
+        değilse
+            yanlis = yanlis + 1
+            bilgi = "Bu sayı uymuyor. Tekrar dene."
+        son
+    son
+    let b = 0
+    eğer t == cevap
+        b = 1
+        bilgi = "Tebrikler, tablo tamamlandı!"
+    son
+    let p = 10 * (harf_say(sabit,"0") - harf_say(t,"0")) - 2 * yanlis
+    let c = cizim_zemin(378,432,"#0d192c")
+    let i = 0
+    iken i < 81
+        let u = i % 9 * 42
+        let v = tam_sayı(ondalık_sayı(i) / 9.0) * 42
+        let renk = "#243952"
+        eğer i == sec
+            renk = "#147976"
+        son
+        let ton = "#f5f7ff"
+        eğer sabit[i] == "0"
+            ton = "#64f4d2"
+        son
+        c = c + cizim_dikdortgen(u + 1,v + 1,40,40,renk)
+        eğer t[i] != "0"
+            c = c + cizim_yazi(u + 17,v + 12,t[i],ton)
+        son
+        eğer i < 9
+            c = c + cizim_dikdortgen(u + 1,391,40,39,"#17527a") + cizim_yazi(u + 17,401,metin_yap(i + 1),"#ffffff")
+        son
+        i = i + 1
+    son
+    her j içinde [126,252]
+        c = c + cizim_dikdortgen(0,j - 1,378,2,"#95acc7") + cizim_dikdortgen(j - 1,0,2,378,"#95acc7")
+    son
+    let d = "puan=" + metin_yap(p) + ";bitti=" + metin_yap(b) + ";sec=" + metin_yap(sec) + ";hata=" + metin_yap(yanlis) + ";t=" + t
+    let s = pencere_baslik("Sudoku   •   Puan " + metin_yap(p) + "   •   Hata " + metin_yap(yanlis)) + pencere_yazi(bilgi)
+    döndür s + pencere_tuval("alan",378,432,c) + pencere_klavye() + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

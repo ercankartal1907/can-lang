@@ -1,0 +1,26 @@
+# WASM arka ucu: metin UTF-8 olarak doğrusal bellekte tutulur.
+fonksiyon tekrar(s: metin, n: tam): metin
+  değişken r: metin = ""
+  değişken i: tam = 0
+  while i < n
+    r = r + s
+    i = i + 1
+  son
+  return r
+son
+
+fonksiyon selam(ad: metin): metin
+  eğer ad == ""
+    return "merhaba dünya"
+  değilse
+    return "merhaba " + ad
+  son
+son
+
+yazdır(selam(""))
+yazdır(selam("çağlar"))
+yazdır(tekrar("ab", 3))
+yazdır(uzunluk(tekrar("çö", 5)))
+yazdır("elma" < "armut")
+yazdır("armut" < "elma")
+yazdır("😀" + "!")

@@ -34,8 +34,11 @@ class SandboxFileSystem:
         if posix.is_absolute() or windows.is_absolute() or windows.drive:
             raise SecurityError("Mutlak veya sürücü belirten yollar yasak.")
         parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
-        if not parts or any(p == ".." for p in parts):
-            raise SecurityError("Sandbox dışına çıkış (..) engellendi.")
+        for part in parts or [".."]:
+            if part == "..":
+                raise SecurityError("Sandbox dışına çıkış (..) engellendi.")
+            if len(part.encode("utf-8", "surrogatepass")) > 255:        # longer than any file name
+                raise SecurityError("Dosya yolu boş veya geçersiz.")
 
         current = self.root
         for part in parts:
@@ -45,7 +48,7 @@ class SandboxFileSystem:
                 raise SecurityError("Sembolik bağlantılar üzerinden dosya erişimi yasak.")
         try:
             resolved = current.resolve(strict=must_exist)
-        except FileNotFoundError as exc:
+        except (OSError, RuntimeError) as exc:       # not there, a file on the way, a name that is too long
             raise SecurityError("Dosya veya dizin bulunamadı.") from exc
         try:
             resolved.relative_to(self.root)
@@ -54,6 +57,10 @@ class SandboxFileSystem:
         if must_exist and not resolved.exists():
             raise SecurityError("Dosya veya dizin bulunamadı.")
         return resolved
+
+    def file_exists(self, name: str) -> bool:
+        self._require("filesystem.read")
+        return self._resolve(name).is_file()
 
     def read_text(self, name: str) -> str:
         self._require("filesystem.read")
@@ -113,6 +120,7 @@ class SandboxFileSystem:
     def list_directory(self, name: str = ".") -> list[str]:
         self._require("filesystem.list")
         if name in ("", "."):
+            self.root.mkdir(parents=True, exist_ok=True)  # 2.10.1: an empty, not yet created sandbox lists as empty
             path = self.root
         else:
             path = self._resolve(name, must_exist=True)

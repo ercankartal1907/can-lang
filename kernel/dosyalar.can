@@ -1,0 +1,305 @@
+# Dosya yöneticisi (0.115.0, karar 0056): "dosyalar" komutu. Çalışma dizinini tam ekran listeler; oklarla seçilir.
+# Enter: dizine girer / dosyayı editörde açar, F5: programı çalıştırır, Delete: siler (e ile onay), n: yeni dosya,
+# d: yeni dizin, ESC: çıkar. Düzenleme ve çalıştırma kabukta yapılır: dy_goster bir eylem kodu döndürür ve seçilen
+# dosyanın yolunu DY_YOL'a yazar.
+içe_aktar "dizinler.can"
+içe_aktar "klavye.can"
+
+let DY_GIRDI = 0x9C8000
+let DY_SAYI = 0x9C8FE0
+let DY_SECILI = 0x9C8FE4
+let DY_UST = 0x9C8FE8
+let DY_YOL_UZ = 0x9C8FF0
+let DY_YOL = 0x9C9000
+let DY_GIRDI_AD = 0x9C9100
+let DY_SATIR = 23
+let DY_UST_DIZIN = 9999
+let DY_RENK = 0x07
+let DY_SECILI_RENK = 0x70
+let DY_BASLIK_RENK = 0x1F
+
+fn dy_hucre(satir: tam, sutun: tam, c: tam, renk: tam)
+  if satir >= 0 and satir < SATIR and sutun >= 0 and sutun < SUTUN
+    bellek_yaz16(ekran_taban() + (satir * SUTUN + sutun) * 2, renk * 256 + bit_ve(c, 255))
+  end
+end
+
+fn dy_yaz(satir: tam, sutun: tam, s: metin, renk: tam): tam
+  değişken i = 0
+  while i < bayt_say(s)
+    dy_hucre(satir, sutun + i, bayt_al(s, i), renk)
+    i = i + 1
+  end
+  return sutun + i
+end
+
+fn dy_satir_doldur(satir: tam, renk: tam)
+  değişken u = 0
+  while u < SUTUN
+    dy_hucre(satir, u, 32, renk)
+    u = u + 1
+  end
+end
+
+# Çalışma dizinindeki adların başladığı konum (kökte 0, değilse "cwd/" sonrası).
+fn dy_ad_basi(): tam
+  değişken c = bellek_oku32(CWD_UZ)
+  if c > 0
+    return c + 1
+  end
+  return 0
+end
+
+# Kayıt bu dizinin doğrudan bir çocuğu mu? Adının uzunluğunu döndürür, değilse 0.
+fn dy_cocuk_uz(kayit: tam): tam
+  değişken c = bellek_oku32(CWD_UZ)
+  if bellek_oku32(kayit + 40) != 1
+    return 0
+  end
+  if c > 0 and not on_ek_mi(kayit, CWD, c)
+    return 0
+  end
+  değişken bas = dy_ad_basi()
+  değişken n = 0
+  while bellek_oku8(kayit + bas + n) != 0
+    if bellek_oku8(kayit + bas + n) == 47
+      return 0
+    end
+    n = n + 1
+  end
+  return n
+end
+
+# Girdi listesini kurar: önce "..", sonra dizinler, sonra dosyalar. Girdi: kayıt numarası (DY_UST_DIZIN "..").
+fn dy_topla()
+  değişken say = 0
+  if bellek_oku32(CWD_UZ) > 0
+    bellek_yaz32(DY_GIRDI, DY_UST_DIZIN)
+    say = 1
+  end
+  değişken tur = 1
+  while tur >= 0
+    değişken i = 0
+    while i < KAYIT_SAYISI
+      değişken kayit = dizin_kaydi(i)
+      if dy_cocuk_uz(kayit) > 0
+        değişken dizin_mi = 0
+        if bellek_oku32(kayit + 44) == 1
+          dizin_mi = 1
+        end
+        if dizin_mi == tur
+          bellek_yaz32(DY_GIRDI + say * 4, i)
+          say = say + 1
+        end
+      end
+      i = i + 1
+    end
+    tur = tur - 1
+  end
+  bellek_yaz32(DY_SAYI, say)
+  if bellek_oku32(DY_SECILI) >= say
+    bellek_yaz32(DY_SECILI, say - 1)
+  end
+  if bellek_oku32(DY_SECILI) < 0
+    bellek_yaz32(DY_SECILI, 0)
+  end
+end
+
+fn dy_durum(s: metin)
+  dy_satir_doldur(SATIR - 1, DY_SECILI_RENK)
+  dy_yaz(SATIR - 1, 1, s, DY_SECILI_RENK)
+end
+
+fn dy_ciz()
+  değişken say = bellek_oku32(DY_SAYI)
+  değişken sec = bellek_oku32(DY_SECILI)
+  değişken ust = bellek_oku32(DY_UST)
+  if sec < ust
+    ust = sec
+  end
+  if sec >= ust + DY_SATIR
+    ust = sec - DY_SATIR + 1
+  end
+  bellek_yaz32(DY_UST, ust)
+  dy_satir_doldur(0, DY_BASLIK_RENK)
+  değişken x = dy_yaz(0, 1, "CAN OS dosyalar   /", DY_BASLIK_RENK)
+  değişken c = bellek_oku32(CWD_UZ)
+  değişken k = 0
+  while k < c
+    dy_hucre(0, x + k, bellek_oku8(CWD + k), DY_BASLIK_RENK)
+    k = k + 1
+  end
+  dy_yaz(0, 62, metin_yap(fs_say()) + " / " + metin_yap(KAYIT_SAYISI) + " kayit", DY_BASLIK_RENK)
+  değişken r = 0
+  while r < DY_SATIR
+    değişken satir = r + 1
+    değişken g = ust + r
+    değişken renk = DY_RENK
+    if g == sec
+      renk = DY_SECILI_RENK
+    end
+    dy_satir_doldur(satir, renk)
+    if g < say
+      değişken no = bellek_oku32(DY_GIRDI + g * 4)
+      if no == DY_UST_DIZIN
+        dy_yaz(satir, 2, "..", renk)
+        dy_yaz(satir, 40, "ust dizin", renk)
+      değilse
+        değişken kayit = dizin_kaydi(no)
+        değişken bas = dy_ad_basi()
+        değişken n = dy_cocuk_uz(kayit)
+        değişken j = 0
+        while j < n
+          dy_hucre(satir, 2 + j, bellek_oku8(kayit + bas + j), renk)
+          j = j + 1
+        end
+        if bellek_oku32(kayit + 44) == 1
+          dy_hucre(satir, 2 + n, 47, renk)
+          dy_yaz(satir, 40, "dizin", renk)
+        değilse
+          dy_yaz(satir, 40, metin_yap(bellek_oku32(kayit + 36)) + " bayt", renk)
+        end
+      end
+    end
+    r = r + 1
+  end
+  if say == 0
+    dy_yaz(2, 2, "(bos dizin)  n: yeni dosya", DY_RENK)
+  end
+  dy_durum("Enter ac  F5 calistir  Del sil  n yeni dosya  d yeni dizin  ESC cik")
+  bellek_yaz32(IMLEC_SATIR, SATIR - 1)
+  bellek_yaz32(IMLEC_SUTUN, SUTUN - 1)
+  ekran_imlec_goster()
+end
+
+# Seçili girdinin tam yolunu DY_YOL'a yazar; uzunluğu döndürür ("..": 0).
+fn dy_secili_yol(): tam
+  değişken no = bellek_oku32(DY_GIRDI + bellek_oku32(DY_SECILI) * 4)
+  if bellek_oku32(DY_SAYI) == 0 or no == DY_UST_DIZIN
+    return 0
+  end
+  değişken kayit = dizin_kaydi(no)
+  değişken n = dy_ad_basi() + dy_cocuk_uz(kayit)
+  kopyala(kayit, DY_YOL, n)
+  bellek_yaz32(DY_YOL_UZ, n)
+  return n
+end
+
+# Durum satırında bir ad sorar (harf, rakam, . _ -); Enter ile biter, ESC ile 0 döner. Ad DY_GIRDI_AD'da.
+fn dy_ad_sor(soru: metin): tam
+  değişken n = 0
+  değişken surer = 1
+  while surer == 1
+    dy_durum(soru)
+    değişken x = 1 + bayt_say(soru)
+    değişken k = 0
+    while k < n
+      dy_hucre(SATIR - 1, x + k, bellek_oku8(DY_GIRDI_AD + k), DY_SECILI_RENK)
+      k = k + 1
+    end
+    bellek_yaz32(IMLEC_SATIR, SATIR - 1)
+    bellek_yaz32(IMLEC_SUTUN, x + n)
+    ekran_imlec_goster()
+    değişken t = klavye_tus_oku()
+    if t == 27
+      return 0
+    end
+    if t == 10
+      surer = 0
+    end
+    if t == 8 and n > 0
+      n = n - 1
+    end
+    if n < 24 and ((t >= 97 and t <= 122) or (t >= 65 and t <= 90) or (t >= 48 and t <= 57) or t == 46 or t == 95 or t == 45)
+      bellek_yaz8(DY_GIRDI_AD + n, t)
+      n = n + 1
+    end
+  end
+  return n
+end
+
+# Yöneticiyi gösterir. Dönüş: 0 çık, 1 DY_YOL'daki dosyayı düzenle, 2 çalıştır.
+fn dy_goster(): tam
+  while true
+    dy_topla()
+    dy_ciz()
+    değişken t = klavye_tus_oku()
+    değişken sec = bellek_oku32(DY_SECILI)
+    değişken say = bellek_oku32(DY_SAYI)
+    if t == 27
+      return 0
+    end
+    if t == TUS_YUKARI and sec > 0
+      bellek_yaz32(DY_SECILI, sec - 1)
+    end
+    if t == TUS_ASAGI and sec < say - 1
+      bellek_yaz32(DY_SECILI, sec + 1)
+    end
+    if t == TUS_BAS
+      bellek_yaz32(DY_SECILI, 0)
+    end
+    if t == TUS_SONA and say > 0
+      bellek_yaz32(DY_SECILI, say - 1)
+    end
+    if (t == 10 or t == TUS_F5) and say > 0
+      değişken no = bellek_oku32(DY_GIRDI + sec * 4)
+      if no == DY_UST_DIZIN
+        if t == 10
+          bellek_yaz8(DY_GIRDI_AD, 46)
+          bellek_yaz8(DY_GIRDI_AD + 1, 46)
+          dizine_gir(DY_GIRDI_AD, 2)
+          bellek_yaz32(DY_SECILI, 0)
+        end
+      değilse
+        değişken uz = dy_secili_yol()
+        if bellek_oku32(dizin_kaydi(no) + 44) == 1
+          if t == 10
+            bellek_yaz8(DY_GIRDI_AD, 47)
+            kopyala(DY_YOL, DY_GIRDI_AD + 1, uz)
+            dizine_gir(DY_GIRDI_AD, uz + 1)
+            bellek_yaz32(DY_SECILI, 0)
+          end
+        değilse
+          if t == 10
+            return 1
+          end
+          return 2
+        end
+      end
+    end
+    if t == TUS_SIL and say > 0
+      değişken uz2 = dy_secili_yol()
+      if uz2 > 0
+        dy_durum("silinsin mi? (e / h)")
+        if klavye_tus_oku() == 101
+          if fs_cocuk_var(DY_YOL, uz2)
+            dy_durum("dizin bos degil (bir tusa basin)")
+            klavye_tus_oku()
+          değilse
+            fs_sil(DY_YOL, uz2)
+          end
+        end
+      end
+    end
+    if t == 110 or t == 100
+      değişken soru = "yeni dosya adi: "
+      if t == 100
+        soru = "yeni dizin adi: "
+      end
+      değişken n = dy_ad_sor(soru)
+      if n > 0
+        değişken yu = yol_coz(DY_GIRDI_AD, n)
+        if yu > 0
+          if t == 100
+            dizin_yap(YOL, yu)
+          değilse
+            kopyala(YOL, DY_YOL, yu)
+            bellek_yaz32(DY_YOL_UZ, yu)
+            return 1
+          end
+        end
+      end
+    end
+  end
+  return 0
+end

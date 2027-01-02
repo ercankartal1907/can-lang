@@ -1,0 +1,8 @@
+ekle|is=Türkçe çalış|0Türkçe çalış
+ekle|is=Süt al|0Türkçe çalış|0Süt al
+ekle|is=Ödev|0Türkçe çalış|0Süt al|0Ödev
+satir|x=20&y=10|1Türkçe çalış|0Süt al|0Ödev
+satir|x=20&y=50|1Türkçe çalış|1Süt al|0Ödev
+satir|x=20&y=50|1Türkçe çalış|0Süt al|0Ödev
+temizle||0Süt al|0Ödev
+satir|x=409&y=12|0Ödev

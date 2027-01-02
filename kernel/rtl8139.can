@@ -1,0 +1,131 @@
+# CAN OS Realtek RTL8139 ağ kartı (2.13.0, karar 0116): eski ve sanal makinelerde yaygın 100 Mbit kart (QEMU: `-nic user,model=rtl8139`).
+# G/Ç portu üzerinden, yoklamalı, kesmesiz. ag.can NE2000, e1000, RTL8169'dan sonra buna bakar.
+# Gerçek donanımda denenmedi; yalnız Unicorn'da sahte bir RTL8139 ile sınandı (tests/test_rtl8139.py).
+içe_aktar "usb.can"
+
+let R8_DUR = 0x9A1830
+let R8_PORT = 0x9A1834
+let R8_TXI = 0x9A1838
+let R8_OFS = 0x9A183C
+let R8_RX = 0x19F8000
+let R8_GON = 0x19FB000
+
+fn r8_pci_bul(): tam
+  if pci_var() == 0
+    return 0
+  end
+  değişken bus = 0
+  while bus < 8
+    değişken ay = 0
+    while ay < 32
+      değişken v = pci_oku(bus, ay, 0, 0)
+      if v == 0x813910EC
+        return sola_kaydır(bus, 16) + sola_kaydır(ay, 8) + 1
+      end
+      ay = ay + 1
+    end
+    bus = bus + 1
+  end
+  return 0
+end
+
+# Kartı kurar, MAC'i mac_hedef'e yazar. 0: tamam, 1: kart yok ya da hata.
+fn r8_hazirla(mac_hedef: tam): tam
+  if bellek_oku32(R8_DUR) == 1
+    return 0
+  end
+  if bellek_oku32(R8_DUR) == 2
+    return 1
+  end
+  bellek_yaz32(R8_DUR, 2)
+  değişken bul = r8_pci_bul()
+  if bul == 0
+    return 1
+  end
+  değişken bus = sağa_kaydır(bul - 1, 16)
+  değişken ay = bit_ve(sağa_kaydır(bul - 1, 8), 255)
+  değişken g = bit_ve(pci_oku(bus, ay, 0, 0x10), 0xFFFC)
+  if g == 0
+    return 1
+  end
+  # G/Ç ve veri yolu ustası açılır (bit 0 ve 2)
+  pci_yaz(bus, ay, 0, 4, bit_veya(pci_oku(bus, ay, 0, 4), 5))
+  bellek_yaz32(R8_PORT, g)
+  port_yaz8(g + 0x52, 0)
+  port_yaz8(g + 0x37, 0x10)
+  değişken n = 0
+  while bit_ve(port_oku8(g + 0x37), 0x10) != 0 and n < 20000
+    usb_bekle(200)
+    n = n + 1
+  end
+  if bit_ve(port_oku8(g + 0x37), 0x10) != 0
+    return 1
+  end
+  değişken k = 0
+  while k < 6
+    bellek_yaz8(mac_hedef + k, port_oku8(g + k))
+    k = k + 1
+  end
+  port_yaz32(g + 0x30, R8_RX)
+  port_yaz16(g + 0x3C, 0)
+  port_yaz32(g + 0x44, 0x8F)
+  port_yaz8(g + 0x37, 0x0C)
+  bellek_yaz32(R8_TXI, 0)
+  bellek_yaz32(R8_OFS, 0)
+  bellek_yaz32(R8_DUR, 1)
+  return 0
+end
+
+fn r8_gonder(buf: tam, uz: tam)
+  değişken g = bellek_oku32(R8_PORT)
+  değişken i = bellek_oku32(R8_TXI)
+  değişken ad = R8_GON + i * 2048
+  değişken k = 0
+  while k < uz
+    bellek_yaz8(ad + k, bellek_oku8(buf + k))
+    k = k + 1
+  end
+  port_yaz32(g + 0x20 + i * 4, ad)
+  port_yaz32(g + 0x10 + i * 4, uz)
+  değişken b = 0
+  while bit_ve(port_oku32(g + 0x10 + i * 4), 0x2000) == 0 and b < 100000
+    b = b + 1
+  end
+  i = i + 1
+  if i == 4
+    i = 0
+  end
+  bellek_yaz32(R8_TXI, i)
+end
+
+fn r8_al(buf: tam): tam
+  değişken g = bellek_oku32(R8_PORT)
+  if bit_ve(port_oku8(g + 0x37), 1) != 0
+    return 0
+  end
+  değişken o = bellek_oku32(R8_OFS)
+  değişken d = R8_RX + o
+  değişken durum = bellek_oku8(d) + bellek_oku8(d + 1) * 256
+  değişken uz = bellek_oku8(d + 2) + bellek_oku8(d + 3) * 256
+  değişken sonuc = 0
+  if bit_ve(durum, 1) != 0 and uz > 4 and uz - 4 <= 1600
+    değişken k = 0
+    while k < uz - 4
+      bellek_yaz8(buf + k, bellek_oku8(d + 4 + k))
+      k = k + 1
+    end
+    sonuc = uz - 4
+  end
+  # sonraki paket 4 baytlık hizada; CAPR 16 eksiğiyle yazılır
+  değişken yeni = o + uz + 4
+  yeni = bit_ve(yeni + 3, 0xFFFFFFFC)
+  if yeni >= 8192
+    yeni = yeni - 8192
+  end
+  bellek_yaz32(R8_OFS, yeni)
+  port_yaz16(g + 0x38, bit_ve(yeni - 16, 0xFFFF))
+  if sonuc == 0
+    return 0
+  end
+  return sonuc
+end

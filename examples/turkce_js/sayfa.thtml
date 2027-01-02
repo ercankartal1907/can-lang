@@ -1,0 +1,15 @@
+<!DOCTYPE html>
+<sayfa dil="tr">
+<baş>
+  <sayfa_başlığı>Merhaba</sayfa_başlığı>
+  <biçim>
+    gövde { arka_plan: siyah; renk: beyaz; yazı_tipi: sans-serif; }
+    .kart { arka_plan: turuncu; iç_boşluk: 12px; yuvarlak_köşe: 8px; }
+  </biçim>
+</baş>
+<gövde>
+  <başlık1>Merhaba CAN</başlık1>
+  <kutu sınıf="kart"><paragraf kimlik="m">Düğmeye bas</paragraf></kutu>
+  <düğme tıklanınca="belge.kimliğe_göre('m').metin_içeriği = 'Tıklandı!'">Bas</düğme>
+</gövde>
+</sayfa>

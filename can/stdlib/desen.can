@@ -1,0 +1,157 @@
+# CAN standart kütüphanesi: basit desen eşleme (* ? \d \w, bul, hepsini bul, değiştir)
+# Kullanım: içe_aktar "std/desen.can"
+# Desen: `*` her şeyin sıfır ya da fazlası, `?` tek karakter, `\d` rakam, `\w` harf (Türkçe dahil), `\\` ters eğik çizgi, `\*` ve `\?` düz karakter.
+# Not: geri izleme her karakterde bir özyineleme düzeyi kullanır; çok uzun metinde (binlerce karakter) `*` ile dikkatli olun.
+
+# Karakter rakam mı: _desen_rakam_mi("5") -> doğru
+fn _desen_rakam_mi(c: metin): mantıksal
+    eğer uzunluk(c) == 0
+        döndür yanlış
+    son
+    döndür içerir("0123456789", c[0])
+son
+
+# Karakter (Türkçe dahil) harf mi: _desen_harf_mi("ş") -> doğru
+fn _desen_harf_mi(c: metin): mantıksal
+    eğer uzunluk(c) == 0
+        döndür yanlış
+    son
+    döndür içerir("abcçdefgğhıijklmnoöpqrsştuüvwxyzABCÇDEFGĞHIİJKLMNOÖPQRSŞTUÜVWXYZ", c[0])
+son
+
+# Desenin pi konumundaki öğesi ch karakteriyle eşleşir mi
+fn _desen_tek_esles(desen: metin, pi: tam, ch: metin): mantıksal
+    değişken p = desen[pi]
+    eğer p == "?"
+        döndür doğru
+    son
+    eğer p == "\\"
+        eğer (pi + 1) < uzunluk(desen)
+            değişken sonraki = desen[pi + 1]
+            eğer sonraki == "d"
+                döndür _desen_rakam_mi(ch)
+            son
+            eğer sonraki == "w"
+                döndür _desen_harf_mi(ch)
+            son
+            döndür sonraki == ch
+        son
+    son
+    döndür p == ch
+son
+
+# Desen öğesinin uzunluğu (`\d` gibi kaçışlar 2)
+fn _desen_adim(desen: metin, pi: tam): tam
+    eğer desen[pi] == "\\"
+        eğer (pi + 1) < uzunluk(desen)
+            döndür 2
+        son
+    son
+    döndür 1
+son
+
+# s[si:] desenin (pi'den itibaren) kalanıyla eşleşiyorsa bitiş indisini, yoksa -1 verir.
+# tam_mi doğruysa eşleşme metnin sonunda bitmek zorundadır (geri izleme buna göre dener).
+fn _desen_esles_bitis(s: metin, si: tam, desen: metin, pi: tam, tam_mi: mantıksal): tam
+    değişken sn = uzunluk(s)
+    değişken pn = uzunluk(desen)
+    eğer pi >= pn
+        eğer tam_mi
+            eğer si != sn
+                döndür -1
+            son
+        son
+        döndür si
+    son
+    eğer desen[pi] == "*"
+        değişken sonraki_pi = pi + 1
+        iken sonraki_pi < pn
+            eğer desen[sonraki_pi] == "*"
+                sonraki_pi = sonraki_pi + 1
+            değilse
+                kır
+            son
+        son
+        eğer sonraki_pi >= pn
+            eğer tam_mi
+                döndür sn
+            son
+            döndür sn
+        son
+        değişken deneme = si
+        iken deneme <= sn
+            değişken bitis = _desen_esles_bitis(s, deneme, desen, sonraki_pi, tam_mi)
+            eğer bitis != -1
+                döndür bitis
+            son
+            deneme = deneme + 1
+        son
+        döndür -1
+    son
+    eğer si >= sn
+        döndür -1
+    son
+    eğer _desen_tek_esles(desen, pi, s[si])
+        döndür _desen_esles_bitis(s, si + 1, desen, pi + _desen_adim(desen, pi), tam_mi)
+    son
+    döndür -1
+son
+
+# Tüm metin desenle baştan sona eşleşir mi: desen_eslesir_mi("CAN123", "\\w*\\d\\d\\d") -> doğru
+fn desen_eslesir_mi(s: metin, desen: metin): mantıksal
+    döndür _desen_esles_bitis(s, 0, desen, 0, doğru) == uzunluk(s)
+son
+
+# Metinde desenle eşleşen ilk başlangıç indisi; yoksa -1: desen_bul("kod: 42", "\\d\\d") -> 5
+fn desen_bul(s: metin, desen: metin): tam
+    değişken sn = uzunluk(s)
+    değişken i = 0
+    iken i <= sn
+        eğer _desen_esles_bitis(s, i, desen, 0, yanlış) != -1
+            döndür i
+        son
+        i = i + 1
+    son
+    döndür -1
+son
+
+# Desenle eşleşen tüm (boş olmayan, çakışmayan) parçalar: desen_hepsini_bul("a1 b2 c3", "\\w\\d") -> ["a1", "b2", "c3"]
+fn desen_hepsini_bul(s: metin, desen: metin): liste[metin]
+    değişken sn = uzunluk(s)
+    değişken sonuc: liste[metin] = liste_yap(0, "")
+    değişken i = 0
+    iken i < sn
+        değişken bitis = _desen_esles_bitis(s, i, desen, 0, yanlış)
+        eğer bitis > i
+            değişken parca = ""
+            değişken k = i
+            iken k < bitis
+                parca = parca + s[k]
+                k = k + 1
+            son
+            sonuc = liste_ekle(sonuc, parca)
+            i = bitis
+        değilse
+            i = i + 1
+        son
+    son
+    döndür sonuc
+son
+
+# Eşleşen her bölümü yeni metinle değiştirir: desen_degistir("tel: 123-456", "\\d", "#") -> "tel: ###-###"
+fn desen_degistir(s: metin, desen: metin, yeni: metin): metin
+    değişken sn = uzunluk(s)
+    değişken sonuc = ""
+    değişken i = 0
+    iken i < sn
+        değişken bitis = _desen_esles_bitis(s, i, desen, 0, yanlış)
+        eğer bitis > i
+            sonuc = sonuc + yeni
+            i = bitis
+        değilse
+            sonuc = sonuc + s[i]
+            i = i + 1
+        son
+    son
+    döndür sonuc
+son

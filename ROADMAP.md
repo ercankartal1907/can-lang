@@ -226,7 +226,169 @@
 ## 0.75.0 — done
 - Done: letter grade example (not_derecesi)
 
-## 0.76.0 — next
-- Next language or example step (decision record first when the language changes)
+## 0.76.0 — done
+- Done: multiplication table example (carpim_tablosu)
+
+## 0.77.0 — done
+- Done: records (`kayıt`), decision 0019. Declaration, constructor, `.` field read, `p.x = v` with value semantics, equality, printing; IR `struct` type with `record_make/get/set`; bytecode `MKREC/RGET/RSET`. Lists of records and records in imports are not decided yet.
+- Done: unary minus on a non-number is an error in the interpreter (crash found by deep fuzzing)
+
+## Toward a systems and AI language (planned order, each step starts with a decision record)
+- 0.78.0 — done (see below)
+- 0.79.0 — done (see below)
+- 0.80.0 — done (see below)
+- 0.81.0 — done (see below)
+- 0.82.0 — done (see below)
+- 0.83.0 — done (see below)
+- 0.84.0 — done (see below)
+- 0.85.0 — done (see below)
+- 0.86.0 — done (see below)
+- 0.87.0 — done (see below)
+- 0.88.0 — done (see below)
+- later — memory model and ABI, HAL for devices, concurrency, network capability, then a tensor type and numeric kernels for AI work
+
+## 0.78.0 — done
+- Done: result values `sonuç[T]` (decision 0020): `tamam`, `hata`, `başarılı`, `değer`, `hata_metni`, `tam_dene`, `ondalık_dene`; IR `result` type and seven operations; bytecode `MKOK/MKERR/ISOK/RVAL/RERR/TRY`. Result versions of file and input calls come later.
+
+## 0.79.0 — done
+- Done: fixed-width integers `u8 u16 u32 i8 i16 i32` (decision 0021), bytes as `liste[u8]`, checked `u8(x)` conversion, bit functions; IR `int_cast` and six bit operations; bytecode `ICAST/BIT`. Wrapping arithmetic, `u64`, bit operators and byte literals are not decided.
+
+## 0.80.0 — done
+- Done: lists of records and nested lists (decision 0022); record fields of those types; IR array elements may be array or struct. Nested assignment (`l[i][j] = v`) is not decided.
+
+## 0.81.0 — done
+- Done: maps `sözlük[K, V]` (decision 0023): literal `{k: v}`, `d[k]`, `d[k] = v`, `anahtar_var`, `anahtarlar`, `değerler`, `anahtar_sil`; IR `map` type and seven operations; bytecode `MKMAP/MGET/MSET/MHAS/MKEYS/MVALS/MDEL`. `for k in d`, float/bool/record keys and nested assignment are not decided.
+
+## 0.82.0 — done
+- Done: records and constants in imported files, private `_` names (decision 0024). Qualified names and selective imports are not decided.
+
+## 0.83.0 — done
+- Done: WebAssembly back end (decision 0025): `--engine wasm` compiles the numeric subset of CAN IR (tam, ondalık, mantıksal, fixed-width ints, control flow, calls, `yazdır`) to a hand-encoded `.wasm` run under node; same output and trap messages as the VM, checked by differential tests. Text, lists, records, maps, results and other syscalls are refused.
+
+## 0.84.0 — done
+- Done: linear memory model (decision 0026): lists of scalars as pointers, bump allocator capped at 256 MiB, copy-on-write `list_set`, index traps with the index, host-side list printing. Equality, empty lists and nested lists are refused.
+
+## 0.85.0 — done
+- Done: text in WASM (decision 0027): UTF-8 in linear memory, literals in a data segment, concatenation, `uzunluk`, comparisons, printing. Text functions and text in lists are refused.
+
+## 0.86.0 — done
+- Done: records in WASM (decision 0028), lists of text/records/nested lists, general value printer with a type table. Equality of lists/records still refused.
+
+## 0.87.0 — done
+- Done: freeing memory in WASM (decision 0029): reference counts in an 8-byte header, power-of-two size classes with free lists, ownership per SSA value with liveness analysis, a tree freed at once. The 0026 copy loop now runs; live data past 256 MiB still stops. Arenas and moving into containers on last use are not decided.
+
+## 0.88.0 — done
+- Done: maps and results in WASM (decision 0030): insertion-ordered map with 16-byte entries and linear lookup, result as tag plus payload, host-side parsing for `tam_dene`/`ondalık_dene`, reference counts for both. Fixed a parser bug with a nested `eğer` before an outer `değilse`.
+
+## 0.89.0 — done
+- Done: text functions in WASM (decision 0031): search, `kırp` and `metin[i]` inside the module; case change, number formatting and text parsing on the node host (case tables from the compiling Python); `metin_yap` of numbers, bool and text. Fixed the 64 KiB literal limit and two compiler bugs on text. `metin_yap` of lists, records, maps and results is still refused.
+
+## 0.90.0 — done
+- Done: equality of lists, records, maps and results, and `metin_yap` of containers in WASM (decision 0032), through two host functions that read the print type table. Closures, empty lists and non-print system calls in WASM are not done (they need IR or calling-convention changes).
+
+## 0.91.0 — done
+- Done: native x86 (32-bit) back end (decision 0033): integers, booleans, fixed-width integers, text, functions, loops; `--engine native` runs a hosted Linux program, checked against the VM.
+
+## 0.92.0 — done
+- Done: raw memory and I/O ports behind `hardware.memory` / `hardware.port`, byte-level text helpers, a simulated machine for the VM, hex and binary literals (decision 0034). Ports on real hardware come with 0.93.0.
+
+## 0.93.0 — done
+- Done: freestanding `bare` platform, boot sector, v86 harness, `can build` / `can emulate`, 64-bit shifts, literal constants for functions, first kernel in CAN (serial + VGA drivers, memory test) booted in v86 (decision 0035). Not tried on QEMU or real hardware.
+
+## 0.94.0 — done
+- Done: polling keyboard driver and console with line input (decision 0036), booted in v86 with typed input.
+
+## 0.95.0 — done
+- Done: shell with ten commands (decision 0037).
+
+## 0.96.0 — done
+- Done: kernel allocator and shell commands (decision 0038).
+
+## 0.97.0 — done
+- Done: RAM file system and shell commands (decision 0039). The plan for the first OS is complete: boot, drivers, keyboard, shell, allocator, file system.
+
+## 0.98.0 — done
+- Done: ATA disk driver and persistent file system (decision 0040), checked across two v86 boots.
+
+## 0.123.0 — done
+2048 example `ornek/2048` (decision 0064).
+
+## 0.122.0 — done
+Minesweeper example `ornek/mayin` (decision 0063). Next: more tools for writing programs inside the OS.
+
+## 0.121.0 — done
+Memory game example `ornek/hafiza` (decision 0062). Next: more tools for writing programs inside the OS.
+
+## 0.120.0 — done
+Tic-tac-toe example `ornek/xo` (decision 0061). Next: more tools for writing programs inside the OS.
+
+## 0.119.0 — done
+Language guide command `dil` (decision 0060). Next: more tools for writing programs inside the OS.
+
+## 0.118.0 — done
+Brick game example `ornek/tugla` (decision 0059). Next: more apps and tools for writing programs inside the OS.
+
+## 0.117.0 — done
+Libraries with `kullan` (decision 0058). Next: more apps and games.
+
+## 0.116.0 — done
+Standard library for the in-OS language (decision 0057). Next: libraries shared between programs; more apps.
+
+## 0.115.0 — done
+File manager `dosyalar` (decision 0056). Next: more apps; rename in the manager.
+
+## 0.114.0 — done
+PC speaker for programs (decision 0055). Next: more apps.
+
+## 0.113.0 — done
+Mouse and back buffer for programs (decision 0054). Next: sound (PC speaker); more apps.
+
+## 0.112.0 — done
+Graphics from programs inside the OS (decision 0053). Next: a back buffer for flicker-free animation; mouse for programs.
+
+## 0.111.0 — done
+Dictionaries in the in-OS language (decision 0052). Next: the desktop running in-OS programs; a text-mode window manager.
+
+## 0.110.0 — done
+Disk loaded at boot, `baslat` start-up program (decision 0051). Next: dictionaries in the in-OS language, the desktop running in-OS programs.
+
+## 0.109.0 — done
+File tools and the real-time clock (decision 0050). Next: running in-OS programs from the graphical desktop.
+
+## 0.108.0 — done
+ESC stops a program, command history (decision 0049). Next: running in-OS programs from the graphical desktop, rename/copy commands.
+
+## 0.107.0 — done
+Screen/keys/sleep built-ins and example apps including a snake game (decision 0048). Next: stopping a running program with a key, launching programs from the desktop.
+
+## 0.106.0 — done
+for loops, break/continue, files from programs (decision 0047). Next: more apps written in the in-OS language, a snake game, programs started from the desktop.
+
+## 0.105.0 — done
+Functions, arrays and text in the in-OS language (decision 0046). Next: `for` loops, files from programs, more apps.
+
+## 0.104.0 — done
+Full-screen editor and calculator (decision 0045). Next: functions, arrays and text values in the in-OS language.
+
+## 0.103.0 — done
+Directories (decision 0044). Next: editor, calculator, more apps.
+
+## 0.102.0 — done
+Program editing and running inside the OS (decision 0043). Next: directories, editor/calculator apps.
+
+## 0.101.0 — done
+Interrupts, timer, preemptive multitasking (decision 0042). Next: 0.102.0 write and run CAN programs inside the OS.
+
+## 0.100.0 — done
+- Done: graphics mode, mouse, desktop with draggable windows (decision 0041).
+
+## 0.101.0 — next
+- Interrupts and a timer, then multitasking (a scheduler with several tasks), loading separate CAN programs from the file system, directories, an editor and a calculator.
+
+## After 0.98.0 — candidates
+- Interrupts and a timer; loading and running programs; a power-loss safe save (two slots); native support for lists/records/maps so kernel code can use them; a real QEMU or hardware boot check; a 64-bit kernel.
 - Keep the Windows CI green on every push
 
+## 1.0.0 — done (CAN OS)
+- CAN OS 1.0: shell, allocator, RAM file system with disk save/load, full-screen editor, file manager, in-OS language (functions, arrays, dictionaries, graphics, mouse, sound, libraries), 13 example programs, `sinama` self-test, Turkish guide (`docs/CAN_OS_KILAVUZ.md`).
+- After 1.0: boot check on real hardware, a protected-memory multitasking model, TCP/UDP/DHCP (ping works since 1.6.0), a 64-bit kernel, a real file system on disk instead of save/load.

@@ -1,0 +1,89 @@
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/oyun.can"
+içe_aktar "std/kelime_oyunu.can"
+
+# Örnek olay("tus","tus=ç","") ç harfini dener.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let kelime = ["çınar","gökkuşağı","sincap","denizaltı","kütüphane","papatya","şemsiye","yıldız","kaplumbağa","bilgisayar","öğretmen","zeytin"]
+    let ipucu = ["Ağaç","Gökyüzü","Kemirgen","Taşıt","Kitap","Çiçek","Yağmur","Gökyüzü","Sürüngen","Teknoloji","Meslek","Meyve"]
+    let n = oyun_sayi(durum,"n",0)
+    let bil = oyun_al(durum,"bil")
+    let hata1 = oyun_sayi(durum,"hata",0)
+    let b = oyun_sayi(durum,"bitti",0)
+    eğer ad == "yeniden"
+        n = (n + 1) % uzunluk(kelime)
+        bil = ""
+        hata1 = 0
+        b = 0
+    son
+    let s = kelime[n]
+    let abc = "abcçdefgğhıijklmnoöprsştuüvyz"
+    let harf = ""
+    eğer ad == "tus"
+        harf = kelime_taslar(girdi_al(degerler,"tus"))
+    son
+    eğer ad == "alan"
+        let x = tam_sayı(girdi_al(degerler,"x"))
+        let y = tam_sayı(girdi_al(degerler,"y"))
+        eğer x >= 0 ve x < 420 ve y >= 230 ve y < 356
+            let j = tam_sayı(ondalık_sayı(x) / 42.0) + 10 * tam_sayı(ondalık_sayı(y - 230) / 42.0)
+            eğer j < uzunluk(abc)
+                harf = abc[j]
+            son
+        son
+    son
+    eğer b == 0 ve uzunluk(harf) == 1 ve içerir(abc,harf) ve değil içerir(bil,harf)
+        bil = bil + harf
+        eğer değil içerir(s,harf)
+            hata1 = hata1 + 1
+        son
+    son
+    let maske = kelime_maske(s,bil)
+    let p = (uzunluk(s) - harf_say(maske,"_")) * 10
+    let mesaj = "İpucu   " + ipucu[n] + "    •    Kalan hak " + metin_yap(6 - hata1)
+    eğer hata1 == 6
+        b = 2
+        mesaj = "Hakların bitti. Yanıt   " + s
+    son
+    eğer maske == s
+        b = 1
+        mesaj = "Bildin! Yeni kelime için Yeniden."
+        p = p + (6 - hata1) * 5
+    son
+    let c = cizim_zemin(420,360,"#14223b")
+    c = c + cizim_dikdortgen(35,25,6,160,"#8799b2") + cizim_dikdortgen(16,185,116,6,"#8799b2") + cizim_dikdortgen(35,25,90,6,"#8799b2") + cizim_cizgi(122,30,122,49,"#ffffff")
+    eğer hata1 > 0
+        c = c + cizim_daire(122,64,15,"#ffbf69")
+    son
+    eğer hata1 > 1
+        c = c + cizim_dikdortgen(120,79,5,51,"#ffbf69")
+    son
+    her i içinde [0,1,2,3]
+        eğer hata1 > i + 2
+            let v = 90 + sağa_kaydır(i,1) * 39
+            c = c + cizim_cizgi(122,v,98 + 48 * (i % 2),v + 26,"#ffbf69")
+        son
+    son
+    c = c + cizim_yazi(180,78,"Kelime","#82d6fc") + cizim_yazi(180,110,birlestir(harfleri(maske)," "),"#ffffff")
+    c = c + cizim_yazi(12,205,"Bir harfe tıkla veya klavyeyi kullan.","#a7c1df")
+    let k = 0
+    iken k < uzunluk(abc)
+        let u = k % 10 * 42
+        let v1 = 230 + tam_sayı(ondalık_sayı(k) / 10.0) * 42
+        let ton = "#334d72"
+        eğer içerir(bil,abc[k])
+            ton = "#9a4159"
+            eğer içerir(s,abc[k])
+                ton = "#147861"
+            son
+        son
+        c = c + cizim_dikdortgen(u + 2,v1 + 2,38,38,ton) + cizim_yazi(u + 16,v1 + 12,abc[k],"#ffffff")
+        k = k + 1
+    son
+    let d = "puan=" + metin_yap(p) + ";bitti=" + metin_yap(b) + ";hata=" + metin_yap(hata1) + ";n=" + metin_yap(n) + ";bil=" + bil
+    let w = pencere_baslik("Adam asmaca   •   Puan " + metin_yap(p)) + pencere_yazi(mesaj) + pencere_tuval("alan",420,360,c)
+    döndür w + pencere_dugme("yeniden","Yeniden") + pencere_klavye() + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

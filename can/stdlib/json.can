@@ -1,0 +1,348 @@
+# CAN standart kütüphanesi: JSON yazma ve okuma (basit)
+# Kullanım: içe_aktar "std/json.can"
+#   json_nesne(["ad", "yas"], [json_metin("Can"), "15"])   ->  {"ad":"Can","yas":15}
+#   json_deger("{\"ad\":\"Can\"}", "ad")                    ->  Can
+içe_aktar "std/metin.can"
+
+# metni JSON metin sabiti yapar (tırnak ve kaçışlarla)
+fn json_metin(s: metin): metin
+    let r: metin = "\""
+    let i: tam = 0
+    iken i < uzunluk(s)
+        let c: metin = s[i]
+        eğer c == "\""
+            r = r + "\\\""
+        değilse
+            eğer c == "\\"
+                r = r + "\\\\"
+            değilse
+                eğer c == "\n"
+                    r = r + "\\n"
+                değilse
+                    eğer c == "\t"
+                        r = r + "\\t"
+                    değilse
+                        r = r + c
+                    son
+                son
+            son
+        son
+        i = i + 1
+    son
+    döndür r + "\""
+son
+
+fn json_mantiksal(b: mantıksal): metin
+    eğer b
+        döndür "true"
+    son
+    döndür "false"
+son
+
+# değerler zaten JSON metni olmalı (json_metin(...), "15", json_liste(...) ...)
+fn json_liste(degerler: liste[metin]): metin
+    döndür "[" + birlestir(degerler, ",") + "]"
+son
+
+fn json_nesne(anahtarlar: liste[metin], degerler: liste[metin]): metin
+    let parcalar: liste[metin] = liste_yap(0, "")
+    let i: tam = 0
+    iken i < uzunluk(anahtarlar)
+        eğer i < uzunluk(degerler)
+            parcalar = liste_ekle(parcalar, json_metin(anahtarlar[i]) + ":" + degerler[i])
+        son
+        i = i + 1
+    son
+    döndür "{" + birlestir(parcalar, ",") + "}"
+son
+
+fn _bosluk_atla(js: metin, i: tam): tam
+    let j: tam = i
+    iken j < uzunluk(js)
+        eğer js[j] == " " veya js[j] == "\n" veya js[j] == "\t" veya js[j] == "\r"
+            j = j + 1
+        değilse
+            döndür j
+        son
+    son
+    döndür j
+son
+
+# i konumunda başlayan metin sabitinin bittiği yerden sonraki konum
+fn _metin_sonu(js: metin, i: tam): tam
+    let j: tam = i + 1
+    iken j < uzunluk(js)
+        eğer js[j] == "\\"
+            j = j + 2
+        değilse
+            eğer js[j] == "\""
+                döndür j + 1
+            son
+            j = j + 1
+        son
+    son
+    döndür j
+son
+
+# i konumundaki değerin (metin, sayı, nesne, dizi, true/false/null) bittiği yerden sonraki konum
+fn _deger_sonu(js: metin, i: tam): tam
+    eğer i >= uzunluk(js)
+        döndür i
+    son
+    let c: metin = js[i]
+    eğer c == "\""
+        döndür _metin_sonu(js, i)
+    son
+    eğer c == "{" veya c == "["
+        let derin: tam = 0
+        let j: tam = i
+        iken j < uzunluk(js)
+            let d: metin = js[j]
+            eğer d == "\""
+                j = _metin_sonu(js, j)
+            değilse
+                eğer d == "{" veya d == "["
+                    derin = derin + 1
+                son
+                eğer d == "}" veya d == "]"
+                    derin = derin - 1
+                    eğer derin == 0
+                        döndür j + 1
+                    son
+                son
+                j = j + 1
+            son
+        son
+        döndür j
+    son
+    let j: tam = i
+    iken j < uzunluk(js)
+        let d: metin = js[j]
+        eğer d == "," veya d == "}" veya d == "]" veya d == " " veya d == "\n"
+            döndür j
+        son
+        j = j + 1
+    son
+    döndür j
+son
+
+# 4 onaltılık basamaktan sayı (ham[i..i+3]); geçersizse -1
+fn _json_u4(ham: metin, i: tam): tam
+    eğer i + 4 > uzunluk(ham)
+        döndür 0 - 1
+    son
+    let tablo: metin = "0123456789abcdef"
+    let v: tam = 0
+    let j: tam = 0
+    iken j < 4
+        let d: tam = 0 - 1
+        let k: tam = 0
+        iken k < 16
+            eğer tablo[k] == küçük_harf(ham[i + j])
+                d = k
+            son
+            k = k + 1
+        son
+        eğer d < 0
+            döndür 0 - 1
+        son
+        v = v * 16 + d
+        j = j + 1
+    son
+    döndür v
+son
+
+# Eski ASCII kapsamına Türkçe harfleri ekle. Diğer kodlar için '?' korunur.
+fn _json_ascii(kod: tam): metin
+    eğer kod == 10
+        döndür "\n"
+    son
+    eğer kod == 13
+        döndür "\r"
+    son
+    eğer kod == 9
+        döndür "\t"
+    son
+    eğer kod > 126
+        let kodlar = [199,231,286,287,304,305,214,246,350,351,220,252,194,226,206,238,219,251]
+        let harfler = "ÇçĞğİıÖöŞşÜüÂâÎîÛû"
+        let j = 0
+        iken j < uzunluk(kodlar)
+            eğer kod == kodlar[j]
+                döndür harfler[j]
+            son
+            j = j + 1
+        son
+    son
+    eğer kod < 32 or kod > 126
+        döndür "?"
+    son
+    let tablo: metin = " !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+    döndür tablo[kod - 32]
+son
+
+# ASCII ve Türkçe Unicode kaçışlarını çözer; metin değilse olduğu gibi döner.
+fn json_coz_metin(ham: metin): metin
+    eğer uzunluk(ham) < 2
+        döndür ham
+    son
+    eğer ham[0] != "\""
+        döndür ham
+    son
+    let r: metin = ""
+    let i: tam = 1
+    iken i < uzunluk(ham) - 1
+        let c: metin = ham[i]
+        eğer c == "\\"
+            i = i + 1
+            let k: metin = ham[i]
+            eğer k == "n"
+                r = r + "\n"
+            değilse
+                eğer k == "t"
+                    r = r + "\t"
+                değilse
+                    eğer k == "r"
+                        r = r + "\r"
+                    değilse
+                        eğer k == "b"
+                            r = r + "\b"
+                        değilse
+                            eğer k == "f"
+                                r = r + "\f"
+                            değilse
+                                eğer k == "u"
+                                    let kod: tam = _json_u4(ham, i + 1)
+                                    eğer kod < 0
+                                        r = r + k
+                                    değilse
+                                        i = i + 4
+                                        r = r + _json_ascii(kod)
+                                    son
+                                değilse
+                                    r = r + k
+                                son
+                            son
+                        son
+                    son
+                son
+            son
+        değilse
+            r = r + c
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# nesnede anahtarın ham değeri (metinse tırnaklı); yoksa ""
+fn json_ham(js: metin, anahtar: metin): metin
+    let i: tam = _bosluk_atla(js, 0)
+    eğer i >= uzunluk(js)
+        döndür ""
+    son
+    eğer js[i] != "{"
+        döndür ""
+    son
+    i = _bosluk_atla(js, i + 1)
+    iken i < uzunluk(js)
+        eğer js[i] != "\""
+            döndür ""
+        son
+        let son_k: tam = _metin_sonu(js, i)
+        let ad: metin = json_coz_metin(kes(js, i, son_k))
+        i = _bosluk_atla(js, son_k)
+        eğer i >= uzunluk(js)
+            döndür ""
+        son
+        i = _bosluk_atla(js, i + 1)
+        let bitis: tam = _deger_sonu(js, i)
+        eğer ad == anahtar
+            döndür kes(js, i, bitis)
+        son
+        i = _bosluk_atla(js, bitis)
+        eğer i < uzunluk(js)
+            eğer js[i] == ","
+                i = _bosluk_atla(js, i + 1)
+            değilse
+                döndür ""
+            son
+        son
+    son
+    döndür ""
+son
+
+# nesnede anahtarın değeri; metinse tırnaksız ve çözülmüş. yoksa ""
+fn json_deger(js: metin, anahtar: metin): metin
+    döndür json_coz_metin(json_ham(js, anahtar))
+son
+
+# dizinin i. elemanının ham değeri (0'dan); yoksa ""
+fn json_dizi_ham(js: metin, sira: tam): metin
+    let i: tam = _bosluk_atla(js, 0)
+    eğer i >= uzunluk(js)
+        döndür ""
+    son
+    eğer js[i] != "["
+        döndür ""
+    son
+    i = _bosluk_atla(js, i + 1)
+    let n: tam = 0
+    iken i < uzunluk(js)
+        eğer js[i] == "]"
+            döndür ""
+        son
+        let bitis: tam = _deger_sonu(js, i)
+        eğer n == sira
+            döndür kes(js, i, bitis)
+        son
+        n = n + 1
+        i = _bosluk_atla(js, bitis)
+        eğer i < uzunluk(js)
+            eğer js[i] == ","
+                i = _bosluk_atla(js, i + 1)
+            değilse
+                döndür ""
+            son
+        son
+    son
+    döndür ""
+son
+
+fn json_dizi_deger(js: metin, sira: tam): metin
+    döndür json_coz_metin(json_dizi_ham(js, sira))
+son
+
+fn json_dizi_uzunluk(js: metin): tam
+    let n: tam = 0
+    iken uzunluk(json_dizi_ham(js, n)) > 0
+        n = n + 1
+    son
+    döndür n
+son
+
+# 2.10.1: kolay okuma işlevleri
+fn json_var_mi(js: metin, anahtar: metin): mantıksal
+    döndür uzunluk(json_ham(js, anahtar)) > 0
+son
+
+# sayı alanı (tam); alan yoksa ya da sayı değilse varsayılan döner
+fn json_sayi(js: metin, anahtar: metin, varsayilan: tam): tam
+    let s = tam_dene(json_ham(js, anahtar))
+    eğer başarılı(s)
+        döndür değer(s)
+    son
+    döndür varsayilan
+son
+
+fn json_ondalik(js: metin, anahtar: metin, varsayilan: ondalık): ondalık
+    let s = ondalık_dene(json_ham(js, anahtar))
+    eğer başarılı(s)
+        döndür değer(s)
+    son
+    döndür varsayilan
+son
+
+fn json_mantiksal_oku(js: metin, anahtar: metin): mantıksal
+    döndür json_ham(js, anahtar) == "true"
+son

@@ -1,0 +1,124 @@
+# Çekirdek bellek ayırıcısı: ilk uyan, bölen ve birleştiren, ham bellekte bir blok zinciri.
+# Her bloğun 8 baytlık başlığı var: [boyut (u32, yük baytı, 8'in katı)] [durum (u32)]. Yük başlığın hemen ardından gelir.
+# Durum değerleri kasıtlı olarak sıradan veriye benzemez; bozuk ya da çift birakma bu sayede yakalanır.
+let YIGIN_BASI = 0xA00000
+let YIGIN_SONU = 0x1000000
+let BASLIK = 8
+let KULLANIMDA = 0xA110C8ED
+let BOS = 0xF2EEF2EE
+let EN_KUCUK_YUK = 8
+
+fn yigin_hazirla()
+  bellek_yaz32(YIGIN_BASI, YIGIN_SONU - YIGIN_BASI - BASLIK)
+  bellek_yaz32(YIGIN_BASI + 4, BOS)
+end
+
+# n bayt ayırır, yükün adresini döndürür; yer yoksa ya da n geçersizse 0.
+fn ayir(n: tam): tam
+  if n <= 0 or n > YIGIN_SONU - YIGIN_BASI
+    return 0
+  end
+  değişken istek = bit_ve(n + 7, 0xFFFFFFF8)
+  değişken blok = YIGIN_BASI
+  while blok < YIGIN_SONU
+    değişken boyut = bellek_oku32(blok)
+    if bellek_oku32(blok + 4) == BOS and boyut >= istek
+      if boyut - istek >= BASLIK + EN_KUCUK_YUK
+        değişken kalan = blok + BASLIK + istek
+        bellek_yaz32(kalan, boyut - istek - BASLIK)
+        bellek_yaz32(kalan + 4, BOS)
+        bellek_yaz32(blok, istek)
+      end
+      bellek_yaz32(blok + 4, KULLANIMDA)
+      return blok + BASLIK
+    end
+    blok = blok + BASLIK + boyut
+  end
+  return 0
+end
+
+# Komşu boş blokları birleştirir.
+fn yigin_birlestir()
+  değişken blok = YIGIN_BASI
+  while blok < YIGIN_SONU
+    değişken sonraki = blok + BASLIK + bellek_oku32(blok)
+    if bellek_oku32(blok + 4) == BOS and sonraki < YIGIN_SONU and bellek_oku32(sonraki + 4) == BOS
+      bellek_yaz32(blok, bellek_oku32(blok) + BASLIK + bellek_oku32(sonraki))
+    değilse
+      blok = sonraki
+    end
+  end
+end
+
+# Bırakır. 0: tamam, 1: bu bir yük adresi değil, 2: zaten boş.
+fn birak(adres: tam): tam
+  if adres < YIGIN_BASI + BASLIK or adres >= YIGIN_SONU or bit_ve(adres, 7) != 0
+    return 1
+  end
+  değişken durum = bellek_oku32(adres - 4)
+  if durum == BOS
+    return 2
+  end
+  if durum != KULLANIMDA
+    return 1
+  end
+  bellek_yaz32(adres - 4, BOS)
+  yigin_birlestir()
+  return 0
+end
+
+# Zinciri baştan sona gezer. 0: tutarlı; aksi halde bozuk bloğun adresi.
+fn yigin_dogrula(): tam
+  değişken blok = YIGIN_BASI
+  while blok < YIGIN_SONU
+    değişken boyut = bellek_oku32(blok)
+    değişken durum = bellek_oku32(blok + 4)
+    if (durum != BOS and durum != KULLANIMDA) or bit_ve(boyut, 7) != 0 or blok + BASLIK + boyut > YIGIN_SONU
+      return blok
+    end
+    blok = blok + BASLIK + boyut
+  end
+  if blok != YIGIN_SONU
+    return blok
+  end
+  return 0
+end
+
+# Sayıları 0x6A0.. adreslerine yazar: kullanılan yük, boş yük, en büyük boş blok, blok sayısı.
+fn yigin_durumu()
+  değişken kullanilan = 0
+  değişken bos = 0
+  değişken enbuyuk = 0
+  değişken sayi = 0
+  değişken blok = YIGIN_BASI
+  while blok < YIGIN_SONU
+    değişken boyut = bellek_oku32(blok)
+    if bellek_oku32(blok + 4) == BOS
+      bos = bos + boyut
+      if boyut > enbuyuk
+        enbuyuk = boyut
+      end
+    değilse
+      kullanilan = kullanilan + boyut
+    end
+    sayi = sayi + 1
+    blok = blok + BASLIK + boyut
+  end
+  bellek_yaz32(0x6A0, kullanilan)
+  bellek_yaz32(0x6A4, bos)
+  bellek_yaz32(0x6A8, enbuyuk)
+  bellek_yaz32(0x6AC, sayi)
+end
+
+# adres, KULLANIMDA bir bloğun yükünün içinde mi? (1/0)
+fn yuk_icinde(adres: tam): tam
+  değişken blok = YIGIN_BASI
+  while blok < YIGIN_SONU
+    değişken boyut = bellek_oku32(blok)
+    if bellek_oku32(blok + 4) == KULLANIMDA and adres >= blok + BASLIK and adres < blok + BASLIK + boyut
+      return 1
+    end
+    blok = blok + BASLIK + boyut
+  end
+  return 0
+end

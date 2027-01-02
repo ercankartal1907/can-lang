@@ -1,0 +1,180 @@
+# CAN standart kütüphanesi: doğrusal cebir (vektör ve satır-öncelikli matris işlemleri)
+# Kullanım: içe_aktar "std/dogrusal.can"   (matris = düz liste[ondalık], satır satır: eleman (r, c) = m[r * sutun + c])
+# Gemini'nin taslağı; CAN'da doğrulandı, döngüler önceden ayrılmış listeyle hızlandırıldı (liste_ekle döngüde O(n²)). Boyut uyuşmazlığında boş liste ya da 0.0 döner.
+
+içe_aktar "std/matematik.can"
+
+# İki vektörü eleman bazlı toplar: dogrusal_vektor_topla([1.0, 2.0], [3.0, 4.0]) -> [4.0, 6.0]; uzunluklar farklıysa []
+fn dogrusal_vektor_topla(a: liste[ondalık], b: liste[ondalık]): liste[ondalık]
+    değişken n = uzunluk(a)
+    eğer n != uzunluk(b)
+        döndür liste_yap(0, 0.0)
+    son
+    değişken sonuc: liste[ondalık] = liste_yap(n, 0.0)
+    değişken i = 0
+    iken i < n
+        sonuc[i] = a[i] + b[i]
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# İki vektörü eleman bazlı çıkarır: dogrusal_vektor_cikar([5.0, 3.0], [2.0, 1.0]) -> [3.0, 2.0]; uzunluklar farklıysa []
+fn dogrusal_vektor_cikar(a: liste[ondalık], b: liste[ondalık]): liste[ondalık]
+    değişken n = uzunluk(a)
+    eğer n != uzunluk(b)
+        döndür liste_yap(0, 0.0)
+    son
+    değişken sonuc: liste[ondalık] = liste_yap(n, 0.0)
+    değişken i = 0
+    iken i < n
+        sonuc[i] = a[i] - b[i]
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Vektörün her elemanını skaler (k) ile çarpar: dogrusal_skaler_carp([1.0, -2.0], 3.0) -> [3.0, -6.0]
+fn dogrusal_skaler_carp(v: liste[ondalık], k: ondalık): liste[ondalık]
+    değişken n = uzunluk(v)
+    değişken sonuc: liste[ondalık] = liste_yap(n, 0.0)
+    değişken i = 0
+    iken i < n
+        sonuc[i] = v[i] * k
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# İki vektörün nokta (iç) çarpımı: dogrusal_nokta_carpim([1.0, 2.0, 3.0], [4.0, 5.0, 6.0]) -> 32.0; uzunluklar farklıysa 0.0
+fn dogrusal_nokta_carpim(a: liste[ondalık], b: liste[ondalık]): ondalık
+    değişken n = uzunluk(a)
+    eğer n != uzunluk(b)
+        döndür 0.0
+    son
+    değişken toplam = 0.0
+    değişken i = 0
+    iken i < n
+        toplam = toplam + (a[i] * b[i])
+        i = i + 1
+    son
+    döndür toplam
+son
+
+# Vektörün Öklid (L2) normu (uzunluğu): dogrusal_norm([3.0, 4.0]) -> 5.0
+fn dogrusal_norm(v: liste[ondalık]): ondalık
+    değişken toplam = dogrusal_nokta_carpim(v, v)
+    eğer toplam <= 0.0
+        döndür 0.0
+    son
+    döndür ondalik_karekok(toplam)
+son
+
+# Vektörü birim uzunluğa (L2 = 1) getirir; sıfır vektörse kopyasını verir: dogrusal_normalize([3.0, 4.0]) -> [0.6, 0.8]
+fn dogrusal_normalize(v: liste[ondalık]): liste[ondalık]
+    değişken boy = dogrusal_norm(v)
+    eğer boy == 0.0
+        döndür v
+    son
+    değişken n = uzunluk(v)
+    değişken sonuc: liste[ondalık] = liste_yap(n, 0.0)
+    değişken i = 0
+    iken i < n
+        sonuc[i] = v[i] / boy
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# İki vektör arasındaki kosinüs benzerliği (-1.0..1.0): dogrusal_kosinus_benzerlik([1.0, 0.0], [1.0, 0.0]) -> 1.0; sıfır vektörde 0.0
+fn dogrusal_kosinus_benzerlik(a: liste[ondalık], b: liste[ondalık]): ondalık
+    değişken na = dogrusal_norm(a)
+    değişken nb = dogrusal_norm(b)
+    eğer na == 0.0
+        döndür 0.0
+    son
+    eğer nb == 0.0
+        döndür 0.0
+    son
+    döndür dogrusal_nokta_carpim(a, b) / (na * nb)
+son
+
+# satir x sutun boyutunda sıfır matris (düz liste): dogrusal_sifir_matris(2, 2) -> [0.0, 0.0, 0.0, 0.0]
+fn dogrusal_sifir_matris(satir: tam, sutun: tam): liste[ondalık]
+    değişken adet = satir * sutun
+    eğer adet <= 0
+        döndür []
+    son
+    döndür liste_yap(adet, 0.0)
+son
+
+# n x n birim matris: dogrusal_birim_matris(2) -> [1.0, 0.0, 0.0, 1.0]
+fn dogrusal_birim_matris(n: tam): liste[ondalık]
+    eğer n <= 0
+        döndür liste_yap(0, 0.0)
+    son
+    değişken sonuc: liste[ondalık] = liste_yap(n * n, 0.0)
+    değişken i = 0
+    iken i < n
+        sonuc[(i * n) + i] = 1.0
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Düz matristen (sutun sütunlu) r. satır c. sütun elemanını okur; sınır dışıysa 0.0: dogrusal_matris_al([1.0, 2.0, 3.0, 4.0], 2, 1, 0) -> 3.0
+fn dogrusal_matris_al(m: liste[ondalık], sutun: tam, r: tam, c: tam): ondalık
+    değişken idx = (r * sutun) + c
+    eğer idx < 0
+        döndür 0.0
+    son
+    eğer idx >= uzunluk(m)
+        döndür 0.0
+    son
+    döndür m[idx]
+son
+
+# Matrisin devriği (satir x sutun -> sutun x satir): dogrusal_devrik([1.0, 2.0, 3.0, 4.0, 5.0, 6.0], 2, 3) -> [1.0, 4.0, 2.0, 5.0, 3.0, 6.0]; boyut uymuyorsa []
+fn dogrusal_devrik(m: liste[ondalık], satir: tam, sutun: tam): liste[ondalık]
+    eğer uzunluk(m) != (satir * sutun)
+        döndür liste_yap(0, 0.0)
+    son
+    değişken sonuc: liste[ondalık] = liste_yap(satir * sutun, 0.0)
+    değişken r = 0
+    iken r < satir
+        değişken c = 0
+        iken c < sutun
+            sonuc[(c * satir) + r] = m[(r * sutun) + c]
+            c = c + 1
+        son
+        r = r + 1
+    son
+    döndür sonuc
+son
+
+# İki matrisi çarpar: A(a_satir x a_sutun) * B(a_sutun x b_sutun) -> (a_satir x b_sutun); boyutlar uymuyorsa []
+fn dogrusal_matris_carp(a: liste[ondalık], a_satir: tam, a_sutun: tam, b: liste[ondalık], b_sutun: tam): liste[ondalık]
+    eğer uzunluk(a) != (a_satir * a_sutun)
+        döndür liste_yap(0, 0.0)
+    son
+    eğer uzunluk(b) != (a_sutun * b_sutun)
+        döndür liste_yap(0, 0.0)
+    son
+    değişken sonuc: liste[ondalık] = liste_yap(a_satir * b_sutun, 0.0)
+    değişken i = 0
+    iken i < a_satir
+        değişken j = 0
+        iken j < b_sutun
+            değişken toplam = 0.0
+            değişken k = 0
+            iken k < a_sutun
+                toplam = toplam + (a[(i * a_sutun) + k] * b[(k * b_sutun) + j])
+                k = k + 1
+            son
+            sonuc[(i * b_sutun) + j] = toplam
+            j = j + 1
+        son
+        i = i + 1
+    son
+    döndür sonuc
+son

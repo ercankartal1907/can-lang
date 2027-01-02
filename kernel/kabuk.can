@@ -1,0 +1,1703 @@
+# CAN OS kabuğu: konsoldan bir satır okur, ilk sözcüğe göre komut çalıştırır.
+# Satır, konsolun ham bellek arabelleğinde (SATIR_ARABELLEK) durur; ayrıştırıcı doğrudan baytlara bakar.
+içe_aktar "konsol.can"
+içe_aktar "bellek_testi.can"
+içe_aktar "ayirici.can"
+içe_aktar "dosya.can"
+içe_aktar "kalici.can"
+içe_aktar "dizinler.can"
+içe_aktar "yorumlayici.can"
+içe_aktar "editor.can"
+içe_aktar "ornekler.can"
+içe_aktar "dosyalar.can"
+içe_aktar "ag.can"
+içe_aktar "donanim.can"
+içe_aktar "acpi.can"
+içe_aktar "kurulum.can"
+
+let ONDALIK_HANELER = "0123456789ABCDEF"
+let OS_SURUM = "2.18.21"
+let SERBEST_BELLEK = 0x940000
+let SERBEST_SONU = 0x980000
+let BELLEK_SONU = 0x1000000
+
+fn bosluk_atla(i: tam, n: tam): tam
+  değişken k = i
+  while k < n and bellek_oku8(SATIR_ARABELLEK + k) == 32
+    k = k + 1
+  end
+  return k
+end
+
+fn sozcuk_sonu(i: tam, n: tam): tam
+  değişken k = i
+  while k < n and bellek_oku8(SATIR_ARABELLEK + k) != 32
+    k = k + 1
+  end
+  return k
+end
+
+# [bas, bitis) aralığındaki sözcük s'ye eşit mi?
+fn sozcuk_esit(bas: tam, bitis: tam, s: metin): mantıksal
+  if bitis - bas != bayt_say(s)
+    return yanlış
+  end
+  değişken k = 0
+  while k < bitis - bas
+    if bellek_oku8(SATIR_ARABELLEK + bas + k) != bayt_al(s, k)
+      return yanlış
+    end
+    k = k + 1
+  end
+  return doğru
+end
+
+fn hane_degeri(c: tam): tam
+  if c >= 48 and c <= 57
+    return c - 48
+  end
+  if c >= 65 and c <= 70
+    return c - 55
+  end
+  if c >= 97 and c <= 102
+    return c - 87
+  end
+  return 0 - 1
+end
+
+# Ondalık ya da 0x ile onaltılık, en çok 15 hane; geçersizse -1.
+fn sayi_oku(bas: tam, bitis: tam): tam
+  değişken taban = 10
+  değişken k = bas
+  if bitis - bas > 2 and bellek_oku8(SATIR_ARABELLEK + bas) == 48 and bellek_oku8(SATIR_ARABELLEK + bas + 1) == 120
+    taban = 16
+    k = bas + 2
+  end
+  if bitis - k < 1 or bitis - k > 15
+    return 0 - 1
+  end
+  değişken deger = 0
+  while k < bitis
+    değişken h = hane_degeri(bellek_oku8(SATIR_ARABELLEK + k))
+    if h < 0 or h >= taban
+      return 0 - 1
+    end
+    deger = deger * taban + h
+    k = k + 1
+  end
+  return deger
+end
+
+fn onaltilik_yaz(deger: tam, hane: tam)
+  değişken k = hane - 1
+  while k >= 0
+    konsol_harf(bayt_al(ONDALIK_HANELER, bit_ve(sağa_kaydır(deger, k * 4), 15)))
+    k = k - 1
+  end
+end
+
+fn hata_yaz(s: metin)
+  konsol_yaz("hata: " + s + "\n")
+end
+
+# Programlama rehberi (0.119.0, karar 0060): OS içindeki dilin kısa özeti.
+fn dil_yaz()
+  konsol_yaz("CAN OS dili - kisa rehber (ornek: calistir ornek/tugla, edit benim)\n")
+  konsol_yaz("degisken : x = 5   s = \"metin\"   a = [1, 2, 3]   d = sozluk()   a[0] = 9\n")
+  konsol_yaz("ad en cok 8 harf. islemler: + - * / %  == != < > <= >=  and or not\n")
+  konsol_yaz("yazdir   : yaz x, y        girdi: oku() (metin)  sayi(metin)  tus()  tus_bekle()\n")
+  konsol_yaz("akis     : if .. degilse .. end   while .. end   for i in 10   for x in liste\n")
+  konsol_yaz("           break  continue  aralik(1, 10)  dizi(n, ilk)  fn ad(a, b) .. return v .. end\n")
+  konsol_yaz("kitaplik : kullan \"dosya\"  (dosyadaki fn'ler gelir)\n")
+  konsol_yaz("metin    : uzunluk bol birlestir kirp baslar biter degistir buyuk kucuk kod karakter\n")
+  konsol_yaz("liste    : uzunluk ekle cikar sirala ters en_kucuk en_buyuk   sozluk: anahtarlar degerler\n")
+  konsol_yaz("sayi     : mutlak karekok us rastgele(n)   zaman: bekle(ms) saat() tarih()\n")
+  konsol_yaz("dosya    : dosya_oku dosya_yaz dosya_ekle dosya_var dosya_sil dosya_listesi\n")
+  konsol_yaz("           dosya_boyut dosya_parca dosya_satirlar dosya_satir dosya_sozler dosya_ara\n")
+  konsol_yaz("ekran    : temizle() ciz(satir, sutun, metin, renk) konum(satir, sutun)\n")
+  konsol_yaz("grafik   : grafik() grafik(1)+goster() kutu cerceve cizgi daire dolu_daire nokta nokta_oku\n")
+  konsol_yaz("           yazi(x, y, metin, renk) rgb(r, g, b) metin_modu()  320x200\n")
+  konsol_yaz("fare/ses : fare_x() fare_y() fare_tus()  ses(frekans, ms) sessiz()\n")
+  konsol_yaz("ESC calisan programi durdurur.\n")
+end
+
+fn yardim_yaz()
+  konsol_yaz("komutlar:\n")
+  konsol_yaz("  yardim              bu liste\n")
+  konsol_yaz("  temizle             ekrani temizle\n")
+  konsol_yaz("  yanki <metin>       metni yazdir\n")
+  konsol_yaz("  topla A B | carp A B   iki sayiyi isle (ondalik ya da 0x..)\n")
+  konsol_yaz("  oku ADRES           bellekten bir bayt oku (onaltilik gosterir)\n")
+  konsol_yaz("  yaz ADRES DEGER     bir bayt yaz (0x940000..0x97FFFF ya da ayrilmis blok)\n")
+  konsol_yaz("  ayir N              N bayt ayir, adresi yazdir\n")
+  konsol_yaz("  birak ADRES         ayrilmis blogu birak\n")
+  konsol_yaz("  yigin               ayirici durumu ve tutarlilik denetimi\n")
+  konsol_yaz("  dosya AD ICERIK     dosya olustur ya da uzerine yaz (RAM'de, kapaninca gider)\n")
+  konsol_yaz("  ekle AD ICERIK      dosyanin sonuna ekle\n")
+  konsol_yaz("  goster AD           dosyanin icerigini yazdir\n")
+  konsol_yaz("  sil AD              dosyayi sil\n")
+  konsol_yaz("  kopyala A B / tasi A B   dosya kopyala / tasi (B dizinse icine)\n")
+  konsol_yaz("  saat | bilgi        tarih ve saat | sistem bilgisi\n")
+  konsol_yaz("  dizin               calisma dizinindekileri listele\n")
+  konsol_yaz("  mkdir AD / cd AD    dizin olustur / dizine gir (cd .. ve cd / var), pwd nerede\n")
+  konsol_yaz("  duzenle AD         dosyaya satir satir yaz (tek nokta: bitir)\n")
+  konsol_yaz("  calistir AD         dosyadaki CAN programini calistir (ESC durdurur)\n")
+  konsol_yaz("  edit AD             tam ekran editor (ESC kaydet, F5 calistir, F10 vazgec)\n")
+  konsol_yaz("  dosyalar            dosya yoneticisi (oklar, Enter ac, F5 calistir, Del sil)\n")
+  konsol_yaz("  hesap [IFADE]       hesap makinesi (ifadesiz: etkilesimli)\n")
+  konsol_yaz("  dil                 programlama dilinin kisa rehberi\n")
+  konsol_yaz("  ornekler            ornek programlari ornek/ dizinine yaz (yilan, tahmin, ...)\n")
+  konsol_yaz("  kaydet              dosyalari diske yaz (ilk IDE diski)\n")
+  konsol_yaz("  yukle               dosyalari diskten yukle (mevcutlarin yerine)\n")
+  konsol_yaz("  disk                disk var mi\n")
+  konsol_yaz("  kur [EVET]          dosyalar icin bos disk hazirla (diski SILER; EVET olmadan yazmaz)\n")
+  konsol_yaz("  kurulum [EVET [MB]]  CAN OS'u ic diske kur (Windows diskine asla yazmaz; once yalnizca inceler)\n")
+  konsol_yaz("  bellek              4096 baytlik RAM sinamasi\n")
+  konsol_yaz("  ara METIN DOSYA     dosyada metin ara (satir numarasiyla)\n")
+  konsol_yaz("  say DOSYA           satir, sozcuk, bayt say\n")
+  konsol_yaz("  agac [DIZIN]        dizin agacini yazdir\n")
+  konsol_yaz("  bul AD              adinda AD gecen dosya ve dizinleri bul\n")
+  konsol_yaz("  ag | dhcp | dns AD   ag karti bilgisi | adres al | ad coz (UDP)\n")
+  konsol_yaz("  http AD [YOL]       web sayfasini cek (TCP, port 80) ve yazdir\n")
+  konsol_yaz("  ping A.B.C.D | AD   ICMP yanki (ARP + ping)\n")
+  konsol_yaz("  klavyetr | klavyeus  Turkce Q | US klavye duzeni\n")
+  konsol_yaz("  tus                 basilan tuslarin tarama kodlarini goster (ESC bitirir)\n")
+  konsol_yaz("  pci | donanim       PCI aygit listesi | surucu ozeti (sorun bildirirken yararli)\n")
+  konsol_yaz("  usb                 USB (xHCI) denetleyici, klavye ve fare durumu\n")
+  konsol_yaz("  sinama              kendi kendine sinama (bellek, ayirici, dosya sistemi)\n")
+  konsol_yaz("  surum | yeniden | kapat   surum | yeniden baslat | makineyi kapat\n")
+  konsol_yaz("  masaustu            grafik masaustunu ac (800x600, pencereler)\n")
+  konsol_yaz("  Tab                 komut ya da dosya adini tamamla (cok aday varsa listeler)\n")
+  konsol_yaz("  dur                 cekirdegi durdur\n")
+end
+
+# İki sayısal argüman okur ve (ilk, ikinci) değerlerini 0x640/0x648 adreslerine koyar; başarılıysa doğru.
+fn iki_sayi(a_bas: tam, n: tam): mantıksal
+  değişken a_son = sozcuk_sonu(a_bas, n)
+  değişken b_bas = bosluk_atla(a_son, n)
+  değişken b_son = sozcuk_sonu(b_bas, n)
+  if a_son == a_bas or b_son == b_bas
+    hata_yaz("iki sayi gerekli")
+    return yanlış
+  end
+  değişken a = sayi_oku(a_bas, a_son)
+  değişken b = sayi_oku(b_bas, b_son)
+  if a < 0 or b < 0
+    hata_yaz("gecersiz sayi")
+    return yanlış
+  end
+  bellek_yaz32(0x640, a)
+  bellek_yaz32(0x648, b)
+  return doğru
+end
+
+# ayir / birak / yigin komutlarını işler; komut bunlardan biriyse 1, değilse 0 döndürür.
+fn yigin_komutu(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  if sozcuk_esit(bas, bitis, "ayir")
+    değişken a_son = sozcuk_sonu(arg, n)
+    değişken boyut = sayi_oku(arg, a_son)
+    if a_son == arg or boyut < 0
+      hata_yaz("bir boyut gerekli")
+    değilse
+      değişken adres = ayir(boyut)
+      if adres == 0
+        hata_yaz("ayrilamadi")
+      değilse
+        konsol_yaz("0x")
+        onaltilik_yaz(adres, 6)
+        konsol_harf(10)
+      end
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "birak")
+    değişken a_son = sozcuk_sonu(arg, n)
+    değişken adres = sayi_oku(arg, a_son)
+    if a_son == arg or adres < 0
+      hata_yaz("bir adres gerekli")
+    değilse
+      değişken sonuc = birak(adres)
+      if sonuc == 0
+        konsol_yaz("tamam\n")
+      değilse
+        if sonuc == 2
+          hata_yaz("blok zaten bos")
+        değilse
+          hata_yaz("bu bir ayrilmis blok adresi degil")
+        end
+      end
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "yigin")
+    yigin_durumu()
+    konsol_yaz("kullanilan: " + metin_yap(bellek_oku32(0x6A0)) + ", bos: " + metin_yap(bellek_oku32(0x6A4)))
+    konsol_yaz(", en buyuk bos: " + metin_yap(bellek_oku32(0x6A8)) + ", blok: " + metin_yap(bellek_oku32(0x6AC)) + "\n")
+    değişken bozuk = yigin_dogrula()
+    if bozuk == 0
+      konsol_yaz("zincir tutarli\n")
+    değilse
+      konsol_yaz("ZINCIR BOZUK: 0x")
+      onaltilik_yaz(bozuk, 6)
+      konsol_harf(10)
+    end
+    return 1
+  end
+  return 0
+end
+
+fn dosya_hatasi(kod: tam)
+  if kod == 1
+    hata_yaz("gecersiz dosya adi (1..31 gorunur karakter, bosluksuz)")
+  değilse
+    if kod == 2
+      hata_yaz("dizin dolu (en cok " + metin_yap(KAYIT_SAYISI) + " dosya)")
+    değilse
+      if kod == 3
+        hata_yaz("bellek yok")
+      değilse
+        hata_yaz("dosya cok buyuk (en cok 1 MB)")
+      end
+    end
+  end
+end
+
+fn ad_yazdir(adres: tam)
+  değişken k = 0
+  while bellek_oku8(adres + k) != 0
+    konsol_harf(bellek_oku8(adres + k))
+    k = k + 1
+  end
+end
+
+# dosya / ekle / goster / sil / dizin komutlarını işler; komut bunlardan biriyse 1, değilse 0 döndürür.
+fn dosya_komutu(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  değişken ad_bitis = sozcuk_sonu(arg, n)
+  değişken ham_ad = SATIR_ARABELLEK + arg
+  değişken ham_uz = ad_bitis - arg
+  değişken uz = yol_coz(ham_ad, ham_uz)
+  değişken ad = 0x980200
+  değişken veri_bas = bosluk_atla(ad_bitis, n)
+  değişken veri = SATIR_ARABELLEK + veri_bas
+  değişken veri_uz = n - veri_bas
+  if sozcuk_esit(bas, bitis, "dosya") or sozcuk_esit(bas, bitis, "ekle")
+    değişken ekle = 0
+    if sozcuk_esit(bas, bitis, "ekle")
+      ekle = 1
+    end
+    değişken kod = fs_yaz(ad, uz, veri, veri_uz, ekle)
+    if kod == 0
+      konsol_yaz("tamam\n")
+    değilse
+      dosya_hatasi(kod)
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "goster")
+    değişken boyut = fs_boyut(ad, uz)
+    if uz == 0 or boyut < 0
+      hata_yaz("dosya yok")
+    değilse
+      değişken adres = fs_veri(ad, uz)
+      değişken k = 0
+      while k < boyut
+        konsol_harf(bellek_oku8(adres + k))
+        k = k + 1
+      end
+      konsol_harf(10)
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "sil")
+    if uz > 0 and fs_cocuk_var(ad, uz)
+      hata_yaz("dizin bos degil")
+    değilse
+    if fs_sil(ad, uz) == 0 and uz > 0
+      konsol_yaz("silindi\n")
+    değilse
+      hata_yaz("dosya yok")
+    end
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "dizin")
+    ds_listele()
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "mkdir")
+    if uz == 0
+      hata_yaz("kullanim: mkdir AD")
+      return 1
+    end
+    değişken dk = dizin_yap(ad, uz)
+    if dk == 0
+      konsol_yaz("tamam\n")
+    değilse
+      if dk == 5
+        hata_yaz("zaten var")
+      değilse
+        if dk == 6
+          hata_yaz("ust dizin yok")
+        değilse
+          dosya_hatasi(dk)
+        end
+      end
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "cd")
+    if dizine_gir(ham_ad, ham_uz) != 0
+      hata_yaz("dizin yok")
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "pwd")
+    nerede()
+    return 1
+  end
+  return 0
+end
+
+fn disk_hatasi(kod: tam)
+  if kod == 1
+    hata_yaz("disk yok")
+  değilse
+    if kod == 2
+      hata_yaz("diskte gecerli bir dosya sistemi yok ya da bozuk")
+    değilse
+      if kod == 3
+        hata_yaz("bellek yok")
+      değilse
+        if kod == 5
+          hata_yaz("bu disk bos degil (bolum tablosu var), HICBIR sey yazilmadi. Yalnizca ayirdiginiz bos bir disk icin: kur")
+        değilse
+          hata_yaz("disk hatasi")
+        end
+      end
+    end
+  end
+end
+
+# kaydet / yukle / disk komutlarını işler; komut bunlardan biriyse 1, değilse 0 döndürür.
+fn disk_komutu(bas: tam, bitis: tam): tam
+  if sozcuk_esit(bas, bitis, "disk")
+    if disk_var() == 1
+      konsol_yaz("disk var\n")
+    değilse
+      konsol_yaz("disk yok\n")
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "kaydet")
+    değişken kod = kaydet()
+    if kod == 0
+      konsol_yaz("kaydedildi: " + metin_yap(fs_say()) + " dosya\n")
+    değilse
+      disk_hatasi(kod)
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "yukle")
+    değişken kod = yukle()
+    if kod == 0
+      konsol_yaz("yuklendi: " + metin_yap(fs_say()) + " dosya\n")
+    değilse
+      disk_hatasi(kod)
+    end
+    return 1
+  end
+  return 0
+end
+
+# Bir komut satırını çalıştırır; durdurma isteniyorsa 1, aksi halde 0 döndürür.
+# duzenle AD: satırları tek noktaya kadar dosyaya yazar. calistir AD: dosyadaki programı yorumlar. 1: işlendi.
+fn program_komutu(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  değişken ad_bitis = sozcuk_sonu(arg, n)
+  değişken uz = yol_coz(SATIR_ARABELLEK + arg, ad_bitis - arg)
+  if sozcuk_esit(bas, bitis, "duzenle")
+    if uz == 0 or uz > AD_EN_FAZLA
+      hata_yaz("kullanim: duzenle AD")
+      return 1
+    end
+    kopyala(0x980200, Y_AD, uz)
+    fs_sil(Y_AD, uz)
+    değişken kod = fs_yaz(Y_AD, uz, Y_AD, 0, 0)
+    if kod != 0
+      dosya_hatasi(kod)
+      return 1
+    end
+    konsol_yaz("(bitirmek icin tek nokta)\n")
+    değişken surer = 1
+    while surer == 1
+      konsol_yaz("> ")
+      değişken satir = konsol_satir_oku()
+      değişken m = bayt_say(satir)
+      if m == 1 and bellek_oku8(SATIR_ARABELLEK) == 46
+        surer = 0
+      değilse
+        bellek_yaz8(SATIR_ARABELLEK + m, 10)
+        kod = fs_yaz(Y_AD, uz, SATIR_ARABELLEK, m + 1, 1)
+        if kod != 0
+          dosya_hatasi(kod)
+          surer = 0
+        end
+      end
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "calistir")
+    program_calistir(0x980200, uz)
+    return 1
+  end
+  return 0
+end
+
+# ad[0..uz) dosyasındaki programı yorumlayıcıyla çalıştırır ve sonucu yazar.
+fn program_calistir(ad: tam, uz: tam)
+  değişken boyut = fs_boyut(ad, uz)
+  if uz == 0 or boyut < 0
+    hata_yaz("dosya yok")
+  değilse
+    değişken hata = y_calistir(fs_veri(ad, uz), boyut)
+    if hata == 0
+      konsol_yaz("[bitti]\n")
+    değilse
+      konsol_yaz("hata (")
+      y_hata_yeri()
+      konsol_yaz("): ")
+      y_hata_yaz(hata)
+      konsol_yaz("\n")
+    end
+  end
+end
+
+# Hesap makinesi: adres[0..uz) satırını hesaplar. "ad = ifade" bir değişkene atar (değişkenler hesaplar arasında
+# kalır); yalnız ifade ise sonucu yazar. Yorumlayıcının ifade çözümleyicisini kullanır.
+fn hesap_satir(adres: tam, uz: tam)
+  bellek_yaz32(Y_IMLEC, adres)
+  bellek_yaz32(Y_SON, adres + uz)
+  bellek_yaz32(Y_HATA, 0)
+  y_bosluk()
+  değişken bas = bellek_oku32(Y_IMLEC)
+  değişken hedef = 0
+  değişken adlen = 0
+  if y_harf_mi(y_bak())
+    while y_harf_mi(y_bak()) or y_rakam_mi(y_bak())
+      y_ilerle()
+    end
+    adlen = bellek_oku32(Y_IMLEC) - bas
+    y_bosluk()
+    değişken p = bellek_oku32(Y_IMLEC)
+    değişken sonraki = 0
+    if p + 1 < adres + uz
+      sonraki = bellek_oku8(p + 1)
+    end
+    if y_bak() == 61 and sonraki != 61
+      y_ilerle()
+      hedef = y_deg_bul(bas, adlen, 1)
+    değilse
+      bellek_yaz32(Y_IMLEC, bas)
+    end
+  end
+  değişken v = 0
+  if bellek_oku32(Y_HATA) == 0
+    v = y_ifade()
+  end
+  değişken vt = bellek_oku32(Y_TUR)
+  y_bosluk()
+  if bellek_oku32(Y_HATA) == 0 and y_bak() != 0
+    y_hata(1)
+  end
+  if bellek_oku32(Y_HATA) != 0
+    konsol_yaz("hata: ")
+    y_hata_yaz(bellek_oku32(Y_HATA))
+    konsol_yaz("\n")
+  değilse
+    if hedef != 0
+      y_kayit_ata(hedef, v, vt)
+      değişken k = 0
+      while k < adlen
+        konsol_harf(bellek_oku8(bas + k))
+        k = k + 1
+      end
+      konsol_yaz(" = ")
+    değilse
+      konsol_yaz("= ")
+    end
+    y_bas(v, vt)
+    konsol_harf(10)
+  end
+  y_grafigi_kapat()
+end
+
+# Bir yol argümanını çözer ve 0x9B6000 + yer'e (32 baytlık yuva) kopyalar; uzunluğu döndürür.
+fn yol_sakla(bas: tam, bitis: tam, yer: tam): tam
+  değişken uz = yol_coz(SATIR_ARABELLEK + bas, bitis - bas)
+  kopyala(YOL, 0x9B6000 + yer, uz)
+  return uz
+end
+
+# Bir yolun son parçasının başlangıcı (ad içindeki konum).
+fn son_parca(ad: tam, uz: tam): tam
+  değişken k = uz
+  while k > 0 and bellek_oku8(ad + k - 1) != 47
+    k = k - 1
+  end
+  return k
+end
+
+fn metin_bas(adres: tam, n: tam)
+  değişken k = 0
+  while k < n
+    konsol_harf(bellek_oku8(adres + k))
+    k = k + 1
+  end
+end
+
+# kopyala / tasi / saat / bilgi (0.109.0). Komut bunlardan biriyse 1, değilse 0.
+fn arac_komutu(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  if sozcuk_esit(bas, bitis, "kopyala") or sozcuk_esit(bas, bitis, "tasi")
+    değişken a_son = sozcuk_sonu(arg, n)
+    değişken b_bas = bosluk_atla(a_son, n)
+    değişken b_son = sozcuk_sonu(b_bas, n)
+    değişken kaynak = 0x9B6000
+    değişken hedef = 0x9B6040
+    değişken ku = yol_sakla(arg, a_son, 0)
+    değişken hu = yol_sakla(b_bas, b_son, 64)
+    if ku == 0 or hu == 0
+      hata_yaz("kullanim: kopyala KAYNAK HEDEF  /  tasi KAYNAK HEDEF")
+      return 1
+    end
+    değişken boyut = fs_boyut(kaynak, ku)
+    if boyut < 0
+      hata_yaz("dosya yok")
+      return 1
+    end
+    if fs_dizin_mi(kaynak, ku)
+      hata_yaz("dizinler kopyalanamaz ya da tasinamaz")
+      return 1
+    end
+    # hedef bir dizinse dosya onun içine aynı adla gider
+    if fs_dizin_mi(hedef, hu)
+      değişken p = son_parca(kaynak, ku)
+      if hu + 1 + ku - p > AD_EN_FAZLA
+        hata_yaz("ad cok uzun")
+        return 1
+      end
+      bellek_yaz8(hedef + hu, 47)
+      kopyala(kaynak + p, hedef + hu + 1, ku - p)
+      hu = hu + 1 + ku - p
+    end
+    if hu == ku and y_bellek_esit(kaynak, hedef, ku)
+      hata_yaz("kaynak ve hedef ayni")
+      return 1
+    end
+    if fs_dizin_mi(hedef, hu)
+      hata_yaz("hedef bir dizin")
+      return 1
+    end
+    değişken kod = fs_yaz(hedef, hu, fs_veri(kaynak, ku), boyut, 0)
+    if kod != 0
+      dosya_hatasi(kod)
+      return 1
+    end
+    if sozcuk_esit(bas, bitis, "tasi")
+      fs_sil(kaynak, ku)
+    end
+    metin_bas(kaynak, ku)
+    konsol_yaz(" -> ")
+    metin_bas(hedef, hu)
+    konsol_harf(10)
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "saat")
+    tarih_bellege(0x9B6080)
+    bellek_yaz8(0x9B608A, 32)
+    saat_bellege(0x9B608B)
+    metin_bas(0x9B6080, 19)
+    konsol_harf(10)
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "bilgi")
+    yigin_durumu()
+    konsol_yaz("CAN OS " + OS_SURUM + " - CAN dilinde yazilmis bir isletim sistemi\n")
+    konsol_yaz("dosya: " + metin_yap(fs_say()) + " / " + metin_yap(KAYIT_SAYISI) + " kayit\n")
+    konsol_yaz("yigin: kullanilan " + metin_yap(bellek_oku32(0x6A0)) + ", bos " + metin_yap(bellek_oku32(0x6A4)) + " bayt\n")
+    konsol_yaz("komut gecmisi: " + metin_yap(bellek_oku32(GECMIS_SAYI)) + " satir\n")
+    return 1
+  end
+  return 0
+end
+
+# ag / ping (1.6.0, karar 0076): NE2000 ağ kartı durumu ve ICMP yankı. Komut bunlardan biriyse 1, değilse 0 (1 = çekirdeği durdurmaz; dur ayrı).
+fn ip_oku(bas: tam, bitis: tam, hedef: tam): mantıksal
+  değişken i = bas
+  değişken k = 0
+  while k < 4
+    değişken v = 0
+    değişken say = 0
+    while i < bitis and bellek_oku8(SATIR_ARABELLEK + i) >= 48 and bellek_oku8(SATIR_ARABELLEK + i) <= 57
+      v = v * 10 + bellek_oku8(SATIR_ARABELLEK + i) - 48
+      say = say + 1
+      i = i + 1
+    end
+    if say == 0 or v > 255
+      return false
+    end
+    bellek_yaz8(hedef + k, v)
+    k = k + 1
+    if k < 4
+      if i >= bitis or bellek_oku8(SATIR_ARABELLEK + i) != 46
+        return false
+      end
+      i = i + 1
+    end
+  end
+  return i == bitis
+end
+
+fn ip_yaz(adres: tam)
+  konsol_yaz(metin_yap(bellek_oku8(adres)) + "." + metin_yap(bellek_oku8(adres + 1)) + "." + metin_yap(bellek_oku8(adres + 2)) + "." + metin_yap(bellek_oku8(adres + 3)))
+end
+
+fn mac_yaz(adres: tam)
+  değişken k = 0
+  while k < 6
+    değişken b = bellek_oku8(adres + k)
+    onaltilik_yaz(b, 2)
+    if k < 5
+      konsol_yaz(":")
+    end
+    k = k + 1
+  end
+end
+
+fn ag_komutu(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  if sozcuk_esit(bas, bitis, "ag")
+    if ag_hazirla() != 0
+      hata_yaz("ag karti yok (QEMU: -nic user,model=ne2k_isa)")
+      return 1
+    end
+    konsol_yaz("ne2000 G/C 0x300\nmac ")
+    mac_yaz(AG_MAC)
+    konsol_yaz("\nip  ")
+    ip_yaz(AG_IP)
+    konsol_yaz("\ngecit ")
+    ip_yaz(AG_GECIT)
+    konsol_yaz("\ndns ")
+    ip_yaz(AG_DNS)
+    konsol_yaz("\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "http")
+    değişken h_son = sozcuk_sonu(arg, n)
+    değişken y_bas = bosluk_atla(h_son, n)
+    değişken y_son = sozcuk_sonu(y_bas, n)
+    değişken hyol = ayir(128)
+    değişken hout = ayir(AG_CIKTI_EN + 16)
+    if h_son <= arg or hyol == 0 or hout == 0 or y_son - y_bas > 120
+      hata_yaz("kullanim: http AD [YOL]   (ornek: http ornek.com /)")
+      return 1
+    end
+    değişken yn = y_son - y_bas
+    if yn == 0
+      bellek_yaz8(hyol, 47)
+      yn = 1
+    değilse
+      değişken q = 0
+      while q < yn
+        bellek_yaz8(hyol + q, bellek_oku8(SATIR_ARABELLEK + y_bas + q))
+        q = q + 1
+      end
+    end
+    değişken sonuc = ag_indir(SATIR_ARABELLEK + arg, h_son - arg, hyol, yn, hout)
+    değişken alinan = bellek_oku32(AG_CIKTI_N)
+    değişken z = 0
+    while z < alinan
+      konsol_harf(bellek_oku8(hout + z))
+      z = z + 1
+    end
+    konsol_yaz("\n")
+    if sonuc == 1
+      hata_yaz("arp yaniti yok")
+    end
+    if sonuc == 2
+      hata_yaz("baglanti kurulamadi")
+    end
+    if sonuc == 3
+      hata_yaz("yanit gelmedi")
+    end
+    if sonuc == 4
+      hata_yaz("ad cozulemedi")
+    end
+    if sonuc == 5
+      hata_yaz("ag karti yok (QEMU: -nic user,model=ne2k_isa)")
+    end
+    birak(hyol)
+    birak(hout)
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "masaustu")
+    if gui_ac() != 0
+      hata_yaz("masaustu icin VBE ekran karti gerekir (QEMU: -vga std)")
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "dhcp")
+    if ag_hazirla() != 0
+      hata_yaz("ag karti yok (QEMU: -nic user,model=ne2k_isa)")
+      return 1
+    end
+    değişken dtx = ayir(2048)
+    değişken drx = ayir(2048)
+    if dtx == 0 or drx == 0
+      hata_yaz("bellek yok")
+      return 1
+    end
+    if dhcp_al(dtx, drx) == 1
+      konsol_yaz("dhcp: ip ")
+      ip_yaz(AG_IP)
+      konsol_yaz(", gecit ")
+      ip_yaz(AG_GECIT)
+      konsol_yaz(", dns ")
+      ip_yaz(AG_DNS)
+      konsol_yaz("\n")
+    değilse
+      hata_yaz("dhcp sunucusu yanit vermedi")
+    end
+    birak(dtx)
+    birak(drx)
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "dns")
+    if ag_hazirla() != 0
+      hata_yaz("ag karti yok (QEMU: -nic user,model=ne2k_isa)")
+      return 1
+    end
+    değişken ad_son = sozcuk_sonu(arg, n)
+    değişken qtx = ayir(2048)
+    değişken qrx = ayir(2048)
+    değişken qip = ayir(8)
+    if ad_son <= arg or qtx == 0 or qrx == 0 or qip == 0
+      hata_yaz("kullanim: dns AD")
+      return 1
+    end
+    if dns_coz(SATIR_ARABELLEK + arg, ad_son - arg, qip, qtx, qrx) == 1
+      konsol_yaz("adres ")
+      ip_yaz(qip)
+      konsol_yaz("\n")
+    değilse
+      hata_yaz("ad cozulemedi")
+    end
+    birak(qtx)
+    birak(qrx)
+    birak(qip)
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "ping")
+    değişken hedef = ayir(8)
+    değişken tx = ayir(2048)
+    değişken rx = ayir(2048)
+    değişken mac = ayir(8)
+    if hedef == 0 or tx == 0 or rx == 0 or mac == 0
+      hata_yaz("bellek yok")
+      return 1
+    end
+    değişken ip_tamam = ip_oku(arg, n, hedef)
+    if ip_tamam == false and n > arg and ag_hazirla() == 0
+      ip_tamam = dns_coz(SATIR_ARABELLEK + arg, n - arg, hedef, tx, rx) == 1
+      if ip_tamam
+        konsol_yaz("adres ")
+        ip_yaz(hedef)
+        konsol_yaz("\n")
+      end
+    end
+    if ip_tamam == false
+      hata_yaz("kullanim: ping A.B.C.D | AD")
+    değilse
+      if ag_hazirla() != 0
+        hata_yaz("ag karti yok (QEMU: -nic user,model=ne2k_isa)")
+      değilse
+        değişken yol_ip = hedef
+        if ip_ayni(hedef, AG_GECIT) == false
+          # aynı alt ağda (10.0.2.x) ise doğrudan, değilse ağ geçidi üzerinden
+          if bellek_oku8(hedef) != bellek_oku8(AG_IP) or bellek_oku8(hedef + 1) != bellek_oku8(AG_IP + 1) or bellek_oku8(hedef + 2) != bellek_oku8(AG_IP + 2)
+            yol_ip = AG_GECIT
+          end
+        end
+        if arp_coz(yol_ip, mac, tx, rx) == 0
+          hata_yaz("arp yaniti yok")
+        değilse
+          değişken sira = 1
+          değişken gelen = 0
+          while sira <= 4
+            değişken ms = ping_bir(hedef, mac, sira, tx, rx)
+            if ms >= 0
+              gelen = gelen + 1
+              konsol_yaz("yanit ")
+              ip_yaz(hedef)
+              konsol_yaz(": sira=" + metin_yap(sira) + " sure=" + metin_yap(ms) + " ms\n")
+            değilse
+              konsol_yaz("zaman asimi sira=" + metin_yap(sira) + "\n")
+            end
+            sira = sira + 1
+          end
+          konsol_yaz("4 gonderildi, " + metin_yap(gelen) + " alindi\n")
+        end
+      end
+    end
+    birak(hedef)
+    birak(tx)
+    birak(rx)
+    birak(mac)
+    return 1
+  end
+  return 0
+end
+
+# ara / say (1.3.0, karar 0071): dosyada metin arar, satır-sözcük-bayt sayar. Komut bunlardan biriyse 1, değilse 0.
+fn metin_araci(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  if sozcuk_esit(bas, bitis, "ara")
+    değişken d_son = sozcuk_sonu(arg, n)
+    değişken f_bas = bosluk_atla(d_son, n)
+    değişken f_son = sozcuk_sonu(f_bas, n)
+    değişken yol = 0x9B6000
+    değişken yu = yol_sakla(f_bas, f_son, 0)
+    değişken pu = d_son - arg
+    if pu <= 0 or yu == 0
+      hata_yaz("kullanim: ara METIN DOSYA")
+      return 1
+    end
+    değişken boyut = fs_boyut(yol, yu)
+    if boyut < 0 or fs_dizin_mi(yol, yu)
+      hata_yaz("dosya yok")
+      return 1
+    end
+    değişken veri = fs_veri(yol, yu)
+    değişken satir_bas = 0
+    değişken no = 1
+    değişken bulunan = 0
+    değişken i = 0
+    while i <= boyut
+      if i == boyut or bellek_oku8(veri + i) == 10
+        if i > satir_bas
+          değişken k = satir_bas
+          değişken var = 0
+          while k + pu <= i and var == 0
+            if y_bellek_esit(veri + k, SATIR_ARABELLEK + arg, pu)
+              var = 1
+            end
+            k = k + 1
+          end
+          if var == 1
+            konsol_yaz(metin_yap(no) + ": ")
+            metin_bas(veri + satir_bas, i - satir_bas)
+            konsol_harf(10)
+            bulunan = bulunan + 1
+          end
+        end
+        no = no + 1
+        satir_bas = i + 1
+      end
+      i = i + 1
+    end
+    konsol_yaz(metin_yap(bulunan) + " satir\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "say")
+    değişken f_son2 = sozcuk_sonu(arg, n)
+    değişken yol2 = 0x9B6000
+    değişken yu2 = yol_sakla(arg, f_son2, 0)
+    if yu2 == 0
+      hata_yaz("kullanim: say DOSYA")
+      return 1
+    end
+    değişken boyut2 = fs_boyut(yol2, yu2)
+    if boyut2 < 0 or fs_dizin_mi(yol2, yu2)
+      hata_yaz("dosya yok")
+      return 1
+    end
+    değişken veri2 = fs_veri(yol2, yu2)
+    değişken satirlar = 0
+    değişken sozcukler = 0
+    değişken icinde = 0
+    değişken j = 0
+    while j < boyut2
+      değişken c = bellek_oku8(veri2 + j)
+      if c == 10
+        satirlar = satirlar + 1
+      end
+      if c == 32 or c == 10 or c == 9 or c == 13
+        icinde = 0
+      değilse
+        if icinde == 0
+          sozcukler = sozcukler + 1
+        end
+        icinde = 1
+      end
+      j = j + 1
+    end
+    if boyut2 > 0 and bellek_oku8(veri2 + boyut2 - 1) != 10
+      satirlar = satirlar + 1
+    end
+    konsol_yaz(metin_yap(satirlar) + " satir, " + metin_yap(sozcukler) + " sozcuk, " + metin_yap(boyut2) + " bayt\n")
+    return 1
+  end
+  return 0
+end
+
+# agac / bul (karar: gezgin komutları): dizin ağacını yazar, ada göre dosya arar. Komut bunlardan biriyse 1, değilse 0.
+fn agac_ic(on: tam, uz: tam, d: tam)
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    değişken k = dizin_kaydi(i)
+    if bellek_oku32(k + 40) == 1
+      değişken boy = ad_uzunlugu(k)
+      değişken cocuk = 0
+      değişken bas = 0
+      if uz == 0
+        cocuk = 1
+      değilse
+        if boy > uz + 1 and on_ek_mi(k, on, uz)
+          cocuk = 1
+          bas = uz + 1
+        end
+      end
+      if cocuk == 1
+        değişken j = bas
+        while j < boy
+          if bellek_oku8(k + j) == 47
+            cocuk = 0
+          end
+          j = j + 1
+        end
+      end
+      if cocuk == 1
+        değişken t = 0
+        while t < d * 2
+          konsol_harf(32)
+          t = t + 1
+        end
+        metin_bas(k + bas, boy - bas)
+        if bellek_oku32(k + 44) == 1
+          konsol_harf(47)
+        end
+        konsol_harf(10)
+        if bellek_oku32(k + 44) == 1
+          agac_ic(k, boy, d + 1)
+        end
+      end
+    end
+    i = i + 1
+  end
+end
+
+fn gezgin_komutu(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  if sozcuk_esit(bas, bitis, "agac")
+    değişken a_son = sozcuk_sonu(arg, n)
+    değişken kok = 0
+    değişken kuz = 0
+    if a_son > arg
+      kuz = yol_coz(SATIR_ARABELLEK + arg, a_son - arg)
+      if kuz == 0 and not (a_son - arg == 1 and bellek_oku8(SATIR_ARABELLEK + arg) == 47)
+        hata_yaz("gecersiz dizin adi")
+        return 1
+      end
+      if kuz > 0 and not fs_dizin_mi(YOL, kuz)
+        hata_yaz("dizin yok")
+        return 1
+      end
+      kok = YOL
+    değilse
+      kuz = bellek_oku32(CWD_UZ)
+      kok = CWD
+    end
+    agac_ic(kok, kuz, 0)
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "bul")
+    değişken b_son = sozcuk_sonu(arg, n)
+    değişken pu = b_son - arg
+    if pu <= 0
+      hata_yaz("kullanim: bul AD")
+      return 1
+    end
+    değişken bulunan = 0
+    değişken i = 0
+    while i < KAYIT_SAYISI
+      değişken k = dizin_kaydi(i)
+      if bellek_oku32(k + 40) == 1
+        değişken boy = ad_uzunlugu(k)
+        değişken son_parca_bas = 0
+        değişken j = 0
+        while j < boy
+          if bellek_oku8(k + j) == 47
+            son_parca_bas = j + 1
+          end
+          j = j + 1
+        end
+        değişken var = 0
+        değişken m = son_parca_bas
+        while m + pu <= boy and var == 0
+          if y_bellek_esit(k + m, SATIR_ARABELLEK + arg, pu)
+            var = 1
+          end
+          m = m + 1
+        end
+        if var == 1
+          metin_bas(k, boy)
+          if bellek_oku32(k + 44) == 1
+            konsol_harf(47)
+          end
+          konsol_harf(10)
+          bulunan = bulunan + 1
+        end
+      end
+      i = i + 1
+    end
+    konsol_yaz(metin_yap(bulunan) + " sonuc\n")
+    return 1
+  end
+  return 0
+end
+
+# Sistem komutları (0.124.0, karar 0065): surum, sinama (kendi kendine sınama), kapat, yeniden.
+fn sinama_sonuc(tamam: tam): tam
+  if tamam == 1
+    konsol_yaz("tamam\n")
+    return 0
+  end
+  konsol_yaz("HATA\n")
+  return 1
+end
+
+fn sinama_yap(): tam
+  if fs_boyut(AD_ARABELLEK, ad_yaz("sinama.tmp")) >= 0
+    konsol_yaz("sinama: sinama.tmp var, dosyaya dokunulmadı. Önce adını değiştirin.\n")
+    return 1
+  end
+  değişken hata = 0
+  konsol_yaz("sinama: bellek ")
+  değişken tamam = 0
+  if bellek_sina(SERBEST_BELLEK, 4096) == 0
+    tamam = 1
+  end
+  hata = hata + sinama_sonuc(tamam)
+  konsol_yaz("sinama: ayirici ")
+  değişken a = ayir(100)
+  değişken b = ayir(200)
+  tamam = 1
+  if a == 0 or b == 0 or a == b
+    tamam = 0
+  end
+  if tamam == 1 and (birak(a) != 0 or birak(b) != 0)
+    tamam = 0
+  end
+  if tamam == 1 and yigin_dogrula() != 0
+    tamam = 0
+  end
+  hata = hata + sinama_sonuc(tamam)
+  konsol_yaz("sinama: dosya sistemi ")
+  tamam = 0
+  if fs_yaz_metin("sinama.tmp", "merhaba", 0) == 0
+    if fs_boyut(AD_ARABELLEK, ad_yaz("sinama.tmp")) == 7 and fs_oku_metin("sinama.tmp") == "merhaba"
+      tamam = 1
+    end
+    if fs_sil_metin("sinama.tmp") != 0
+      tamam = 0
+    end
+  end
+  if tamam == 1 and fs_boyut(AD_ARABELLEK, ad_yaz("sinama.tmp")) >= 0
+    tamam = 0
+  end
+  hata = hata + sinama_sonuc(tamam)
+  if hata == 0
+    konsol_yaz("sinama: hepsi tamam\n")
+  değilse
+    konsol_yaz("sinama: " + metin_yap(hata) + " hata\n")
+  end
+  return hata
+end
+
+fn sistem_komutu(bas: tam, bitis: tam): tam
+  if sozcuk_esit(bas, bitis, "surum")
+    konsol_yaz("CAN OS " + OS_SURUM + "\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "klavyetr")
+    bellek_yaz32(DUZEN_TR, 1)
+    konsol_yaz("klavye: Turkce Q (ı ğ ş ç ö ü kabukta yazilir; AltGr + 2 q 7 8 9 0 ...)\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "klavyeus")
+    bellek_yaz32(DUZEN_TR, 0)
+    konsol_yaz("klavye: US duzeni\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "tus")
+    konsol_yaz("tuslara basin, tarama kodlari yazilir (ESC bitirir):\n")
+    değişken tk = 0
+    while tk != 1
+      tk = klavye_tara()
+      if tk >= 0
+        konsol_yaz(hex_metin(tk, 2) + " ")
+      end
+    end
+    konsol_yaz("\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "pci")
+    pci_listele()
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "donanim")
+    donanim_ozet()
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "usb")
+    konsol_yaz(usb_ozet() + "\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "sinama")
+    sinama_yap()
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "kapat")
+    konsol_yaz("kapaniyor...\n")
+    acpi_kapat()
+    port_yaz16(0x604, 0x2000)
+    port_yaz16(0xB004, 0x2000)
+    konsol_yaz("kapanmadi: bu makinede yazilimla kapatma yok, guc dugmesini kullanin\n")
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "yeniden")
+    konsol_yaz("yeniden baslatiliyor...\n")
+    acpi_yeniden()
+    port_yaz8(0x64, 0xFE)
+    konsol_yaz("yeniden baslatilamadi\n")
+    return 1
+  end
+  return 0
+end
+
+# Dosya yöneticisi (0.115.0, karar 0056): listeyi gösterir; seçilen dosyayı düzenler ya da çalıştırır, sonra
+# listeye döner. ESC ile kabuğa çıkılır.
+fn dosya_yoneticisi()
+  değişken surer = 1
+  while surer == 1
+    değişken r = dy_goster()
+    ekran_temizle()
+    if r == 0
+      surer = 0
+    end
+    if r == 1
+      değişken er = editor(DY_YOL, bellek_oku32(DY_YOL_UZ))
+      if er == 2
+        program_calistir(E_AD, bellek_oku32(DY_YOL_UZ))
+        konsol_yaz("[devam icin bir tusa basin]\n")
+        klavye_tus_oku()
+      end
+      if er < 0
+        hata_yaz("dosya acilamadi")
+        konsol_yaz("[devam icin bir tusa basin]\n")
+        klavye_tus_oku()
+      end
+    end
+    if r == 2
+      program_calistir(DY_YOL, bellek_oku32(DY_YOL_UZ))
+      konsol_yaz("[devam icin bir tusa basin]\n")
+      klavye_tus_oku()
+    end
+    ekran_temizle()
+  end
+end
+
+# edit / hesap komutlarını işler; komut bunlardan biriyse 1, değilse 0 döndürür.
+fn uygulama_komutu(bas: tam, bitis: tam, arg: tam, n: tam): tam
+  if sozcuk_esit(bas, bitis, "edit")
+    değişken uz = yol_coz(SATIR_ARABELLEK + arg, sozcuk_sonu(arg, n) - arg)
+    if uz == 0
+      hata_yaz("kullanim: edit AD")
+      return 1
+    end
+    if fs_dizin_mi(YOL, uz)
+      hata_yaz("bu bir dizin")
+      return 1
+    end
+    değişken r = editor(YOL, uz)
+    if r == 0 - 9
+      hata_yaz("dosya editore sigmiyor (en cok 262144 bayt)")
+    değilse
+      if r < 0
+        dosya_hatasi(0 - r)
+      değilse
+        if r == 3
+          konsol_yaz("[kaydedilmedi]\n")
+        değilse
+          konsol_yaz("[kaydedildi: " + metin_yap(fs_boyut(E_AD, uz)) + " bayt]\n")
+          if r == 2
+            program_calistir(E_AD, uz)
+          end
+        end
+      end
+    end
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "ornekler")
+    ornekleri_yukle()
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "dosyalar")
+    dosya_yoneticisi()
+    return 1
+  end
+  if sozcuk_esit(bas, bitis, "hesap")
+    if arg < n
+      hesap_satir(SATIR_ARABELLEK + arg, n - arg)
+    değilse
+      konsol_yaz("hesap makinesi: ifade yazin (x = 5 gibi atama da olur), bos satir: cikis\n")
+      değişken surer = 1
+      while surer == 1
+        konsol_yaz("hesap> ")
+        değişken satir = konsol_satir_oku()
+        değişken m = bayt_say(satir)
+        if bosluk_atla(0, m) >= m
+          surer = 0
+        değilse
+          hesap_satir(SATIR_ARABELLEK, m)
+        end
+      end
+    end
+    return 1
+  end
+  return 0
+end
+
+# kur [EVET]: dosyalar için ayrılmış BOŞ bir disk hazırlar (2.17.0). Diskteki her şeyi siler; EVET yazılmadan hiçbir şey yazmaz.
+fn kur_komutu(arg: tam, n: tam): tam
+  if disk_var() == 0
+    hata_yaz("disk yok")
+    return 0
+  end
+  değişken mb = sağa_kaydır(disk_boyut(), 11)
+  konsol_yaz("disk: " + metin_yap(mb) + " MB\n")
+  if arg < n and sozcuk_esit(arg, sozcuk_sonu(arg, n), "EVET")
+    bellek_yaz32(KUR_IZIN, 1)
+    değişken kod = kaydet()
+    bellek_yaz32(KUR_IZIN, 0)
+    if kod == 0
+      konsol_yaz("hazir: bu disk artik CAN OS dosyalari icin kullaniliyor (kaydet / yukle)\n")
+    değilse
+      disk_hatasi(kod)
+    end
+  değilse
+    konsol_yaz("UYARI: bu komut diskteki HER SEYI (Windows dahil) siler. Yalnizca ayirdiginiz bos disk icin.\n")
+    konsol_yaz("Emin iseniz: kur EVET\n")
+  end
+  return 0
+end
+
+# kurulum [EVET [MB]]: CAN OS'u iç diske kurar (2.18.0). Windows görünen diske asla yazmaz; boş / CAN OS diski için EVET, başka diskler için EVET ve diskin MB boyutu.
+fn kurulum_komutu(arg: tam, n: tam): tam
+  if disk_var() == 0
+    hata_yaz("disk yok (AHCI / NVMe / IDE disk bulunamadi)")
+    return 0
+  end
+  değişken mb = sağa_kaydır(disk_boyut(), 11)
+  konsol_yaz("disk: " + metin_yap(mb) + " MB\n")
+  değişken sinif = kurulum_incele()
+  if sinif == 4
+    hata_yaz("disk okunamadi, hicbir sey yazilmadi")
+    return 0
+  end
+  if sinif == 3
+    konsol_yaz("REDDEDILDI: bu disk Windows iceriyor gibi. CAN OS buna ASLA yazmaz; HICBIR sey yazilmadi.\n")
+    konsol_yaz("Windows'u silmeden kurmak icin ayri, bos bir disk kullanin.\n")
+    return 0
+  end
+  if sinif == 0
+    konsol_yaz("durum: BOS disk\n")
+  değilse
+    if sinif == 1
+      konsol_yaz("durum: zaten CAN OS (uzerine yazilir; diskteki kayitli dosyalar kaybolur)\n")
+    değilse
+      konsol_yaz("durum: bos DEGIL, taninmayan icerik (uzerine yazilirsa icindeki HER SEY kaybolur)\n")
+    end
+  end
+  değişken bit1 = sozcuk_sonu(arg, n)
+  if arg >= n or not sozcuk_esit(arg, bit1, "EVET")
+    konsol_yaz("Yazmak icin: kurulum EVET")
+    if sinif == 2
+      konsol_yaz(" " + metin_yap(mb))
+    end
+    konsol_yaz("\n")
+    return 0
+  end
+  if sinif == 2
+    değişken a2 = bosluk_atla(bit1, n)
+    değişken b2 = sozcuk_sonu(a2, n)
+    if a2 >= n or sayi_oku(a2, b2) != mb
+      konsol_yaz("Bu disk bos degil: onaylamak icin diskin boyutunu da yazin: kurulum EVET " + metin_yap(mb) + "\n")
+      return 0
+    end
+  end
+  if mb < 64
+    hata_yaz("disk cok kucuk (en az 64 MB)")
+    return 0
+  end
+  konsol_yaz("Kuruluyor, kapatmayin...\n")
+  değişken kod = kurulum_yaz()
+  if kod == 0
+    konsol_yaz("kurulum tamam: BIOS ve UEFI icin bu diskten acilir. USB'yi cikarip bilgisayari yeniden baslatin.\n")
+  değilse
+    if kod == 3
+      hata_yaz("bellek yok, kurulum baslamadi")
+    değilse
+      hata_yaz("disk yazma/dogrulama hatasi: kurulum YARIM kalmis olabilir, tekrar deneyin")
+    end
+  end
+  return 0
+end
+
+fn komut_calistir(n: tam): tam
+  değişken bas = bosluk_atla(0, n)
+  if bas >= n
+    return 0
+  end
+  değişken bitis = sozcuk_sonu(bas, n)
+  değişken arg = bosluk_atla(bitis, n)
+  if sozcuk_esit(bas, bitis, "kur")
+    kur_komutu(arg, n)
+    return 0
+  end
+  if sozcuk_esit(bas, bitis, "kurulum")
+    kurulum_komutu(arg, n)
+    return 0
+  end
+  if sozcuk_esit(bas, bitis, "dil")
+    dil_yaz()
+    return 0
+  end
+  if sozcuk_esit(bas, bitis, "yardim")
+    yardim_yaz()
+  değilse
+    if sozcuk_esit(bas, bitis, "temizle")
+      ekran_temizle()
+    değilse
+      if sozcuk_esit(bas, bitis, "yanki")
+        değişken k = arg
+        while k < n
+          konsol_harf(bellek_oku8(SATIR_ARABELLEK + k))
+          k = k + 1
+        end
+        konsol_harf(10)
+      değilse
+        if sozcuk_esit(bas, bitis, "topla") or sozcuk_esit(bas, bitis, "carp")
+          if iki_sayi(arg, n)
+            değişken a = bellek_oku32(0x640)
+            değişken b = bellek_oku32(0x648)
+            if sozcuk_esit(bas, bitis, "topla")
+              konsol_yaz(metin_yap(a + b) + "\n")
+            değilse
+              konsol_yaz(metin_yap(a * b) + "\n")
+            end
+          end
+        değilse
+          if sozcuk_esit(bas, bitis, "oku")
+            değişken a_son = sozcuk_sonu(arg, n)
+            değişken adres = sayi_oku(arg, a_son)
+            if a_son == arg or adres < 0 or adres >= BELLEK_SONU
+              hata_yaz("gecerli bir adres gerekli (0 .. 0xFFFFFF)")
+            değilse
+              konsol_yaz("0x")
+              onaltilik_yaz(adres, 6)
+              konsol_yaz(": 0x")
+              onaltilik_yaz(bellek_oku8(adres), 2)
+              konsol_harf(10)
+            end
+          değilse
+            if sozcuk_esit(bas, bitis, "yaz")
+              if iki_sayi(arg, n)
+                değişken adres = bellek_oku32(0x640)
+                değişken deger = bellek_oku32(0x648)
+                if not ((adres >= SERBEST_BELLEK and adres < SERBEST_SONU) or yuk_icinde(adres) == 1)
+                  hata_yaz("yalnizca 0x940000..0x97FFFF ya da ayrilmis blok yazilabilir")
+                değilse
+                  if deger > 255
+                    hata_yaz("deger 0 .. 255 olmali")
+                  değilse
+                    bellek_yaz8(adres, deger)
+                    konsol_yaz("tamam\n")
+                  end
+                end
+              end
+            değilse
+              if sozcuk_esit(bas, bitis, "bellek")
+                değişken hata = bellek_sina(SERBEST_BELLEK, 4096)
+                konsol_yaz("bellek sinamasi: " + metin_yap(hata) + " hata\n")
+              değilse
+                if sozcuk_esit(bas, bitis, "dur")
+                  return 1
+                değilse
+                  if yigin_komutu(bas, bitis, arg, n) == 0 and dosya_komutu(bas, bitis, arg, n) == 0 and disk_komutu(bas, bitis) == 0 and program_komutu(bas, bitis, arg, n) == 0 and uygulama_komutu(bas, bitis, arg, n) == 0 and arac_komutu(bas, bitis, arg, n) == 0 and sistem_komutu(bas, bitis) == 0 and metin_araci(bas, bitis, arg, n) == 0 and gezgin_komutu(bas, bitis, arg, n) == 0 and ag_komutu(bas, bitis, arg, n) == 0
+                    hata_yaz("bilinmeyen komut (yardim yazin)")
+                  end
+                end
+              end
+            end
+          end
+        end
+      end
+    end
+  end
+  return 0
+end
+
+# Açılış (0.110.0, karar 0051): disk varsa ve geçerli bir dosya sistemi taşıyorsa dosyaları yükler; kökte
+# "baslat" adlı bir program varsa onu çalıştırır.
+fn acilis()
+  if disk_var() == 1
+    if yukle() == 0
+      konsol_yaz("diskten yuklendi: " + metin_yap(fs_say()) + " dosya\n")
+      değişken uz = ad_yaz("baslat")
+      if fs_boyut(AD_ARABELLEK, uz) >= 0 and not fs_dizin_mi(AD_ARABELLEK, uz)
+        konsol_yaz("baslat calisiyor (ESC durdurur)\n")
+        program_calistir(AD_ARABELLEK, uz)
+      end
+    end
+  end
+end
+
+# Tab tamamlama (2.1.0, karar 0080). Adaylar 0x98A000'den: her biri [uzunluk 4][en çok 35 bayt] (en çok 64 aday),
+# aday = yazılmış öntakıdan sonra gelecek kalan metin.
+let ADAY = 0x98A000
+let ADAY_EN_FAZLA = 64
+let ADAY_AP = 0x98B800
+let KOMUT_LISTESI = "yardim temizle yanki topla carp oku yaz ayir birak yigin dosya ekle goster sil kopyala tasi saat bilgi dizin mkdir cd pwd duzenle calistir edit dosyalar hesap dil ornekler kaydet yukle disk kur kurulum bellek ara say agac bul ag dhcp dns http ping klavyetr klavyeus tus pci donanim usb sinama surum yeniden kapat dur"
+
+# Adayı listeye ekler (boş ya da yineyse eklemez); yeni sayıyı döndürür.
+fn aday_ekle(adres: tam, uz: tam, say: tam): tam
+  if uz < 1 or say >= ADAY_EN_FAZLA
+    return say
+  end
+  değişken u = uz
+  if u > 35
+    u = 35
+  end
+  değişken i = 0
+  while i < say
+    değişken a = ADAY + i * 40
+    if bellek_oku32(a) == u
+      değişken j = 0
+      while j < u and bellek_oku8(a + 4 + j) == bellek_oku8(adres + j)
+        j = j + 1
+      end
+      if j == u
+        return say
+      end
+    end
+    i = i + 1
+  end
+  değişken yeni = ADAY + say * 40
+  bellek_yaz32(yeni, u)
+  değişken k = 0
+  while k < u
+    bellek_yaz8(yeni + 4 + k, bellek_oku8(adres + k))
+    k = k + 1
+  end
+  return say + 1
+end
+
+# Satırın (n karakter) son sözcüğünü tamamlar; yeni uzunluğu döndürür. Çok aday varsa ortak başlangıcı ekler, yoksa listeler.
+fn tamamla(n: tam): tam
+  değişken ws = n
+  while ws > 0 and bellek_oku8(SATIR_ARABELLEK + ws - 1) != 32
+    ws = ws - 1
+  end
+  değişken wu = n - ws
+  değişken say = 0
+  if bosluk_atla(0, n) == ws
+    değişken bas = 0
+    değişken lsn = bayt_say(KOMUT_LISTESI)
+    while bas < lsn
+      değişken bit = bas
+      while bit < lsn and bayt_al(KOMUT_LISTESI, bit) != 32
+        bit = bit + 1
+      end
+      değişken uy = bit - bas >= wu
+      değişken j = 0
+      while uy and j < wu
+        if bayt_al(KOMUT_LISTESI, bas + j) != bellek_oku8(SATIR_ARABELLEK + ws + j)
+          uy = false
+        end
+        j = j + 1
+      end
+      if uy
+        değişken gecici = ayir(48)
+        if gecici != 0
+          değişken q = 0
+          while q < bit - bas - wu
+            bellek_yaz8(gecici + q, bayt_al(KOMUT_LISTESI, bas + wu + q))
+            q = q + 1
+          end
+          say = aday_ekle(gecici, bit - bas - wu, say)
+          birak(gecici)
+        end
+      end
+      bas = bit + 1
+    end
+  değilse
+    değişken ap = ADAY_AP
+    değişken au = 0
+    if bellek_oku8(SATIR_ARABELLEK + ws) == 47
+      au = wu - 1
+      kopyala(SATIR_ARABELLEK + ws + 1, ap, au)
+    değilse
+      değişken c = bellek_oku32(CWD_UZ)
+      if c > 0
+        kopyala(CWD, ap, c)
+        bellek_yaz8(ap + c, 47)
+        au = c + 1
+      end
+      if au + wu > AD_EN_FAZLA
+        return n
+      end
+      kopyala(SATIR_ARABELLEK + ws, ap + au, wu)
+      au = au + wu
+    end
+    değişken i = 0
+    while i < KAYIT_SAYISI
+      değişken k = dizin_kaydi(i)
+      if bellek_oku32(k + 40) == 1
+        değişken el = 0
+        while el < AD_EN_FAZLA and bellek_oku8(k + el) != 0
+          el = el + 1
+        end
+        değişken eslesir = el >= au
+        değişken m = 0
+        while eslesir and m < au
+          if bellek_oku8(k + m) != bellek_oku8(ap + m)
+            eslesir = false
+          end
+          m = m + 1
+        end
+        if eslesir and el > au
+          değişken rem = el - au
+          değişken kes = 0
+          while kes < rem and bellek_oku8(k + au + kes) != 47
+            kes = kes + 1
+          end
+          değişken gecici2 = ayir(48)
+          if gecici2 != 0
+            değişken z = 0
+            while z < kes
+              bellek_yaz8(gecici2 + z, bellek_oku8(k + au + z))
+              z = z + 1
+            end
+            değişken boy = kes
+            if kes < rem or bellek_oku32(k + 44) == 1
+              bellek_yaz8(gecici2 + kes, 47)
+              boy = kes + 1
+            end
+            say = aday_ekle(gecici2, boy, say)
+            birak(gecici2)
+          end
+        end
+      end
+      i = i + 1
+    end
+  end
+  if say == 0
+    return n
+  end
+  değişken ortak = bellek_oku32(ADAY)
+  değişken d = 1
+  while d < say
+    değişken a2 = ADAY + d * 40
+    değişken l2 = 0
+    while l2 < ortak and l2 < bellek_oku32(a2) and bellek_oku8(a2 + 4 + l2) == bellek_oku8(ADAY + 4 + l2)
+      l2 = l2 + 1
+    end
+    ortak = l2
+    d = d + 1
+  end
+  değişken yeni_n = n
+  değişken t = 0
+  while t < ortak and yeni_n < SATIR_EN_FAZLA
+    değişken ch = bellek_oku8(ADAY + 4 + t)
+    bellek_yaz8(SATIR_ARABELLEK + yeni_n, ch)
+    konsol_harf(ch)
+    yeni_n = yeni_n + 1
+    t = t + 1
+  end
+  if say == 1
+    if bellek_oku8(ADAY + 4 + bellek_oku32(ADAY) - 1) != 47 and yeni_n < SATIR_EN_FAZLA
+      bellek_yaz8(SATIR_ARABELLEK + yeni_n, 32)
+      konsol_harf(32)
+      yeni_n = yeni_n + 1
+    end
+  değilse
+    if ortak == 0
+      konsol_harf(10)
+      değişken ls = n
+      while ls > ws and bellek_oku8(SATIR_ARABELLEK + ls - 1) != 47
+        ls = ls - 1
+      end
+      değişken e = 0
+      while e < say
+        değişken ea = ADAY + e * 40
+        değişken h = ls
+        while h < n
+          konsol_harf(bellek_oku8(SATIR_ARABELLEK + h))
+          h = h + 1
+        end
+        değişken g = 0
+        while g < bellek_oku32(ea)
+          konsol_harf(bellek_oku8(ea + 4 + g))
+          g = g + 1
+        end
+        konsol_yaz("  ")
+        e = e + 1
+      end
+      konsol_harf(10)
+      konsol_yaz("can> ")
+      değişken p2 = 0
+      while p2 < yeni_n
+        konsol_harf(bellek_oku8(SATIR_ARABELLEK + p2))
+        p2 = p2 + 1
+      end
+    end
+  end
+  return yeni_n
+end
+
+# Kabuk satırını okur; Tab tuşu son sözcüğü tamamlar.
+fn kabuk_satir_oku(): metin
+  bellek_yaz32(TAB_ISTE, 1)
+  değişken satir = konsol_satir_oku_n(0)
+  while bellek_oku32(TAB_ISTE) == 2
+    değişken yn = tamamla(bellek_oku32(TAB_N))
+    bellek_yaz32(TAB_ISTE, 1)
+    satir = konsol_satir_oku_n(yn)
+  end
+  bellek_yaz32(TAB_ISTE, 0)
+  return satir
+end
+
+fn kabuk()
+  klavye_kuyruk_sifirla()
+  bellek_yaz32(GECMIS_SAYI, 0)
+  y_sifirla()
+  if bellek_oku32(0x9A1000) == 1
+    konsol_yaz("CAN OS masaustu acik. Komutlar icin: yardim   (Tab tamamlar)\n")
+  değilse
+    yardim_yaz()
+  end
+  acilis()
+  değişken dur = 0
+  while dur == 0
+    konsol_yaz("can> ")
+    değişken satir = kabuk_satir_oku()
+    dur = komut_calistir(bayt_say(satir))
+  end
+end

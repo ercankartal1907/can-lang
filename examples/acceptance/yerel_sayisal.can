@@ -1,0 +1,27 @@
+# Yerel x86 arka ucu: sayılar, metin, işlevler (docs/decisions/0033-native-x86-backend.md).
+fonksiyon faktöriyel(n: tam): tam
+  eğer n <= 1
+    döndür 1
+  son
+  döndür n * faktöriyel(n - 1)
+son
+fonksiyon topla(a: tam, b: tam): tam
+  döndür a + b
+son
+yazdır(faktöriyel(20))
+yazdır(topla(40, 2))
+yazdır(-17 % 5)
+yazdır(17 % -5)
+değişken u: u8 = u8(200)
+yazdır(bit_ve(u, u8(15)))
+yazdır(sola_kaydır(u8(3), 4))
+değişken s = ""
+değişken i = 0
+while i < 5
+  s = s + metin_yap(i * i) + ","
+  i = i + 1
+son
+yazdır(s)
+yazdır(uzunluk("çay şeker"))
+yazdır("elma" < "armut")
+yazdır(metin_yap(faktöriyel(20) == 2432902008176640000))

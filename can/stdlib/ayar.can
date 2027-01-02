@@ -1,0 +1,91 @@
+# CAN standart kütüphanesi: bölüm başlıklı anahtar = değer metinleri
+# Kullanım: içe_aktar "std/ayar.can"
+içe_aktar "std/metin.can"
+
+# Son tanım geçerlidir. ayar_oku("ad = Ece", "", "ad", "?") -> Ece
+fn ayar_oku(s: metin, bol: metin, ad: metin, varsayilan: metin): metin
+    let grup = ""
+    let r = varsayilan
+    her sat içinde ayir(s,"\n")
+        let m = kırp(sat)
+        eğer başlar(m,"#") veya başlar(m,";") veya m == ""
+            devam
+        son
+        eğer başlar(m,"[") ve biter(m,"]")
+            grup = kırp(kes(m,1,uzunluk(m) - 1))
+        değilse
+            let i = metin_ara(m,"=")
+            eğer i > 0 ve grup == kırp(bol)
+                eğer kırp(kes(m,0,i)) == kırp(ad)
+                    r = kırp(kes(m,i + 1,uzunluk(m)))
+                son
+            son
+        son
+    son
+    döndür r
+son
+
+# Yorumları korur, son tanımı günceller. ayar_yaz("", "ses", "düzey", "7") -> [ses] ve düzey = 7
+fn ayar_yaz(s: metin, bol: metin, ad: metin, v: metin): metin
+    ad = kırp(ad)
+    bol = kırp(bol)
+    let tum = ad + bol + v
+    eğer ad == "" veya içerir(ad,"=") veya başlar(ad,"#") veya başlar(ad,";") veya başlar(ad,"[")
+        döndür s
+    son
+    eğer içerir(tum,"\n") veya içerir(tum,"\r") veya içerir(bol,"]") veya içerir(bol,"[")
+        döndür s
+    son
+    let l = ayir(s,"\n")
+    let grup = ""
+    let yer = -1
+    let bas = -1
+    eğer bol == ""
+        bas = 0
+    son
+    let i = 0
+    her sat içinde l
+        let m = kırp(sat)
+        eğer başlar(m,"[") ve biter(m,"]")
+            grup = kırp(kes(m,1,uzunluk(m) - 1))
+            eğer grup == bol
+                bas = i + 1
+            son
+        değilse
+            let j = metin_ara(m,"=")
+            eğer j > 0 ve grup == bol
+                eğer kırp(kes(m,0,j)) == ad
+                    yer = i
+                son
+            son
+        son
+        i = i + 1
+    son
+    let yeni = ad + " = " + kırp(v)
+    eğer yer >= 0
+        l[yer] = yeni
+        döndür birlestir(l,"\n")
+    son
+    eğer bas < 0
+        eğer s != "" ve değil biter(s,"\n")
+            s = s + "\n"
+        son
+        döndür s + "[" + bol + "]\n" + yeni
+    son
+    eğer s == ""
+        döndür yeni
+    son
+    let r = ""
+    i = 0
+    iken i < uzunluk(l)
+        eğer i == bas
+            r = r + yeni + "\n"
+        son
+        r = r + l[i] + "\n"
+        i = i + 1
+    son
+    eğer bas == uzunluk(l)
+        döndür r + yeni
+    son
+    döndür kes(r,0,uzunluk(r) - 1)
+son

@@ -1,0 +1,55 @@
+# WASM arka ucu için sayısal program: tam, ondalık, mantıksal, sabit genişlikli tam sayılar.
+fonksiyon ebob(a: tam, b: tam): tam
+  eğer b == 0
+    return a
+  değilse
+    return ebob(b, a % b)
+  son
+son
+
+fonksiyon asal_say(n: tam): tam
+  değişken say: tam = 0
+  değişken k: tam = 2
+  while k <= n
+    değişken d: tam = 2
+    değişken asal: mantıksal = doğru
+    while d * d <= k
+      eğer k % d == 0
+        asal = yanlış
+      son
+      d = d + 1
+    son
+    eğer asal
+      say = say + 1
+    son
+    k = k + 1
+  son
+  return say
+son
+
+fonksiyon karekok(x: ondalık): ondalık
+  değişken g: ondalık = x / 2.0
+  değişken i: tam = 0
+  while i < 20
+    g = (g + x / g) / 2.0
+    i = i + 1
+  son
+  return g
+son
+
+fonksiyon sagla(n: tam): u8
+  değişken h: u8 = u8(0)
+  değişken i: tam = 0
+  while i < n
+    h = bit_özel(sola_kaydır(h, 1), u8(i % 256))
+    i = i + 1
+  son
+  return h
+son
+
+yazdır(ebob(1071, 462))
+yazdır(asal_say(100))
+yazdır(karekok(2.0))
+yazdır(sagla(10))
+yazdır(sagla(10) == u8(0))
+yazdır(7 % 3 + (0 - 7) % 3)

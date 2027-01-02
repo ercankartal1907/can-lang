@@ -1,0 +1,111 @@
+# PS/2 fare ve klavye için ortak girdi yoklaması (fare bayt akışı klavye ile aynı 0x60 portundan gelir; 0x64 bit 5 "fareden").
+içe_aktar "klavye_temel.can"
+
+let FARE_X = 0x700
+let FARE_Y = 0x704
+let FARE_DUGME = 0x708
+let FARE_PAKET = 0x710
+let FARE_SAYAC = 0x71C
+let FARE_DEGISTI = 0x720
+
+# Grafik ekranının ölçüsü (vga_mod'un kaydettiği); grafik yokken 320x200.
+fn fare_gen(): tam
+  değişken v = bellek_oku32(0x9CFFE8)
+  if v == 0
+    return 320
+  end
+  return v
+end
+
+fn fare_yuk(): tam
+  değişken v = bellek_oku32(0x9CFFEC)
+  if v == 0
+    return 200
+  end
+  return v
+end
+
+fn kontrolcu_bekle()
+  değişken n = 0
+  while bit_ve(port_oku8(0x64), 2) != 0 and n < 100000
+    n = n + 1
+  end
+end
+
+fn kontrolcuya_yaz(komut: tam, veri: tam, veri_var: tam)
+  kontrolcu_bekle()
+  port_yaz8(0x64, komut)
+  if veri_var == 1
+    kontrolcu_bekle()
+    port_yaz8(0x60, veri)
+  end
+end
+
+# Fareyi açar ve imleci ekranın ortasına koyar.
+fn fare_hazirla()
+  kontrolcuya_yaz(0xA8, 0, 0)
+  kontrolcuya_yaz(0xD4, 0, 0)
+  kontrolcu_bekle()
+  port_yaz8(0x60, 0xF6)
+  değişken n = 0
+  while bit_ve(port_oku8(0x64), 1) == 0 and n < 200000
+    n = n + 1
+  end
+  if bit_ve(port_oku8(0x64), 1) != 0
+    port_oku8(0x60)
+  end
+  kontrolcuya_yaz(0xD4, 0, 0)
+  kontrolcu_bekle()
+  port_yaz8(0x60, 0xF4)
+  n = 0
+  while bit_ve(port_oku8(0x64), 1) == 0 and n < 200000
+    n = n + 1
+  end
+  if bit_ve(port_oku8(0x64), 1) != 0
+    port_oku8(0x60)
+  end
+  bellek_yaz32(FARE_X, 160)
+  bellek_yaz32(FARE_Y, 100)
+  bellek_yaz32(FARE_DUGME, 0)
+  bellek_yaz32(FARE_SAYAC, 0)
+end
+
+fn fare_sinirla(v: tam, en_az: tam, en_cok: tam): tam
+  if v < en_az
+    return en_az
+  end
+  if v > en_cok
+    return en_cok
+  end
+  return v
+end
+
+# Bir fare baytı işler; paket tamamlanınca konumu günceller ve FARE_DEGISTI'yi 1 yapar.
+fn fare_bayti(b: tam)
+  değişken n = bellek_oku32(FARE_SAYAC)
+  if n == 0 and bit_ve(b, 0x08) == 0
+    return 0
+  end
+  bellek_yaz8(FARE_PAKET + n, b)
+  n = n + 1
+  if n < 3
+    bellek_yaz32(FARE_SAYAC, n)
+    return 0
+  end
+  bellek_yaz32(FARE_SAYAC, 0)
+  değişken bayrak = bellek_oku8(FARE_PAKET)
+  değişken dx = bellek_oku8(FARE_PAKET + 1)
+  değişken dy = bellek_oku8(FARE_PAKET + 2)
+  if bit_ve(bayrak, 0x10) != 0
+    dx = dx - 256
+  end
+  if bit_ve(bayrak, 0x20) != 0
+    dy = dy - 256
+  end
+  bellek_yaz32(FARE_X, fare_sinirla(bellek_oku32(FARE_X) + dx, 0, fare_gen() - 1))
+  bellek_yaz32(FARE_Y, fare_sinirla(bellek_oku32(FARE_Y) - dy, 0, fare_yuk() - 1))
+  bellek_yaz32(FARE_DUGME, bit_ve(bayrak, 1))
+  bellek_yaz32(FARE_DEGISTI, 1)
+  return 0
+end
+

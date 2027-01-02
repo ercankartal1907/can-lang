@@ -12,10 +12,15 @@ from typing import Any, FrozenSet
 
 from ..errors import CANError
 
-CAN_VERSION = "0.75.0"
+CAN_VERSION = "2.18.21"
 CAN_IR_VERSION = 1
 CAN_IR_FORMAT = "can-ir"
 MAX_INT_BITS = 4096
+
+# Fixed-width integers (0.86.0, decision 0021): name -> (bits, signed). `tam` is the 64-bit signed one.
+FIXED_INTS = {"u8": (8, False), "u16": (16, False), "u32": (32, False),
+              "i8": (8, True), "i16": (16, True), "i32": (32, True)}
+BIT_OPS = {"bit_and": 2, "bit_or": 2, "bit_xor": 2, "bit_not": 1, "bit_shl": 2, "bit_shr": 2}
 
 
 class IRValidationError(CANError):
@@ -37,6 +42,8 @@ class TypeKind(str, Enum):
     STRUCT = "struct"
     POINTER = "pointer"
     FUNCTION = "function"
+    RESULT = "result"
+    MAP = "map"
     UNKNOWN = "unknown"
 
 
@@ -48,6 +55,50 @@ class CANType:
     signed: bool = True
     element: "CANType | None" = None  # for ARRAY: the scalar element type
     signature: Any = None  # for FUNCTION: (tuple of parameter types, result type)
+    key: "CANType | None" = None  # for MAP: the key type (`element` is the value type)
+    fields: tuple = ()  # for STRUCT: ((field name, field type), ...) in declaration order; `name` is the record's name
+
+
+def is_fixed(ctype) -> bool:
+    """True for an integer type that is not the plain 64-bit signed `tam`."""
+    return ctype is not None and ctype.kind is TypeKind.INT and not (ctype.bits == 64 and ctype.signed)
+
+
+def int_type_name(ctype) -> str:
+    return ("i" if ctype.signed else "u") + str(ctype.bits)
+
+
+def int_range(ctype) -> tuple:
+    bits = ctype.bits
+    return (-(1 << (bits - 1)), (1 << (bits - 1)) - 1) if ctype.signed else (0, (1 << bits) - 1)
+
+
+@dataclass(frozen=True)
+class Record:
+    """A record value (0.86.0, decision 0019): immutable, so a change makes a new one.
+    Shared by the interpreter, the IR evaluator and the VM, so all three print it the same way."""
+    name: str
+    fields: tuple   # field names, in declaration order
+    values: tuple
+
+    def __repr__(self):  # so a record inside a list prints the same way as a record on its own
+        return str(self)
+
+    def __str__(self):
+        shown = ", ".join(f"{n}: {v!r}" if isinstance(v, str) else f"{n}: {v}"
+                          for n, v in zip(self.fields, self.values))
+        return f"{self.name}({shown})"
+
+
+@dataclass(frozen=True)
+class Result:
+    """A result value (0.86.0, decision 0020): a value (ok) or an error text. Shared by all engines."""
+    ok: bool
+    value: Any   # the value when ok, the error text otherwise
+
+    def __str__(self):
+        return f"tamam({self.value!r})" if self.ok and isinstance(self.value, str) else (
+            f"tamam({self.value})" if self.ok else f"hata({self.value!r})")
 
 
 @dataclass(frozen=True)
@@ -127,8 +178,8 @@ class CANModule:
 # `load`/`store` are intentionally absent: memory operations are not part of
 # IR version 1 yet. Adding them requires a pointer-typed model first.
 ALLOWED_OPCODES = frozenset({
-    "const", "phi", "list_make", "list_get", "list_set", "len", "to_text", "to_int", "to_float", "text_upper", "text_lower", "text_contains", "text_trim", "text_starts", "text_ends", "make_closure",
-    "add", "sub", "mul", "div", "mod",
+    "const", "phi", "result_ok", "result_err", "result_is_ok", "result_value", "result_error", "try_int", "try_float", "map_make", "map_get", "map_set", "map_has", "map_keys", "map_values", "map_remove", "int_cast", "bit_and", "bit_or", "bit_xor", "bit_not", "bit_shl", "bit_shr", "record_make", "record_get", "record_set", "list_make", "list_fill", "list_append", "list_get", "list_set", "slice", "len", "to_text", "to_int", "to_float", "text_upper", "text_lower", "text_contains", "text_trim", "text_starts", "text_ends", "make_closure",
+    "add", "sub", "mul", "div", "mod", "floordiv",   # `div` truncates (floats, internal); `floordiv` is the language's `//`
     "eq", "ne", "lt", "le", "gt", "ge",
     "and", "or", "not",
     "call", "call_value", "syscall",

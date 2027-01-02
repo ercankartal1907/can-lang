@@ -1,0 +1,160 @@
+# CAN standart kütüphanesi: düşman yapay zekâsı
+# içe_aktar "std/oyun_yapayzeka.can"
+
+içe_aktar "std/matematik.can"
+
+fn yz_durum_bekle(): tam
+    döndür 0
+son
+
+fn yz_durum_devriye(): tam
+    döndür 1
+son
+
+fn yz_durum_kovala(): tam
+    döndür 2
+son
+
+fn yz_durum_kac(): tam
+    döndür 3
+son
+
+fn _yz_mesafe_kare(x1: ondalık, y1: ondalık, x2: ondalık, y2: ondalık): ondalık
+    değişken dx = x2 - x1
+    değişken dy = y2 - y1
+    döndür (dx * dx) + (dy * dy)
+son
+
+fn yz_mesafe(x1: ondalık, y1: ondalık, x2: ondalık, y2: ondalık): ondalık
+    döndür ondalik_karekok(_yz_mesafe_kare(x1, y1, x2, y2))
+son
+
+fn _yz_cos_derece(derece: ondalık): ondalık
+    değişken pi = 3.141592653589793
+    değişken d = derece
+    iken d > 180.0
+        d = d - 360.0
+    son
+    iken d < -180.0
+        d = d + 360.0
+    son
+    değişken rad = d * (pi / 180.0)
+    değişken r2 = rad * rad
+    değişken terim = 1.0
+    değişken toplam = 1.0
+    değişken i = 1
+    iken i <= 5
+        değişken payda = ondalık_sayı(((2 * i) - 1) * (2 * i))
+        terim = (-terim * r2) / payda
+        toplam = toplam + terim
+        i = i + 1
+    son
+    döndür toplam
+son
+
+fn yz_goruyor_mu(dx: ondalık, dy: ondalık, bakis_x: ondalık, bakis_y: ondalık, hx: ondalık, hy: ondalık, menzil: ondalık, aci_yarim: ondalık): mantıksal
+    eğer menzil <= 0.0
+        döndür yanlış
+    son
+    değişken vx = hx - dx
+    değişken vy = hy - dy
+    değişken mk = (vx * vx) + (vy * vy)
+    eğer mk > (menzil * menzil)
+        döndür yanlış
+    son
+    eğer mk == 0.0
+        döndür doğru
+    son
+    değişken b_boy = ondalik_karekok((bakis_x * bakis_x) + (bakis_y * bakis_y))
+    eğer b_boy == 0.0
+        döndür doğru
+    son
+    değişken h_boy = ondalik_karekok(mk)
+    değişken nokta = ((bakis_x * vx) + (bakis_y * vy)) / (b_boy * h_boy)
+    değişken esik = _yz_cos_derece(aci_yarim)
+    döndür nokta >= esik
+son
+
+fn yz_durum_guncelle(mevcut: tam, can_yuzde: tam, kacis_can_esik: tam, goruyor: mantıksal, mesafe: ondalık, birakma_mesafesi: ondalık): tam
+    eğer can_yuzde <= kacis_can_esik
+        eğer goruyor
+            döndür 3
+        son
+        eğer mesafe <= birakma_mesafesi
+            döndür 3
+        son
+        döndür 1
+    son
+    eğer goruyor
+        döndür 2
+    son
+    eğer mevcut == 2
+        eğer mesafe <= birakma_mesafesi
+            döndür 2
+        son
+        döndür 1
+    son
+    eğer mevcut == 3
+        döndür 1
+    son
+    döndür 1
+son
+
+fn yz_yaklas(dx: ondalık, dy: ondalık, hx: ondalık, hy: ondalık, hiz: ondalık, dt: ondalık): liste[ondalık]
+    değişken vx = hx - dx
+    değişken vy = hy - dy
+    değişken mesafe = ondalik_karekok((vx * vx) + (vy * vy))
+    değişken adim = hiz * dt
+    eğer mesafe <= 0.0
+        döndür [dx, dy]
+    son
+    eğer adim >= mesafe
+        döndür [hx, hy]
+    son
+    değişken nx = dx + ((vx / mesafe) * adim)
+    değişken ny = dy + ((vy / mesafe) * adim)
+    döndür [nx, ny]
+son
+
+fn yz_uzaklas(dx: ondalık, dy: ondalık, tx: ondalık, ty: ondalık, hiz: ondalık, dt: ondalık): liste[ondalık]
+    değişken vx = dx - tx
+    değişken vy = dy - ty
+    değişken mesafe = ondalik_karekok((vx * vx) + (vy * vy))
+    değişken adim = hiz * dt
+    eğer mesafe <= 0.0
+        döndür [dx + adim, dy]
+    son
+    değişken nx = dx + ((vx / mesafe) * adim)
+    değişken ny = dy + ((vy / mesafe) * adim)
+    döndür [nx, ny]
+son
+
+fn yz_devriye_indis(dx: ondalık, dy: ondalık, noktalar: liste[ondalık], mevcut_indis: tam, varis_esik: ondalık): tam
+    değişken n = bolum(uzunluk(noktalar), 2)
+    eğer n <= 0
+        döndür 0
+    son
+    değişken idx = mevcut_indis % n
+    eğer idx < 0
+        idx = 0
+    son
+    değişken hx = noktalar[idx * 2]
+    değişken hy = noktalar[(idx * 2) + 1]
+    eğer _yz_mesafe_kare(dx, dy, hx, hy) <= (varis_esik * varis_esik)
+        döndür (idx + 1) % n
+    son
+    döndür idx
+son
+
+fn yz_adim_uygula(durum: tam, dx: ondalık, dy: ondalık, hedef_x: ondalık, hedef_y: ondalık, devriye_x: ondalık, devriye_y: ondalık, hiz: ondalık, dt: ondalık): liste[ondalık]
+    eğer durum == 2
+        döndür yz_yaklas(dx, dy, hedef_x, hedef_y, hiz, dt)
+    son
+    eğer durum == 3
+        döndür yz_uzaklas(dx, dy, hedef_x, hedef_y, hiz, dt)
+    son
+    eğer durum == 1
+        döndür yz_yaklas(dx, dy, devriye_x, devriye_y, hiz, dt)
+    son
+    döndür [dx, dy]
+son

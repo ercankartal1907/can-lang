@@ -1,0 +1,51 @@
+# Gerçek zaman saati (CMOS RTC, portlar 0x70/0x71) (0.109.0, karar 0050). Saat, makinenin saatidir
+# (QEMU varsayılan olarak UTC verir; `-rtc base=localtime` ile yerel saat).
+
+fn rtc_oku(yazmac: tam): tam
+  port_yaz8(0x70, yazmac)
+  return port_oku8(0x71)
+end
+
+# Bir saat yazmacını ikili sayı olarak okur (BCD ise çevirir).
+fn rtc_deger(yazmac: tam): tam
+  değişken n = 0
+  while bit_ve(rtc_oku(0x0A), 128) != 0 and n < 100000
+    n = n + 1
+  end
+  değişken v = rtc_oku(yazmac)
+  if bit_ve(rtc_oku(0x0B), 4) == 0
+    v = sağa_kaydır(v, 4) * 10 + bit_ve(v, 15)
+  end
+  return v
+end
+
+fn iki_hane(adres: tam, v: tam)
+  değişken onlar = 0
+  değişken birler = v
+  while birler >= 10
+    birler = birler - 10
+    onlar = onlar + 1
+  end
+  bellek_yaz8(adres, 48 + onlar % 10)
+  bellek_yaz8(adres + 1, 48 + birler)
+end
+
+# "YYYY-MM-DD" (10 bayt) adrese yazar.
+fn tarih_bellege(adres: tam)
+  bellek_yaz8(adres, 50)
+  bellek_yaz8(adres + 1, 48)
+  iki_hane(adres + 2, rtc_deger(9))
+  bellek_yaz8(adres + 4, 45)
+  iki_hane(adres + 5, rtc_deger(8))
+  bellek_yaz8(adres + 7, 45)
+  iki_hane(adres + 8, rtc_deger(7))
+end
+
+# "SS:DD:SS" (8 bayt) adrese yazar.
+fn saat_bellege(adres: tam)
+  iki_hane(adres, rtc_deger(4))
+  bellek_yaz8(adres + 2, 58)
+  iki_hane(adres + 3, rtc_deger(2))
+  bellek_yaz8(adres + 5, 58)
+  iki_hane(adres + 6, rtc_deger(0))
+end

@@ -1,0 +1,85 @@
+# CAN standart kütüphanesi: istatistik (tam sayı listeleri)
+# Kullanım: içe_aktar "std/istatistik.can"
+içe_aktar "std/liste.can"
+içe_aktar "std/matematik.can"
+
+fn ist_aralik(xs: liste[tam]): tam
+    eğer uzunluk(xs) == 0
+        döndür 0
+    son
+    döndür liste_en_buyuk(xs) - liste_en_kucuk(xs)
+son
+
+# Sıralı listenin ortasındaki değer (çift sayıda ise iki ortanın tam ortalaması)
+fn ist_medyan(xs: liste[tam]): tam
+    let n: tam = uzunluk(xs)
+    eğer n == 0
+        döndür 0
+    son
+    let s: liste[tam] = liste_sirala(xs)
+    eğer n % 2 == 1
+        döndür s[bolum(n, 2)]
+    son
+    döndür bolum(s[bolum(n, 2) - 1] + s[bolum(n, 2)], 2)
+son
+
+# En sık geçen değer (eşitlikte küçük olan)
+fn ist_mod(xs: liste[tam]): tam
+    eğer uzunluk(xs) == 0
+        döndür 0
+    son
+    let s: liste[tam] = liste_sirala(xs)
+    let en: tam = s[0]
+    let en_say: tam = 0
+    let i: tam = 0
+    iken i < uzunluk(s)
+        let j: tam = i + 1
+        let surer: mantıksal = doğru
+        iken surer
+            eğer j < uzunluk(s)
+                eğer s[j] == s[i]
+                    j = j + 1
+                değilse
+                    surer = yanlış
+                son
+            değilse
+                surer = yanlış
+            son
+        son
+        eğer j - i > en_say
+            en_say = j - i
+            en = s[i]
+        son
+        i = j
+    son
+    döndür en
+son
+
+# Ortalamadan sapmaların karelerinin ortalaması (tam bölme)
+fn ist_varyans(xs: liste[tam]): tam
+    let n: tam = uzunluk(xs)
+    eğer n == 0
+        döndür 0
+    son
+    let o: tam = bolum(liste_topla(xs), n)
+    let t: tam = 0
+    let i: tam = 0
+    iken i < n
+        let f: tam = xs[i] - o
+        t = t + f * f
+        i = i + 1
+    son
+    döndür bolum(t, n)
+son
+
+fn ist_standart_sapma(xs: liste[tam]): tam
+    döndür karekok(ist_varyans(xs))
+son
+
+# a, b'nin yüzde kaçı (tam)
+fn ist_yuzde(a: tam, b: tam): tam
+    eğer b == 0
+        döndür 0
+    son
+    döndür bolum(a * 100, b)
+son

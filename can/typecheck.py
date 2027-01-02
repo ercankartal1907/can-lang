@@ -12,11 +12,13 @@ from __future__ import annotations
 
 from .errors import located
 from .ir.core import CANType, TypeKind
-from .lower import BOOL, FLOAT, INT, TEXT, VOID, LowerError, _resolve
-from .rules import BUILTINS, RuleError, binary_type, builtin_type, unary_type
+from .lower import BOOL, FLOAT, INT, TEXT, VOID, LowerError, _RECORDS, _field_of, _resolve
+from .compiler.ast import SLICE
+from .rules import BUILTINS, RESULT_FUNCS, RuleError, binary_type, builtin_type, result_type, unary_type
 
 _SCALAR = (INT, FLOAT, BOOL, TEXT)
-_PRINTABLE = (TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING, TypeKind.ARRAY)
+_PRINTABLE = (TypeKind.INT, TypeKind.FLOAT, TypeKind.BOOL, TypeKind.STRING, TypeKind.ARRAY, TypeKind.STRUCT,
+              TypeKind.RESULT, TypeKind.MAP)
 _NUMERIC = (INT, FLOAT)
 def _error(message, node):
     return LowerError(located(f"tür uyuşmazlığı: {message}", node.line, node.col))
@@ -46,6 +48,16 @@ class _Checker:
                 raise _error(str(ex), e)
         if k == "binary":
             return self.binary(e, env)
+        if k == "map":
+            ts = [self.expr(x, env) for x in e.args]
+            if not ts or any(t is None for t in ts):
+                return None
+            keys, values = ts[0::2], ts[1::2]
+            if any(t != keys[0] for t in keys) or any(t != values[0] for t in values):
+                raise _error("sözlük anahtarlarının ve değerlerinin türleri aynı olmalı.", e)
+            if keys[0].kind not in (TypeKind.INT, TypeKind.STRING):
+                raise _error("sözlük anahtarı yalnızca tam sayı veya metin olabilir.", e)
+            return CANType(TypeKind.MAP, element=values[0], key=keys[0])
         if k == "list":
             items = [self.expr(x, env) for x in e.args]
             known = [t for t in items if t is not None]
@@ -58,6 +70,10 @@ class _Checker:
         if k == "index":
             container = self.expr(e.left, env)
             index = self.expr(e.right, env)
+            if container is not None and container.kind is TypeKind.MAP:
+                if index is not None and index != container.key:
+                    raise _error("anahtar türü sözlüğün anahtar türüyle uyuşmuyor.", e)
+                return container.element
             if container is not None and container.kind not in (TypeKind.ARRAY, TypeKind.STRING):
                 raise _error("indeksleme yalnızca liste ve metin üzerinde.", e)
             if index is not None and index != INT:
@@ -67,6 +83,14 @@ class _Checker:
             return container.element if container.kind is TypeKind.ARRAY else TEXT
         if k == "call":
             return self.call(e, env)
+        if k == "field":
+            container = self.expr(e.left, env)
+            if container is None:
+                return None
+            try:
+                return _field_of(container, e.value)
+            except LowerError as ex:
+                raise _error(str(ex), e)
         return None
 
     def binary(self, e, env):
@@ -79,11 +103,24 @@ class _Checker:
     def call(self, e, env):
         args = [self.expr(x, env) for x in e.args]
         name = e.value
-        if name in BUILTINS:  # builtins win over user functions, as in the interpreter
+        if name in RESULT_FUNCS:
+            try:
+                return result_type(RESULT_FUNCS[name], args)
+            except RuleError as ex:
+                raise _error(str(ex), e)
+        if name in BUILTINS or name == SLICE:  # builtins win over user functions, as in the interpreter
             try:
                 return builtin_type(name, args)
             except RuleError as ex:
                 raise _error(str(ex), e)
+        if name in _RECORDS:
+            fields = _RECORDS[name].fields
+            if len(args) != len(fields):
+                raise _error(f"{name}: {len(fields)} alan bekleniyor.", e)
+            for (fname, ftype), t in zip(fields, args):
+                if t is not None and t != ftype:
+                    raise _error(f"{name}.{fname}: alan türü {ftype.kind.value}, verilen {t.kind.value}.", e)
+            return _RECORDS[name]
         if name not in self.sigs:
             return None
         sig = self.sigs[name]
@@ -124,13 +161,31 @@ class _Checker:
             container = env.get(s.name)
             index = self.expr(s.index, env)
             value = self.expr(s.expr, env)
-            if container is not None:
+            if container is not None and container.kind is TypeKind.MAP:
+                if index is not None and index != container.key:
+                    raise _error("anahtar türü sözlüğün anahtar türüyle uyuşmuyor.", s)
+                if value is not None and value != container.element:
+                    raise _error("atanan değer sözlüğün değer türüyle uyuşmuyor.", s)
+            elif container is not None:
                 if container.kind is not TypeKind.ARRAY:
                     raise _error("indeks ataması yalnızca liste üzerinde.", s)
                 if index is not None and index != INT:
                     raise _error("liste indeksi tam sayı olmalı.", s)
                 if value is not None and value != container.element:
                     raise _error("atanan değer liste elemanı türüyle uyuşmuyor.", s)
+        elif k == "field_assign":
+            record = env.get(s.name)
+            value = self.expr(s.expr, env)
+            if record is not None:
+                try:
+                    ftype = record
+                    for field in s.index:
+                        ftype = _field_of(ftype, field)
+                except LowerError as ex:
+                    raise _error(str(ex), s)
+                if value is not None and value != ftype:
+                    raise _error(f"{s.name}.{'.'.join(s.index)}: atanan değer türü {value.kind.value}, "
+                                 f"alan {ftype.kind.value}.", s)
         elif k in ("if", "while"):
             cond = self.expr(s.expr, env)
             if cond is not None and cond != BOOL:

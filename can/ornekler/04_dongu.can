@@ -1,0 +1,6 @@
+# 4. Döngü: 1'den 10'a kadar sayar ve çarpım tablosu yazar.
+let i = 1
+iken i <= 10
+    yazdır("7 x " + metin_yap(i) + " = " + metin_yap(7 * i))
+    i = i + 1
+son

@@ -1,0 +1,113 @@
+# CAN standart kütüphanesi: dosya yolu işleri (yalnızca metin, dosya sistemine dokunmaz)
+# Kullanım: içe_aktar "std/dosya.can"
+içe_aktar "std/metin.can"
+
+# yol_birlestir("a/b", "c.txt") -> "a/b/c.txt" (çift / olmaz)
+fn yol_birlestir(a: metin, b: metin): metin
+    eğer uzunluk(a) == 0
+        döndür b
+    son
+    eğer uzunluk(b) == 0
+        döndür a
+    son
+    eğer a[uzunluk(a) - 1] == "/"
+        eğer b[0] == "/"
+            döndür a + kes(b, 1, uzunluk(b))
+        son
+        döndür a + b
+    son
+    eğer b[0] == "/"
+        döndür a + b
+    son
+    döndür a + "/" + b
+son
+
+fn _son_bolme(yol: metin): tam
+    let i: tam = uzunluk(yol) - 1
+    iken i >= 0
+        eğer yol[i] == "/"
+            döndür i
+        son
+        i = i - 1
+    son
+    döndür 0 - 1
+son
+
+# dosya_adi("a/b/c.txt") -> "c.txt"
+fn dosya_adi(yol: metin): metin
+    döndür kes(yol, _son_bolme(yol) + 1, uzunluk(yol))
+son
+
+# dizin_adi("a/b/c.txt") -> "a/b" ; dizin yoksa ""
+fn dizin_adi(yol: metin): metin
+    let i: tam = _son_bolme(yol)
+    eğer i < 0
+        döndür ""
+    son
+    eğer i == 0
+        döndür "/"
+    son
+    döndür kes(yol, 0, i)
+son
+
+# uzanti("a/b/c.tar.gz") -> "gz" ; yoksa ""  (".gizli" gibi baştaki nokta uzantı sayılmaz)
+fn uzanti(yol: metin): metin
+    let ad: metin = dosya_adi(yol)
+    let i: tam = uzunluk(ad) - 1
+    iken i > 0
+        eğer ad[i] == "."
+            döndür kes(ad, i + 1, uzunluk(ad))
+        son
+        i = i - 1
+    son
+    döndür ""
+son
+
+# uzantisiz_ad("a/c.txt") -> "c"
+fn uzantisiz_ad(yol: metin): metin
+    let ad: metin = dosya_adi(yol)
+    let u: metin = uzanti(yol)
+    eğer uzunluk(u) == 0
+        döndür ad
+    son
+    döndür kes(ad, 0, uzunluk(ad) - uzunluk(u) - 1)
+son
+
+# uzanti_degistir("a/c.txt", "md") -> "a/c.md"
+fn uzanti_degistir(yol: metin, yeni: metin): metin
+    let u: metin = uzanti(yol)
+    eğer uzunluk(u) == 0
+        döndür yol + "." + yeni
+    son
+    döndür kes(yol, 0, uzunluk(yol) - uzunluk(u)) + yeni
+son
+
+# Dizin listesinden yalnızca verilen uzantıdakileri süzer: uzantiya_gore(dizin_listele("."), "can")
+fn uzantiya_gore(adlar: liste[metin], ux: metin): liste[metin]
+    let r: liste[metin] = liste_yap(0, "")
+    let i: tam = 0
+    iken i < uzunluk(adlar)
+        eğer uzanti(adlar[i]) == ux
+            r = liste_ekle(r, adlar[i])
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# Satır satır dosya okuma: dosya_satirlari("a.txt") -> satırlar (sondaki boş satır atılır)
+fn satirlara_bol(icerik: metin): liste[metin]
+    let r: liste[metin] = ayir(degistir(icerik, "\r\n", "\n"), "\n")
+    eğer uzunluk(r) > 0
+        eğer uzunluk(r[uzunluk(r) - 1]) == 0
+            let k: liste[metin] = liste_yap(0, "")
+            let i: tam = 0
+            iken i < uzunluk(r) - 1
+                k = liste_ekle(k, r[i])
+                i = i + 1
+            son
+            döndür k
+        son
+    son
+    döndür r
+son

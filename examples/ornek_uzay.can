@@ -1,0 +1,367 @@
+# ornek_uzay.can — Aynı anda 8 düşman, düşman ateşi, birden çok mermi, 5 dalga ve 5. dalgada boss (güçlü düşman)
+# Çalıştırma: can pencere ornek_uzay.can
+
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+fn uzay_dalga_kur(d: metin, dalga: tam): metin
+    d = oyun_koy_sayi(d, "dalga", dalga)
+    d = oyun_koy_sayi(d, "yon", 1)
+    eğer dalga < 5
+        # 8 düşman (4x2 formasyon)
+        d = oyun_koy_sayi(d, "boss_aktif", 0)
+        değişken i = 0
+        iken i < 8
+            değişken sx = 35 + ((i % 4) * 62)
+            değişken sy = 30 + (tam_sayı(ondalık_sayı(i) / 4.0) * 34)
+            d = oyun_koy_sayi(d, "dx" + metin_yap(i), sx)
+            d = oyun_koy_sayi(d, "dy" + metin_yap(i), sy)
+            d = oyun_koy_sayi(d, "da" + metin_yap(i), 1)
+            i = i + 1
+        son
+    değilse
+        # 5. Dalga: Güçlü düşman (Boss)
+        değişken j = 0
+        iken j < 8
+            d = oyun_koy_sayi(d, "da" + metin_yap(j), 0)
+            j = j + 1
+        son
+        d = oyun_koy_sayi(d, "boss_aktif", 1)
+        d = oyun_koy_sayi(d, "boss_x", 110)
+        d = oyun_koy_sayi(d, "boss_y", 35)
+        d = oyun_koy_sayi(d, "boss_can", 12)
+    son
+    döndür d
+son
+
+fn uzay_baslangic(): metin
+    değişken d = ""
+    d = oyun_koy_sayi(d, "gx", 140)
+    d = oyun_koy_sayi(d, "can", 5)
+    d = oyun_koy_sayi(d, "puan", 0)
+    d = oyun_koy_sayi(d, "bitti", 0)
+    d = oyun_koy_sayi(d, "kazandi", 0)
+    d = oyun_koy_sayi(d, "sayac", 0)
+    d = oyun_koy_sayi(d, "tohum", 9001)
+    # 4 oyuncu mermisi yuvası
+    değişken i = 0
+    iken i < 4
+        d = oyun_koy_sayi(d, "ma" + metin_yap(i), 0)
+        d = oyun_koy_sayi(d, "mx" + metin_yap(i), 0)
+        d = oyun_koy_sayi(d, "my" + metin_yap(i), 0)
+        i = i + 1
+    son
+    # 3 düşman mermisi yuvası
+    i = 0
+    iken i < 3
+        d = oyun_koy_sayi(d, "dma" + metin_yap(i), 0)
+        d = oyun_koy_sayi(d, "dmx" + metin_yap(i), 0)
+        d = oyun_koy_sayi(d, "dmy" + metin_yap(i), 0)
+        i = i + 1
+    son
+    d = uzay_dalga_kur(d, 1)
+    döndür d
+son
+
+fn uzay_ciz(d: metin): metin
+    değişken c = cizim_zemin(300, 300, "#020617")
+    eğer oyun_sayi(d, "bitti", 0) == 1
+        c = c + cizim_dikdortgen(35, 95, 230, 105, "#450a0a")
+        c = c + cizim_yazi(92, 125, "OYUN BITTI", "#f87171")
+        c = c + cizim_yazi(96, 158, "Puan: " + metin_yap(oyun_sayi(d, "puan", 0)), "#ffffff")
+        döndür c
+    son
+    eğer oyun_sayi(d, "kazandi", 0) == 1
+        c = c + cizim_dikdortgen(35, 95, 230, 105, "#14532d")
+        c = c + cizim_yazi(82, 125, "TEBRIKLER!", "#4ade80")
+        c = c + cizim_yazi(80, 158, "Puan: " + metin_yap(oyun_sayi(d, "puan", 0)), "#ffffff")
+        döndür c
+    son
+    # Oyuncu gemisi
+    değişken gx = oyun_sayi(d, "gx", 140)
+    c = c + cizim_dikdortgen(gx, 265, 24, 14, "#38bdf8")
+    # Oyuncu mermileri
+    değişken i = 0
+    iken i < 4
+        eğer oyun_sayi(d, "ma" + metin_yap(i), 0) == 1
+            c = c + cizim_dikdortgen(oyun_sayi(d, "mx" + metin_yap(i), 0), oyun_sayi(d, "my" + metin_yap(i), 0), 4, 10, "#facc15")
+        son
+        i = i + 1
+    son
+    # Düşman mermileri
+    i = 0
+    iken i < 3
+        eğer oyun_sayi(d, "dma" + metin_yap(i), 0) == 1
+            c = c + cizim_dikdortgen(oyun_sayi(d, "dmx" + metin_yap(i), 0), oyun_sayi(d, "dmy" + metin_yap(i), 0), 4, 10, "#fb7185")
+        son
+        i = i + 1
+    son
+    # Düşmanlar veya Boss
+    eğer oyun_sayi(d, "boss_aktif", 0) == 1
+        değişken bx = oyun_sayi(d, "boss_x", 110)
+        değişken by = oyun_sayi(d, "boss_y", 35)
+        değişken bc = oyun_sayi(d, "boss_can", 12)
+        c = c + cizim_dikdortgen(bx, by, 76, 36, "#dc2626")
+        c = c + cizim_yazi(bx + 12, by + 22, "BOSS:" + metin_yap(bc), "#ffffff")
+    değilse
+        i = 0
+        iken i < 8
+            eğer oyun_sayi(d, "da" + metin_yap(i), 0) == 1
+                c = c + cizim_dikdortgen(oyun_sayi(d, "dx" + metin_yap(i), 0), oyun_sayi(d, "dy" + metin_yap(i), 0), 28, 18, "#ef4444")
+            son
+            i = i + 1
+        son
+    son
+    döndür c
+son
+
+fn uzay_arayuz(d: metin): metin
+    değişken s = pencere_baslik("Uzay Savunması (5 Dalga)")
+    s = s + pencere_yazi("Puan: " + metin_yap(oyun_sayi(d, "puan", 0)) + "  Can: " + metin_yap(oyun_sayi(d, "can", 5)) + "  Dalga: " + metin_yap(oyun_sayi(d, "dalga", 1)) + "/5")
+    s = s + pencere_tuval("sahne", 300, 300, uzay_ciz(d))
+    s = s + pencere_dugme("yeniden", "Yeniden Başlat")
+    s = s + pencere_klavye()
+    s = s + pencere_zaman(70)
+    döndür s
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    değişken d = durum
+    eğer uzunluk(d) == 0
+        d = uzay_baslangic()
+    son
+    eğer ad == "yeniden"
+        d = uzay_baslangic()
+        döndür uzay_arayuz(d) + "\nDURUM:" + d
+    son
+    eğer oyun_sayi(d, "bitti", 0) == 1
+        döndür uzay_arayuz(d) + "\nDURUM:" + d
+    son
+    eğer oyun_sayi(d, "kazandi", 0) == 1
+        döndür uzay_arayuz(d) + "\nDURUM:" + d
+    son
+    eğer ad == "tus"
+        değişken tus = girdi_al(degerler, "tus")
+        değişken gx = oyun_sayi(d, "gx", 140)
+        eğer tus == "Left"
+            eğer gx > 8
+                gx = gx - 16
+            son
+        son
+        eğer tus == "Right"
+            eğer gx < 268
+                gx = gx + 16
+            son
+        son
+        eğer tus == " " veya tus == "space"
+            değişken i = 0
+            iken i < 4
+                eğer oyun_sayi(d, "ma" + metin_yap(i), 0) == 0
+                    d = oyun_koy_sayi(d, "ma" + metin_yap(i), 1)
+                    d = oyun_koy_sayi(d, "mx" + metin_yap(i), gx + 10)
+                    d = oyun_koy_sayi(d, "my" + metin_yap(i), 252)
+                    kır
+                son
+                i = i + 1
+            son
+        son
+        d = oyun_koy_sayi(d, "gx", gx)
+    son
+    eğer ad == "tik"
+        değişken dalga = oyun_sayi(d, "dalga", 1)
+        değişken yon = oyun_sayi(d, "yon", 1)
+        değişken sayac = oyun_sayi(d, "sayac", 0) + 1
+        değişken t = rastgele_sonraki(oyun_sayi(d, "tohum", 9001))
+        d = oyun_koy_sayi(d, "sayac", sayac)
+        d = oyun_koy_sayi(d, "tohum", t)
+        # Oyuncu mermilerini ilerlet
+        değişken i = 0
+        iken i < 4
+            eğer oyun_sayi(d, "ma" + metin_yap(i), 0) == 1
+                değişken my = oyun_sayi(d, "my" + metin_yap(i), 0) - 16
+                eğer my < 0
+                    d = oyun_koy_sayi(d, "ma" + metin_yap(i), 0)
+                değilse
+                    d = oyun_koy_sayi(d, "my" + metin_yap(i), my)
+                son
+            son
+            i = i + 1
+        son
+        # Düşman mermilerini ilerlet ve oyuncuya çarpma
+        değişken gx = oyun_sayi(d, "gx", 140)
+        i = 0
+        iken i < 3
+            eğer oyun_sayi(d, "dma" + metin_yap(i), 0) == 1
+                değişken dmx = oyun_sayi(d, "dmx" + metin_yap(i), 0)
+                değişken dmy = oyun_sayi(d, "dmy" + metin_yap(i), 0) + 10
+                eğer dmy > 300
+                    d = oyun_koy_sayi(d, "dma" + metin_yap(i), 0)
+                değilse
+                    d = oyun_koy_sayi(d, "dmy" + metin_yap(i), dmy)
+                    eğer dmy >= 260
+                        eğer dmy <= 282
+                            eğer dmx >= gx
+                                eğer dmx <= (gx + 24)
+                                    d = oyun_koy_sayi(d, "dma" + metin_yap(i), 0)
+                                    değişken can = oyun_sayi(d, "can", 5) - 1
+                                    d = oyun_koy_sayi(d, "can", can)
+                                    eğer can <= 0
+                                        d = oyun_koy_sayi(d, "bitti", 1)
+                                    son
+                                son
+                            son
+                        son
+                    son
+                son
+            son
+            i = i + 1
+        son
+        # Boss veya 8 düşman hareketi + çarpışma + ateş
+        eğer oyun_sayi(d, "boss_aktif", 0) == 1
+            değişken bx = oyun_sayi(d, "boss_x", 110) + (yon * 5)
+            eğer bx < 10
+                yon = 1
+                bx = 10
+            son
+            eğer bx > 214
+                yon = -1
+                bx = 214
+            son
+            d = oyun_koy_sayi(d, "boss_x", bx)
+            d = oyun_koy_sayi(d, "yon", yon)
+            değişken by = oyun_sayi(d, "boss_y", 35)
+            # Boss ateşi
+            eğer (sayac % 8) == 0
+                i = 0
+                iken i < 3
+                    eğer oyun_sayi(d, "dma" + metin_yap(i), 0) == 0
+                        d = oyun_koy_sayi(d, "dma" + metin_yap(i), 1)
+                        d = oyun_koy_sayi(d, "dmx" + metin_yap(i), bx + 36)
+                        d = oyun_koy_sayi(d, "dmy" + metin_yap(i), by + 36)
+                        kır
+                    son
+                    i = i + 1
+                son
+            son
+            # Oyuncu mermisi Boss'a değdi mi?
+            i = 0
+            iken i < 4
+                eğer oyun_sayi(d, "ma" + metin_yap(i), 0) == 1
+                    değişken mx = oyun_sayi(d, "mx" + metin_yap(i), 0)
+                    değişken my = oyun_sayi(d, "my" + metin_yap(i), 0)
+                    eğer mx >= bx
+                        eğer mx <= (bx + 76)
+                            eğer my >= by
+                                eğer my <= (by + 36)
+                                    d = oyun_koy_sayi(d, "ma" + metin_yap(i), 0)
+                                    değişken bcan = oyun_sayi(d, "boss_can", 12) - 1
+                                    d = oyun_koy_sayi(d, "boss_can", bcan)
+                                    d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + 50)
+                                    eğer bcan <= 0
+                                        d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + 500)
+                                        d = oyun_koy_sayi(d, "kazandi", 1)
+                                    son
+                                son
+                            son
+                        son
+                    son
+                son
+                i = i + 1
+            son
+        değilse
+            değişken kalan = 0
+            değişken carpti_duvar = yanlış
+            i = 0
+            iken i < 8
+                eğer oyun_sayi(d, "da" + metin_yap(i), 0) == 1
+                    kalan = kalan + 1
+                    değişken dx = oyun_sayi(d, "dx" + metin_yap(i), 0) + (yon * (2 + dalga))
+                    eğer dx < 8
+                        carpti_duvar = doğru
+                    son
+                    eğer dx > 264
+                        carpti_duvar = doğru
+                    son
+                    d = oyun_koy_sayi(d, "dx" + metin_yap(i), dx)
+                son
+                i = i + 1
+            son
+            eğer carpti_duvar
+                d = oyun_koy_sayi(d, "yon", -yon)
+                i = 0
+                iken i < 8
+                    eğer oyun_sayi(d, "da" + metin_yap(i), 0) == 1
+                        d = oyun_koy_sayi(d, "dy" + metin_yap(i), oyun_sayi(d, "dy" + metin_yap(i), 0) + 10)
+                    son
+                    i = i + 1
+                son
+            son
+            # Düşman ateşi
+            eğer (sayac % 12) == 0
+                eğer kalan > 0
+                    değişken sec = rastgele_aralik(t, 0, 7)
+                    eğer oyun_sayi(d, "da" + metin_yap(sec), 0) == 1
+                        değişken k = 0
+                        iken k < 3
+                            eğer oyun_sayi(d, "dma" + metin_yap(k), 0) == 0
+                                d = oyun_koy_sayi(d, "dma" + metin_yap(k), 1)
+                                d = oyun_koy_sayi(d, "dmx" + metin_yap(k), oyun_sayi(d, "dx" + metin_yap(sec), 0) + 12)
+                                d = oyun_koy_sayi(d, "dmy" + metin_yap(k), oyun_sayi(d, "dy" + metin_yap(sec), 0) + 18)
+                                kır
+                            son
+                            k = k + 1
+                        son
+                    son
+                son
+            son
+            # Çarpışma: oyuncu mermileri vs 8 düşman
+            i = 0
+            iken i < 4
+                eğer oyun_sayi(d, "ma" + metin_yap(i), 0) == 1
+                    değişken mx = oyun_sayi(d, "mx" + metin_yap(i), 0)
+                    değişken my = oyun_sayi(d, "my" + metin_yap(i), 0)
+                    değişken j = 0
+                    iken j < 8
+                        eğer oyun_sayi(d, "da" + metin_yap(j), 0) == 1
+                            değişken dx2 = oyun_sayi(d, "dx" + metin_yap(j), 0)
+                            değişken dy2 = oyun_sayi(d, "dy" + metin_yap(j), 0)
+                            eğer mx >= dx2
+                                eğer mx <= (dx2 + 28)
+                                    eğer my >= dy2
+                                        eğer my <= (dy2 + 18)
+                                            d = oyun_koy_sayi(d, "ma" + metin_yap(i), 0)
+                                            d = oyun_koy_sayi(d, "da" + metin_yap(j), 0)
+                                            d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + 40)
+                                            kır
+                                        son
+                                    son
+                                son
+                            son
+                        son
+                        j = j + 1
+                    son
+                son
+                i = i + 1
+            son
+            # Kalan düşman kontrolü -> sonraki dalga
+            kalan = 0
+            i = 0
+            iken i < 8
+                eğer oyun_sayi(d, "da" + metin_yap(i), 0) == 1
+                    kalan = kalan + 1
+                son
+                i = i + 1
+            son
+            eğer kalan == 0
+                d = uzay_dalga_kur(d, dalga + 1)
+            son
+        son
+    son
+    döndür uzay_arayuz(d) + "\nDURUM:" + d
+son
+
+değişken ilk = uzay_baslangic()
+yazdır(uzay_arayuz(ilk))
+

@@ -1,0 +1,219 @@
+# PS/2 klavye sürücüsü: tarama kodu okuma, karaktere çevirme, özel tuşlar, tuş bekleme. Kuyruk ve sabitler klavye_temel.can'da.
+içe_aktar "klavye_temel.can"
+içe_aktar "utf8tr.can"
+içe_aktar "gui.can"
+içe_aktar "usb.can"
+
+# Bir tarama kodu bekliyorsa onu, yoksa -1 döndürür. Boştayken masaüstü açıksa gui_bosta() fareyi işler ve çizer (2.2.0).
+fn klavye_tara(): tam
+  değişken k = klavye_tara_ham()
+  if k < 0 and bellek_oku32(0x9A1000) == 1
+    gui_bosta()
+  end
+  return k
+end
+
+fn klavye_tara_ham(): tam
+  değişken bas = bellek_oku32(KUYRUK_BAS)
+  if bas == bellek_oku32(KUYRUK_SON)
+    usb_yokla()
+  end
+  if bas != bellek_oku32(KUYRUK_SON)
+    bellek_yaz32(KUYRUK_BAS, bas + 1)
+    return bellek_oku8(KUYRUK + bit_ve(bas, 255))
+  end
+  değişken durum = port_oku8(KLAVYE_DURUM)
+  if durum == 255 or bit_ve(durum, 1) == 0
+    return 0 - 1
+  end
+  if bit_ve(durum, 0x20) != 0
+    fare_halkaya(port_oku8(KLAVYE_VERI))
+    return 0 - 1
+  end
+  return port_oku8(KLAVYE_VERI)
+end
+
+# Türkçe harf tuşları (2.15.0): 0x300 + utf8tr dizini; harf tuşu değilse 0.
+fn klavye_tr_harf(kod: tam, ust: tam): tam
+  değişken u = 0
+  if ust == 1
+    u = 1
+  end
+  if kod == 0x17
+    if u == 1
+      return 73
+    end
+    return 0x308
+  end
+  if kod == 0x28
+    if u == 1
+      return 0x309
+    end
+    return 105
+  end
+  if kod == 0x1A
+    return 0x306 + u
+  end
+  if kod == 0x1B
+    return 0x304 + u
+  end
+  if kod == 0x27
+    return 0x30A + u
+  end
+  if kod == 0x33
+    return 0x302 + u
+  end
+  if kod == 0x34
+    return 0x300 + u
+  end
+  return 0
+end
+
+# Bir tarama kodunu karaktere çevirir (değişim durumunu günceller); karakter değilse 0.
+fn klavye_cevir(kod: tam): tam
+  if kod == 0x2A or kod == 0x36
+    bellek_yaz32(DEGISIM_DURUMU, 1)
+    return 0
+  end
+  if kod == 0xAA or kod == 0xB6
+    bellek_yaz32(DEGISIM_DURUMU, 0)
+    return 0
+  end
+  if kod == 0x38
+    bellek_yaz32(ALTGR_DURUMU, 1)
+    return 0
+  end
+  if kod == 0xB8
+    bellek_yaz32(ALTGR_DURUMU, 0)
+    return 0
+  end
+  if bellek_oku32(DUZEN_TR) == 1
+    # Turkce Q (2.13.1): tarama kodlari konumsaldir; Turkce harfler ASCII'ye indirgenir (ı->i, ğ->g, ü->u, ş->s, ö->o, ç->c).
+    if kod == 0x56
+      if bellek_oku32(ALTGR_DURUMU) == 1
+        return 124
+      end
+      if bellek_oku32(DEGISIM_DURUMU) == 1
+        return 62
+      end
+      return 60
+    end
+    if kod >= 58
+      return 0
+    end
+    if bellek_oku32(ALTGR_DURUMU) == 0
+      değişken tc = klavye_tr_harf(kod, bellek_oku32(DEGISIM_DURUMU))
+      if tc != 0
+        return tc
+      end
+    end
+    if bellek_oku32(ALTGR_DURUMU) == 1
+      değişken a = bayt_al(ALTGR_TR, kod)
+      if a != 0
+        return a
+      end
+    end
+    if bellek_oku32(DEGISIM_DURUMU) == 1
+      return bayt_al(DEGISIMLI_TR, kod)
+    end
+    return bayt_al(NORMAL_TR, kod)
+  end
+  if kod >= 58
+    return 0
+  end
+  if bellek_oku32(DEGISIM_DURUMU) == 1
+    return bayt_al(DEGISIMLI, kod)
+  end
+  return bayt_al(NORMAL, kod)
+end
+
+# Beklemeden bir karakter kodu (ASCII) döndürür; basılmış karakter yoksa 0.
+fn klavye_harf(): tam
+  değişken kod = klavye_tara()
+  if kod < 0
+    return 0
+  end
+  değişken h = klavye_cevir(kod)
+  if h >= 0x300
+    return 0
+  end
+  return h
+end
+
+# Bir karakter basılana kadar bekler.
+fn klavye_oku(): tam
+  değişken c = klavye_harf()
+  while c == 0
+    c = klavye_harf()
+  end
+  return c
+end
+
+# Özel tuşlar (0.104.0): ok tuşları ve işlev tuşları 256'dan büyük kodlarla döner.
+let TUS_YUKARI = 257
+let TUS_ASAGI = 258
+let TUS_SOL = 259
+let TUS_SAG = 260
+let TUS_BAS = 261
+let TUS_SONA = 262
+let TUS_SIL = 263
+let TUS_SAYFA_YUKARI = 264
+let TUS_SAYFA_ASAGI = 265
+let TUS_F5 = 266
+let TUS_F10 = 267
+
+# Bir tarama kodunu özel tuş koduna çevirir; özel tuş değilse 0. (0xE0 öneki yok sayılır: sayısal tuş takımı da aynı.)
+fn klavye_ozel(kod: tam): tam
+  if kod == 0x48
+    return TUS_YUKARI
+  end
+  if kod == 0x50
+    return TUS_ASAGI
+  end
+  if kod == 0x4B
+    return TUS_SOL
+  end
+  if kod == 0x4D
+    return TUS_SAG
+  end
+  if kod == 0x47
+    return TUS_BAS
+  end
+  if kod == 0x4F
+    return TUS_SONA
+  end
+  if kod == 0x53
+    return TUS_SIL
+  end
+  if kod == 0x49
+    return TUS_SAYFA_YUKARI
+  end
+  if kod == 0x51
+    return TUS_SAYFA_ASAGI
+  end
+  if kod == 0x3F
+    return TUS_F5
+  end
+  if kod == 0x44
+    return TUS_F10
+  end
+  return 0
+end
+
+# Bir tuş basılana kadar bekler: karakter (ASCII) ya da özel tuş kodu.
+fn klavye_tus_oku(): tam
+  while true
+    değişken kod = klavye_tara()
+    if kod >= 0
+      değişken o = klavye_ozel(kod)
+      if o != 0
+        return o
+      end
+      değişken c = klavye_cevir(kod)
+      if c != 0
+        return c
+      end
+    end
+  end
+  return 0
+end

@@ -1,0 +1,197 @@
+# CAN OS Realtek RTL8169/8168/8111 ağ kartı (2.11.0, karar 0111): Gigabit Realtek ailesi (çoğu masaüstü anakartta), yoklamalı, kesmesiz.
+# ag.can önce NE2000'e, sonra e1000'e, sonra buna bakar (QEMU bu kartı taklit etmez; yalnız gerçek PC). Gerçek donanımda denenmedi;
+# yalnız Unicorn'da sahte bir RTL8169 ile sınandı (tests/test_rtl8169.py). Bazı yeni çip sürümleri ek kurulum ister (PHY/MAC ayarları), orada çalışmayabilir.
+içe_aktar "usb.can"
+
+let RT_DUR = 0x9A1820
+let RT_BAR = 0x9A1824
+let RT_RXI = 0x9A1828
+let RT_TXI = 0x9A182C
+let RT_RX = 0x19F2000
+let RT_TX = 0x19F3000
+let RT_GON = 0x19F4000
+let RT_AL = 0x19F6000
+let RT_N = 8
+
+fn rtl_kimlik_mi(v: tam): mantıksal
+  if bit_ve(v, 0xFFFF) != 0x10EC
+    return false
+  end
+  değişken d = sağa_kaydır(v, 16)
+  if d == 0x8168 or d == 0x8169 or d == 0x8161 or d == 0x8167
+    return true
+  end
+  return false
+end
+
+fn rtl_pci_bul(): tam
+  if pci_var() == 0
+    return 0
+  end
+  değişken bus = 0
+  while bus < 8
+    değişken ay = 0
+    while ay < 32
+      değişken v = pci_oku(bus, ay, 0, 0)
+      if bit_ve(v, 0xFFFF) != 0xFFFF
+        değişken tur = sağa_kaydır(pci_oku(bus, ay, 0, 12), 16)
+        değişken nf = 1
+        if bit_ve(tur, 0x80) != 0
+          nf = 8
+        end
+        değişken isl = 0
+        while isl < nf
+          if rtl_kimlik_mi(pci_oku(bus, ay, isl, 0))
+            return sola_kaydır(bus, 16) + sola_kaydır(ay, 8) + isl + 1
+          end
+          isl = isl + 1
+        end
+      end
+      ay = ay + 1
+    end
+    bus = bus + 1
+  end
+  return 0
+end
+
+# Kartı kurar, MAC'i mac_hedef'e yazar. 0: tamam, 1: kart yok ya da hata.
+fn rtl_hazirla(mac_hedef: tam): tam
+  if bellek_oku32(RT_DUR) == 1
+    return 0
+  end
+  if bellek_oku32(RT_DUR) == 2
+    return 1
+  end
+  bellek_yaz32(RT_DUR, 2)
+  değişken bul = rtl_pci_bul()
+  if bul == 0
+    return 1
+  end
+  değişken bus = sağa_kaydır(bul - 1, 16)
+  değişken ay = bit_ve(sağa_kaydır(bul - 1, 8), 255)
+  değişken fk = bit_ve(bul - 1, 255)
+  # bellek BAR'ı: BAR0..BAR5'ten ilk bellek türü (bit 0 = 0) sıfır olmayan
+  değişken bar = 0
+  değişken r = 0x10
+  while r <= 0x24 and bar == 0
+    değişken b = pci_oku(bus, ay, fk, r)
+    if bit_ve(b, 1) == 0 and bit_ve(b, 0xFFFFFFF0) != 0
+      bar = bit_ve(b, 0xFFFFFFF0)
+    end
+    r = r + 4
+  end
+  if bar == 0
+    return 1
+  end
+  pci_yaz(bus, ay, fk, 4, bit_veya(pci_oku(bus, ay, fk, 4), 7))
+  bellek_yaz32(RT_BAR, bar)
+  bellek_yaz8(bar + 0x37, 0x10)
+  değişken n = 0
+  while bit_ve(bellek_oku8(bar + 0x37), 0x10) != 0 and n < 20000
+    usb_bekle(200)
+    n = n + 1
+  end
+  if bit_ve(bellek_oku8(bar + 0x37), 0x10) != 0
+    return 1
+  end
+  değişken k = 0
+  while k < 6
+    bellek_yaz8(mac_hedef + k, bellek_oku8(bar + k))
+    k = k + 1
+  end
+  bellek_yaz8(bar + 0x50, 0xC0)
+  # halkalar
+  k = 0
+  while k < RT_N * 16
+    bellek_yaz32(RT_RX + k, 0)
+    bellek_yaz32(RT_TX + k, 0)
+    k = k + 4
+  end
+  k = 0
+  while k < RT_N
+    değişken o = 0x80000000 + 2048
+    if k == RT_N - 1
+      o = o + 0x40000000
+    end
+    bellek_yaz32(RT_RX + k * 16, o)
+    bellek_yaz32(RT_RX + k * 16 + 8, RT_AL + k * 2048)
+    k = k + 1
+  end
+  bellek_yaz32(RT_TX + (RT_N - 1) * 16, 0x40000000)
+  bellek_yaz32(RT_RXI, 0)
+  bellek_yaz32(RT_TXI, 0)
+  bellek_yaz16(bar + 0xDA, 0x1FFF)
+  bellek_yaz8(bar + 0xEC, 0x3B)
+  bellek_yaz32(bar + 0x20, RT_TX)
+  bellek_yaz32(bar + 0x24, 0)
+  bellek_yaz32(bar + 0xE4, RT_RX)
+  bellek_yaz32(bar + 0xE8, 0)
+  bellek_yaz16(bar + 0x3C, 0)
+  bellek_yaz32(bar + 0x40, 0x03000700)
+  bellek_yaz32(bar + 0x44, 0x0000E70F)
+  bellek_yaz8(bar + 0x37, 0x0C)
+  bellek_yaz8(bar + 0x50, 0)
+  bellek_yaz32(RT_DUR, 1)
+  return 0
+end
+
+fn rtl_gonder(buf: tam, uz: tam)
+  değişken bar = bellek_oku32(RT_BAR)
+  değişken i = bellek_oku32(RT_TXI)
+  değişken k = 0
+  while k < uz
+    bellek_yaz8(RT_GON + k, bellek_oku8(buf + k))
+    k = k + 1
+  end
+  değişken d = RT_TX + i * 16
+  değişken o = 0xB0000000 + uz
+  if i == RT_N - 1
+    o = o + 0x40000000
+  end
+  bellek_yaz32(d + 4, 0)
+  bellek_yaz32(d + 8, RT_GON)
+  bellek_yaz32(d + 12, 0)
+  bellek_yaz32(d, o)
+  bellek_yaz8(bar + 0x38, 0x40)
+  değişken b = 0
+  while bit_ve(bellek_oku32(d), 0x80000000) != 0 and b < 100000
+    b = b + 1
+  end
+  i = i + 1
+  if i == RT_N
+    i = 0
+  end
+  bellek_yaz32(RT_TXI, i)
+end
+
+fn rtl_al(buf: tam): tam
+  değişken i = bellek_oku32(RT_RXI)
+  değişken d = RT_RX + i * 16
+  değişken o = bellek_oku32(d)
+  if bit_ve(o, 0x80000000) != 0
+    return 0
+  end
+  değişken uz = bit_ve(o, 0x3FFF)
+  değişken sonuc = 0
+  if bit_ve(o, 0x30000000) == 0x30000000 and bit_ve(o, 0x00200000) == 0 and uz > 4 and uz - 4 <= 1600
+    uz = uz - 4
+    değişken k = 0
+    while k < uz
+      bellek_yaz8(buf + k, bellek_oku8(RT_AL + i * 2048 + k))
+      k = k + 1
+    end
+    sonuc = uz
+  end
+  değişken yeni = 0x80000000 + 2048
+  if i == RT_N - 1
+    yeni = yeni + 0x40000000
+  end
+  bellek_yaz32(d + 4, 0)
+  bellek_yaz32(d, yeni)
+  i = i + 1
+  if i == RT_N
+    i = 0
+  end
+  bellek_yaz32(RT_RXI, i)
+  return sonuc
+end

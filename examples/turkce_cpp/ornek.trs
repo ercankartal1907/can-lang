@@ -1,0 +1,20 @@
+fonksiyon topla(v: &Vektör<tam32>) -> tam32 {
+    değişken değişebilir t = 0;
+    her x içinde v.yinele() {
+        t += x;
+    }
+    t
+}
+
+fonksiyon ana() {
+    değişken değişebilir sayılar: Vektör<tam32> = vektör![5, 3, 8];
+    sayılar.ekle(1);
+    sayılar.sırala();
+    yazdır!("sıralı: {:?}", sayılar);
+    yazdır!("toplam = {}", topla(&sayılar));
+    eğer sayılar.uzunluk() > 3 {
+        yazdır!("dört eleman");
+    } değilse {
+        yazdır!("az");
+    }
+}

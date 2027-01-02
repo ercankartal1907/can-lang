@@ -1,0 +1,64 @@
+# CAN standart kütüphanesi: pencereli program (can pencere program.can)
+# Kullanım: içe_aktar "std/pencere.can"
+# Program fn arayuz(durum: metin): metin  ve  fn olay(ad: metin, degerler: metin, durum: metin): metin  tanımlar.
+içe_aktar "std/web.can"
+içe_aktar "std/metin.can"
+
+# Satırlara giremeyen karakterleri (| ve satır sonu) boşluğa çevirir
+fn pencere_temiz(s: metin): metin
+    döndür degistir(degistir(degistir(s, "|", "/"), "\n", " "), "\r", " ")
+son
+
+fn pencere_baslik(s: metin): metin
+    döndür "baslik|" + pencere_temiz(s) + "\n"
+son
+
+fn pencere_yazi(s: metin): metin
+    döndür "yazi|" + pencere_temiz(s) + "\n"
+son
+
+fn pencere_ayirici(): metin
+    döndür "ayirici|\n"
+son
+
+# pencere_dugme("topla", "Topla") — basılınca olay("topla", ...) çağrılır
+fn pencere_dugme(ad: metin, etiket: metin): metin
+    döndür "dugme|" + ad + "|" + pencere_temiz(etiket) + "\n"
+son
+
+# tek satırlık yazı kutusu
+fn pencere_girdi(ad: metin, etiket: metin, ilk: metin): metin
+    döndür "girdi|" + ad + "|" + pencere_temiz(etiket) + "|" + pencere_temiz(ilk) + "\n"
+son
+
+# çok satırlı yazı alanı (ilk değerde satır sonu olmaz)
+fn pencere_alan(ad: metin, etiket: metin, ilk: metin): metin
+    döndür "alan|" + ad + "|" + pencere_temiz(etiket) + "|" + pencere_temiz(ilk) + "\n"
+son
+
+# seçmeli kutu: ogeler içinde ; olmamalı
+fn pencere_liste(ad: metin, etiket: metin, ogeler: liste[metin], secili: metin): metin
+    döndür "liste|" + ad + "|" + pencere_temiz(etiket) + "|" + pencere_temiz(birlestir(ogeler, ";")) + "|" + pencere_temiz(secili) + "\n"
+son
+
+# olayda girdi kutusundaki değeri okur: girdi_al(degerler, "ad")
+fn girdi_al(degerler: metin, ad: metin): metin
+    döndür sorgu_al(degerler, ad)
+son
+
+# pencere_tuval("sahne", 300, 200, cizim_dikdortgen(...) + cizim_daire(...)) — çizim alanı.
+# cizimler cizim_* işlevleriyle kurulur (| ve satır sonu içermez; temizlik cizim_yazi'dadır — burada hız için yinelenmez).
+# Alana tıklanınca olay("sahne", "x=..&y=..", durum) çağrılır. Boyut 10..1000, en çok 2000 komut.
+fn pencere_tuval(ad: metin, genislik: tam, yukseklik: tam, cizimler: metin): metin
+    döndür "tuval|" + ad + "|" + metin_yap(genislik) + "|" + metin_yap(yukseklik) + "|" + cizimler + "\n"
+son
+
+# her ms milisaniyede bir olay("tik", "", durum) çağrılır (50..10000); animasyon ve oyun için
+fn pencere_zaman(ms: tam): metin
+    döndür "zaman|" + metin_yap(ms) + "\n"
+son
+
+# tuşa basılınca olay("tus", "tus=Left", durum) çağrılır (Left, Right, Up, Down, space, a, b ...)
+fn pencere_klavye(): metin
+    döndür "klavye|\n"
+son

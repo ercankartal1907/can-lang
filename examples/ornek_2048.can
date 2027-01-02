@@ -1,0 +1,130 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+# Tahta hücreleri ikinin üsleridir. _kay_yer("Up", 2, 1) -> 6
+fn _kay_yer(yon: metin, s: tam, k: tam): tam
+    eğer yon == "Right" veya yon == "Down"
+        k = 3 - k
+    son
+    eğer yon == "Up" veya yon == "Down"
+        döndür k * 4 + s
+    son
+    döndür s * 4 + k
+son
+
+# Her taş en çok bir kez birleşir. _kay_hamle(d, "Left") sola kaydırır.
+fn _kay_hamle(d: metin, yon: metin): metin
+    let t = oyun_al(d, "tahta")
+    let h = "0123456789AB"
+    let v = [0,2,4,8,16,32,64,128,256,512,1024,2048]
+    let p = oyun_sayi(d, "puan", 0)
+    let r = liste_yap(16, "0")
+    let s = 0
+    iken s < 4
+        let k = 0
+        let j = 0
+        let bekle = "0"
+        iken k < 4
+            let a = t[_kay_yer(yon, s, k)]
+            eğer a != "0"
+                eğer bekle == "0"
+                    bekle = a
+                değilse
+                    eğer a == bekle
+                        let n = metin_ara(h, a) + 1
+                        r[_kay_yer(yon, s, j)] = h[n]
+                        p = p + v[n]
+                        bekle = "0"
+                    değilse
+                        r[_kay_yer(yon, s, j)] = bekle
+                        bekle = a
+                    son
+                    j = j + 1
+                son
+            son
+            k = k + 1
+        son
+        eğer bekle != "0"
+            r[_kay_yer(yon, s, j)] = bekle
+        son
+        s = s + 1
+    son
+    eğer birlestir(r, "") == t
+        döndür d
+    son
+    let yer = liste_yap(0, 0)
+    let i = 0
+    iken i < 16
+        eğer r[i] == "0"
+            yer = liste_ekle(yer, i)
+        son
+        i = i + 1
+    son
+    let z = rastgele_sonraki(oyun_sayi(d, "z", 5))
+    let pos = rastgele_aralik(z, 0, uzunluk(yer) - 1)
+    z = rastgele_sonraki(z)
+    r[yer[pos]] = "1"
+    eğer rastgele_aralik(z, 0, 9) == 0
+        r[yer[pos]] = "2"
+    son
+    t = birlestir(r, "")
+    let b = 0
+    eğer değil içerir(t, "0")
+        b = 1
+        i = 0
+        iken i < 16
+            eğer i % 4 != 3
+                eğer t[i] == t[i + 1]
+                    b = 0
+                son
+            son
+            eğer i < 12
+                eğer t[i] == t[i + 4]
+                    b = 0
+                son
+            son
+            i = i + 1
+        son
+    son
+    eğer içerir(t, "B")
+        b = 2
+    son
+    döndür "tahta=" + t + ";puan=" + metin_yap(p) + ";bitti=" + metin_yap(b) + ";z=" + metin_yap(z)
+son
+
+# Örnek olay("yeniden", "", "") iki taşla başlar.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let d = durum
+    eğer d == "" veya ad == "yeniden"
+        d = "tahta=0101000000000000;puan=0;bitti=0;z=5"
+    son
+    let yon = girdi_al(degerler, "tus")
+    eğer ad == "tus" ve oyun_sayi(d, "bitti", 0) == 0
+        eğer yon == "Left" veya yon == "Right" veya yon == "Up" veya yon == "Down"
+            d = _kay_hamle(d, yon)
+        son
+    son
+    let c = cizim_zemin(360,360,"#10182d")
+    let renk = ["#22304a","#145069","#146b76","#137d71","#2159a3","#5244a5","#8043a2","#a23b78","#ad3856","#ae462f","#854d12","#116343"]
+    let v = ["","2","4","8","16","32","64","128","256","512","1024","2048"]
+    let t = oyun_al(d,"tahta")
+    let i = 0
+    iken i < 16
+        let x = i % 4 * 88 + 7
+        let y = sağa_kaydır(i,2) * 88 + 7
+        let n = metin_ara("0123456789AB", t[i])
+        c = c + cizim_dikdortgen(x,y,82,82,renk[n])
+        eğer n > 0
+            c = c + cizim_dikdortgen(x + 6,y + 6,n * 6,3,"#a7f3d0")
+            c = c + cizim_yazi(x + 40 - 4 * uzunluk(v[n]),y + 32,v[n],"#ffffff")
+        son
+        i = i + 1
+    son
+    let bilgi = ["Ok tuşlarıyla eşit taşları birleştir.", "Hamle kalmadı. Oyun bitti.", "2048 oldu, kazandın!"]
+    let u = pencere_baslik("2048") + pencere_yazi("Puan  " + oyun_al(d,"puan") + "     •     " + bilgi[oyun_sayi(d,"bitti",0)])
+    döndür u + pencere_tuval("alan",360,360,c) + pencere_dugme("yeniden","Yeniden") + pencere_klavye() + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

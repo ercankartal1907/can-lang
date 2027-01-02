@@ -1,0 +1,145 @@
+# CAN OS ACPI (2.9.0, karar 0107): gerçek PC'de makineyi kapatma ve yeniden başlatma. RSDP aranır (EBDA, 0xE0000-0xFFFFF
+# ya da yükleyicinin bilgi bloğunda +28'e koyduğu adres), RSDT'den FADT bulunur, DSDT içinde _S5_ nesnesinden uyku türü okunur.
+# Yalnız Unicorn içinde sahte tablolarla sınandı (tests/test_acpi.py); gerçek donanımda denenmedi.
+
+let ACPI_TABAN = 0x9A1540
+
+fn acpi_imza_esit(adres: tam, w: tam): tam
+  if bellek_oku32(adres) == w
+    return 1
+  end
+  return 0
+end
+
+# RSDP'nin fiziksel adresi, yoksa 0. 16 bayt hizalı "RSD PTR " imzası aranır.
+fn acpi_rsdp_bul(): tam
+  değişken ipucu = bellek_oku32(0x51C)
+  if ipucu != 0
+    if acpi_imza_esit(ipucu, 0x20445352) == 1 and acpi_imza_esit(ipucu + 4, 0x20525450) == 1
+      return ipucu
+    end
+  end
+  değişken a = sola_kaydır(bellek_oku16(0x40E), 4)
+  değişken bitis_a = a + 1024
+  if a == 0
+    bitis_a = 0
+  end
+  while a < bitis_a
+    if acpi_imza_esit(a, 0x20445352) == 1 and acpi_imza_esit(a + 4, 0x20525450) == 1
+      return a
+    end
+    a = a + 16
+  end
+  a = 0xE0000
+  while a < 0x100000
+    if acpi_imza_esit(a, 0x20445352) == 1 and acpi_imza_esit(a + 4, 0x20525450) == 1
+      return a
+    end
+    a = a + 16
+  end
+  return 0
+end
+
+# FADT ("FACP") adresi, yoksa 0.
+fn acpi_fadt_bul(): tam
+  değişken rsdp = acpi_rsdp_bul()
+  if rsdp == 0
+    return 0
+  end
+  değişken rsdt = bellek_oku32(rsdp + 16)
+  if rsdt == 0 or acpi_imza_esit(rsdt, 0x54445352) == 0
+    return 0
+  end
+  değişken uz = bellek_oku32(rsdt + 4)
+  değişken a = rsdt + 36
+  değişken bitis_a = rsdt + uz
+  while a + 4 <= bitis_a
+    değişken t = bellek_oku32(a)
+    if t != 0 and acpi_imza_esit(t, 0x50434146) == 1
+      return t
+    end
+    a = a + 4
+  end
+  return 0
+end
+
+# DSDT içindeki _S5_ nesnesinden uyku türleri: SLP_TYPa + 256 * SLP_TYPb; bulunamazsa -1.
+fn acpi_s5(fadt: tam): tam
+  değişken dsdt = bellek_oku32(fadt + 40)
+  if dsdt == 0
+    return 0 - 1
+  end
+  değişken bitis_a = dsdt + bellek_oku32(dsdt + 4) - 8
+  değişken p = dsdt + 36
+  while p < bitis_a
+    if bellek_oku32(p) == 0x5F35535F
+      if bellek_oku8(p + 4) == 0x12
+        değişken q = p + 5
+        q = q + sağa_kaydır(bit_ve(bellek_oku8(q), 0xC0), 6) + 2
+        if bellek_oku8(q) == 0x0A
+          q = q + 1
+        end
+        değişken a = bellek_oku8(q)
+        q = q + 1
+        if bellek_oku8(q) == 0x0A
+          q = q + 1
+        end
+        değişken b = bellek_oku8(q)
+        return a + b * 256
+      end
+    end
+    p = p + 1
+  end
+  return 0 - 1
+end
+
+# Makineyi kapatır. Dönerse başaramamıştır (1: ACPI yok / uyku türü yok).
+fn acpi_kapat(): tam
+  değişken fadt = acpi_fadt_bul()
+  if fadt == 0
+    return 1
+  end
+  değişken s5 = acpi_s5(fadt)
+  if s5 < 0
+    return 1
+  end
+  değişken pm1a = bellek_oku32(fadt + 64)
+  değişken pm1b = bellek_oku32(fadt + 68)
+  değişken smi = bellek_oku32(fadt + 48)
+  değişken ac = bellek_oku8(fadt + 52)
+  if pm1a == 0
+    return 1
+  end
+  if smi != 0 and ac != 0 and bit_ve(port_oku16(pm1a), 1) == 0
+    port_yaz8(smi, ac)
+    değişken n = 0
+    while bit_ve(port_oku16(pm1a), 1) == 0 and n < 3000
+      port_oku8(0x80)
+      n = n + 1
+    end
+  end
+  port_yaz16(pm1a, bit_veya(sola_kaydır(bit_ve(s5, 255), 10), 0x2000))
+  if pm1b != 0
+    port_yaz16(pm1b, bit_veya(sola_kaydır(bit_ve(sağa_kaydır(s5, 8), 255), 10), 0x2000))
+  end
+  return 1
+end
+
+# Makineyi yeniden başlatır: FADT sıfırlama yazmacı, olmazsa klavye denetleyicisi, olmazsa 0xCF9.
+fn acpi_yeniden(): tam
+  değişken fadt = acpi_fadt_bul()
+  if fadt != 0 and bellek_oku32(fadt + 4) >= 129 and bit_ve(bellek_oku32(fadt + 112), 0x400) != 0
+    değişken adr = bellek_oku32(fadt + 120)
+    değişken deger = bellek_oku8(fadt + 128)
+    if bellek_oku8(fadt + 116) == 1
+      port_yaz8(adr, deger)
+    değilse
+      if bellek_oku8(fadt + 116) == 0
+        bellek_yaz8(adr, deger)
+      end
+    end
+  end
+  port_yaz8(0x64, 0xFE)
+  port_yaz8(0xCF9, 6)
+  return 1
+end

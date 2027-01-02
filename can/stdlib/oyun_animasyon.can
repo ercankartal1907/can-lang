@@ -1,0 +1,156 @@
+# CAN standart kütüphanesi: kare sırası ve zamanlama, yumuşak geçiş (easing), sayaç ve bekleme süresi
+# Kullanım: içe_aktar "std/oyun_animasyon.can"   (süreler saniye, ondalık)
+
+# [0.0, 1.0] aralığına sınırlar: _anim_sinirla01(1.5) -> 1.0
+fn _anim_sinirla01(t: ondalık): ondalık
+    eğer t < 0.0
+        döndür 0.0
+    son
+    eğer t > 1.0
+        döndür 1.0
+    son
+    döndür t
+son
+
+# Geçen süreye göre kare sırası (dongu doğruysa başa sarar): anim_kare_sec(0.35, 0.1, 4, doğru) -> 3
+fn anim_kare_sec(gecen: ondalık, kare_suresi: ondalık, kare_sayisi: tam, dongu: mantıksal): tam
+    eğer kare_sayisi <= 0
+        döndür 0
+    son
+    eğer kare_suresi <= 0.0
+        döndür 0
+    son
+    eğer gecen <= 0.0
+        döndür 0
+    son
+    değişken ham = tam_sayı(gecen / kare_suresi)
+    eğer dongu
+        döndür ham % kare_sayisi
+    son
+    eğer ham >= kare_sayisi
+        döndür kare_sayisi - 1
+    son
+    döndür ham
+son
+
+# İleri-geri (ping-pong) kare sırası (0,1,2,3,2,1,0...): anim_pingpong_kare(0.4, 0.1, 4) -> 2
+fn anim_pingpong_kare(gecen: ondalık, kare_suresi: ondalık, kare_sayisi: tam): tam
+    eğer kare_sayisi <= 1
+        döndür 0
+    son
+    eğer kare_suresi <= 0.0
+        döndür 0
+    son
+    eğer gecen <= 0.0
+        döndür 0
+    son
+    değişken periyot = (kare_sayisi - 1) * 2
+    değişken adim = tam_sayı(gecen / kare_suresi) % periyot
+    eğer adim < kare_sayisi
+        döndür adim
+    son
+    döndür periyot - adim
+son
+
+# Geçen süre / toplam süre (0.0..1.0): anim_ilerleme(0.5, 2.0) -> 0.25
+fn anim_ilerleme(gecen: ondalık, toplam_sure: ondalık): ondalık
+    eğer toplam_sure <= 0.0
+        döndür 1.0
+    son
+    döndür _anim_sinirla01(gecen / toplam_sure)
+son
+
+# Animasyon bitti mi: anim_bitti_mi(2.0, 2.0) -> doğru
+fn anim_bitti_mi(gecen: ondalık, toplam_sure: ondalık): mantıksal
+    döndür gecen >= toplam_sure
+son
+
+# Doğrusal geçiş (t 0..1'e sınırlanır): anim_lerp(0.0, 100.0, 0.25) -> 25.0
+fn anim_lerp(bas: ondalık, bitis: ondalık, t: ondalık): ondalık
+    döndür bas + ((bitis - bas) * _anim_sinirla01(t))
+son
+
+# Yumuşak başlangıç (karesel): anim_ease_in(0.5) -> 0.25
+fn anim_ease_in(t: ondalık): ondalık
+    değişken x = _anim_sinirla01(t)
+    döndür x * x
+son
+
+# Yumuşak bitiş (karesel): anim_ease_out(0.5) -> 0.75
+fn anim_ease_out(t: ondalık): ondalık
+    değişken x = _anim_sinirla01(t)
+    döndür 1.0 - ((1.0 - x) * (1.0 - x))
+son
+
+# Yumuşak başlangıç ve bitiş: anim_ease_in_out(0.5) -> 0.5
+fn anim_ease_in_out(t: ondalık): ondalık
+    değişken x = _anim_sinirla01(t)
+    eğer x < 0.5
+        döndür 2.0 * x * x
+    son
+    değişken k = (-2.0 * x) + 2.0
+    döndür 1.0 - ((k * k) / 2.0)
+son
+
+# Smoothstep: anim_smoothstep(0.5) -> 0.5
+fn anim_smoothstep(t: ondalık): ondalık
+    değişken x = _anim_sinirla01(t)
+    döndür x * x * (3.0 - (2.0 * x))
+son
+
+# Eğriyle iki değer arası geçiş (kivrim: 0 doğrusal, 1 ease_in, 2 ease_out, 3 ease_in_out)
+fn anim_gecis(bas: ondalık, bitis: ondalık, t: ondalık, kivrim: tam): ondalık
+    değişken oran = _anim_sinirla01(t)
+    eğer kivrim == 1
+        oran = anim_ease_in(oran)
+    değilse
+        eğer kivrim == 2
+            oran = anim_ease_out(oran)
+        değilse
+            eğer kivrim == 3
+                oran = anim_ease_in_out(oran)
+            son
+        son
+    son
+    döndür bas + ((bitis - bas) * oran)
+son
+
+# Bekleme süresini dt kadar azaltır, 0.0 altına inmez: anim_bekleme_guncelle(1.5, 0.5) -> 1.0
+fn anim_bekleme_guncelle(kalan: ondalık, dt: ondalık): ondalık
+    eğer dt <= 0.0
+        döndür kalan
+    son
+    değişken yeni = kalan - dt
+    eğer yeni < 0.0
+        döndür 0.0
+    son
+    döndür yeni
+son
+
+# Bekleme bitti mi (eylem hazır mı): anim_hazir_mi(0.0) -> doğru
+fn anim_hazir_mi(kalan: ondalık): mantıksal
+    döndür kalan <= 0.0
+son
+
+# Periyodik sayaç bu karede tetiklenir mi: anim_sayac_tetik_mi(0.8, 0.3, 1.0) -> doğru
+fn anim_sayac_tetik_mi(gecen: ondalık, dt: ondalık, aralik: ondalık): mantıksal
+    eğer aralik <= 0.0
+        döndür doğru
+    son
+    döndür (gecen + dt) >= aralik
+son
+
+# Periyodik sayacın sonraki değeri (taşan süre korunur): anim_sayac_sonraki(0.8, 0.3, 1.0) -> ~0.1
+fn anim_sayac_sonraki(gecen: ondalık, dt: ondalık, aralik: ondalık): ondalık
+    eğer aralik <= 0.0
+        döndür 0.0
+    son
+    değişken toplam = gecen + dt
+    iken toplam >= aralik
+        toplam = toplam - aralik
+    son
+    eğer toplam < 0.0
+        döndür 0.0
+    son
+    döndür toplam
+son

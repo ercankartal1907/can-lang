@@ -1,0 +1,153 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+# Kenardan karşı tarafa geçmez. _mayin_komsu(0) -> [1,8,9]
+fn _mayin_komsu(i: tam): liste[tam]
+    let r = liste_yap(0,0)
+    her o içinde [-9,-8,-7,-1,1,7,8,9]
+        let j = i + o
+        let dx = j % 8 - i % 8
+        eğer j >= 0 ve j < 64 ve dx >= -1 ve dx <= 1
+            r = liste_ekle(r,j)
+        son
+    son
+    döndür r
+son
+
+# İlk açılan kareyi ve komşularını korur. _mayin_kur(0,7) on mayın yerleştirir.
+fn _mayin_kur(i: tam, z: tam): metin
+    let a = liste_yap(64,0)
+    let sec = liste_yap(0,0)
+    a[i] = 1
+    her j içinde _mayin_komsu(i)
+        a[j] = 1
+    son
+    let k = 0
+    iken k < 64
+        eğer a[k] == 0
+            sec = liste_ekle(sec,k)
+        son
+        k = k + 1
+    son
+    sec = rastgele_karistir(sec,z)
+    let t = liste_yap(64,"0")
+    k = 0
+    iken k < 10
+        let n = sec[k]
+        t[n] = "*"
+        her h içinde _mayin_komsu(n)
+            eğer t[h] != "*"
+                t[h] = metin_yap(tam_sayı(t[h]) + 1)
+            son
+        son
+        k = k + 1
+    son
+    döndür birlestir(t,"")
+son
+
+# Boş bölgeleri kuyrukla açar. _mayin_ac(t,maske,0) bayrakları korur.
+fn _mayin_ac(t: metin, maske: metin, i: tam): metin
+    let m = harfleri(maske)
+    let q = liste_yap(64,0)
+    q[0] = i
+    m[i] = "A"
+    let a = 0
+    let b = 1
+    iken a < b
+        let k = q[a]
+        eğer t[k] == "0"
+            her j içinde _mayin_komsu(k)
+                eğer m[j] == "."
+                    m[j] = "A"
+                    q[b] = j
+                    b = b + 1
+                son
+            son
+        son
+        a = a + 1
+    son
+    döndür birlestir(m,"")
+son
+
+# Örnek olay("alan","x=12&y=20","") sol üst köşeyi açar.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let t = oyun_al(durum,"t")
+    let m = oyun_al(durum,"m")
+    let z = oyun_sayi(durum,"z",7)
+    let b = oyun_sayi(durum,"bitti",0)
+    let f = oyun_sayi(durum,"mod",0)
+    eğer ad == "yeniden" veya durum == ""
+        eğer ad == "yeniden"
+            z = rastgele_sonraki(z)
+        son
+        t = ""
+        m = tekrarla(".",64)
+        b = 0
+        f = 0
+    son
+    eğer ad == "bayrak" ve b == 0
+        f = 1 - f
+    son
+    eğer ad == "alan" ve b == 0
+        let x = tam_sayı(girdi_al(degerler,"x"))
+        let y = tam_sayı(girdi_al(degerler,"y"))
+        eğer x >= 0 ve x < 384 ve y >= 0 ve y < 384
+            let i = tam_sayı(ondalık_sayı(x) / 48.0) + 8 * tam_sayı(ondalık_sayı(y) / 48.0)
+            eğer f == 1 ve m[i] != "A"
+                let isaret = "."
+                eğer m[i] == "." ve harf_say(m,"B") < 10
+                    isaret = "B"
+                son
+                m = kes(m,0,i) + isaret + kes(m,i + 1,64)
+            değilse
+                eğer m[i] == "."
+                    eğer t == ""
+                        t = _mayin_kur(i,z)
+                    son
+                    eğer t[i] == "*"
+                        b = 1
+                    değilse
+                        m = _mayin_ac(t,m,i)
+                    son
+                son
+            son
+        son
+    son
+    let puan = harf_say(m,"A")
+    eğer puan == 54
+        b = 2
+    son
+    let d = "puan=" + metin_yap(puan) + ";bitti=" + metin_yap(b) + ";mod=" + metin_yap(f) + ";z=" + metin_yap(z) + ";t=" + t + ";m=" + m
+    let c = cizim_zemin(384,384,"#0d172a")
+    let renk = ["#ffffff","#73dcff","#5fe7b7","#ff997d","#c4afff","#ffda78","#f9a8d4","#f8fafc","#94a3b8"]
+    let k = 0
+    iken k < 64
+        let u = k % 8 * 48
+        let v = sağa_kaydır(k,3) * 48
+        eğer m[k] == "A"
+            c = c + cizim_dikdortgen(u + 1,v + 1,46,46,"#18263c")
+            eğer t[k] != "0"
+                c = c + cizim_yazi(u + 20,v + 15,t[k],renk[tam_sayı(t[k])])
+            son
+        değilse
+            c = c + cizim_dikdortgen(u + 2,v + 2,44,44,"#315475") + cizim_dikdortgen(u + 2,v + 2,44,3,"#497a99")
+            eğer m[k] == "B"
+                c = c + cizim_dikdortgen(u + 16,v + 12,3,25,"#ffffff") + cizim_dikdortgen(u + 19,v + 12,15,10,"#ffcf60")
+            son
+            eğer b != 0
+                eğer t[k] == "*"
+                    c = c + cizim_daire(u + 24,v + 24,11,"#fd6677") + cizim_daire(u + 21,v + 20,3,"#ffffff")
+                son
+            son
+        son
+        k = k + 1
+    son
+    let modlar = ["Kare aç","Bayrak koy veya kaldır"]
+    let mesaj = [modlar[f],"Mayına bastın, oyun bitti.","Tüm güvenli kareleri buldun!"]
+    let s = pencere_baslik("Mayın tarlası") + pencere_yazi(mesaj[b] + "   •   Puan " + metin_yap(puan) + "/54   •   Bayrak " + metin_yap(harf_say(m,"B")) + "/10")
+    döndür s + pencere_tuval("alan",384,384,c) + pencere_dugme("bayrak","Aç / Bayrak") + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

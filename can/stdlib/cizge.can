@@ -1,0 +1,238 @@
+# CAN standart kütüphanesi: yönlü/yönsüz graf (çizge) — DFS, Dijkstra, bağlı parçalar, topolojik sıralama
+# içe_aktar "std/cizge.can"
+# Temsil: n düğümlü graf, n*n boyutunda düz komşuluk matrisi (0 = kenar yok, >0 = ağırlık)
+
+# n düğümlü boş graf (komşuluk matrisi) oluşturur
+fn cizge_olustur(n: tam): liste[tam]
+    eğer n <= 0
+        döndür []
+    son
+    döndür liste_yap(n * n, 0)
+son
+
+# (u -> v) yönlü kenar ekler ve grafı döndürür
+fn cizge_kenar_ekle(g: liste[tam], n: tam, u: tam, v: tam, agirlik: tam): liste[tam]
+    eğer u < 0
+        döndür g
+    son
+    eğer v < 0
+        döndür g
+    son
+    eğer u >= n
+        döndür g
+    son
+    eğer v >= n
+        döndür g
+    son
+    g[(u * n) + v] = agirlik
+    döndür g
+son
+
+# (u <-> v) yönsüz kenar ekler ve grafı döndürür
+fn cizge_yonsuz_kenar_ekle(g: liste[tam], n: tam, u: tam, v: tam, agirlik: tam): liste[tam]
+    g = cizge_kenar_ekle(g, n, u, v, agirlik)
+    g = cizge_kenar_ekle(g, n, v, u, agirlik)
+    döndür g
+son
+
+# Derinlik öncelikli arama (DFS) — bas düğümünden erişilebilen düğümleri ziyaret sırasıyla döndürür
+fn cizge_dfs(g: liste[tam], n: tam, bas: tam): liste[tam]
+    eğer n <= 0
+        döndür []
+    son
+    eğer bas < 0
+        döndür []
+    son
+    eğer bas >= n
+        döndür []
+    son
+    değişken ziyaret: liste[tam] = liste_yap(n, 0)
+    değişken yigin: liste[tam] = liste_yap(n * n, 0)
+    değişken sira: liste[tam] = liste_yap(n, 0)
+    değişken ust = 0
+    değişken adet = 0
+    yigin[ust] = bas
+    ust = ust + 1
+    iken ust > 0
+        ust = ust - 1
+        değişken cur = yigin[ust]
+        eğer ziyaret[cur] == 0
+            ziyaret[cur] = 1
+            sira[adet] = cur
+            adet = adet + 1
+            değişken v = n - 1
+            iken v >= 0
+                eğer g[(cur * n) + v] > 0
+                    eğer ziyaret[v] == 0
+                        yigin[ust] = v
+                        ust = ust + 1
+                    son
+                son
+                v = v - 1
+            son
+        son
+    son
+    değişken sonuc: liste[tam] = liste_yap(adet, 0)
+    değişken i = 0
+    iken i < adet
+        sonuc[i] = sira[i]
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Dijkstra en kısa yol mesafeleri (bas -> diğer tüm düğümler; ulaşılamayanlar 1000000000)
+fn cizge_dijkstra(g: liste[tam], n: tam, bas: tam): liste[tam]
+    değişken sonsuz = 1000000000
+    eğer n <= 0
+        döndür []
+    son
+    değişken mesafe: liste[tam] = liste_yap(n, sonsuz)
+    değişken kapali: liste[tam] = liste_yap(n, 0)
+    eğer bas < 0
+        döndür mesafe
+    son
+    eğer bas >= n
+        döndür mesafe
+    son
+    mesafe[bas] = 0
+    değişken adim = 0
+    iken adim < n
+        değişken u = -1
+        değişken en_az = sonsuz
+        değişken i = 0
+        iken i < n
+            eğer kapali[i] == 0
+                eğer mesafe[i] < en_az
+                    en_az = mesafe[i]
+                    u = i
+                son
+            son
+            i = i + 1
+        son
+        eğer u == -1
+            kır
+        son
+        kapali[u] = 1
+        değişken v = 0
+        iken v < n
+            değişken w = g[(u * n) + v]
+            eğer w > 0
+                eğer kapali[v] == 0
+                    değişken yeni = mesafe[u] + w
+                    eğer yeni < mesafe[v]
+                        mesafe[v] = yeni
+                    son
+                son
+            son
+            v = v + 1
+        son
+        adim = adim + 1
+    son
+    döndür mesafe
+son
+
+# Bağlı parça (bileşen) etiketleme — her düğüm için bileşen kimliği (0, 1, 2, ...) döndürür
+fn cizge_bagli_parcalar(g: liste[tam], n: tam): liste[tam]
+    eğer n <= 0
+        döndür []
+    son
+    değişken bilesen: liste[tam] = liste_yap(n, -1)
+    değişken yigin: liste[tam] = liste_yap(n * n, 0)
+    değişken kimlik = 0
+    değişken i = 0
+    iken i < n
+        eğer bilesen[i] == -1
+            değişken ust = 0
+            yigin[ust] = i
+            ust = ust + 1
+            iken ust > 0
+                ust = ust - 1
+                değişken cur = yigin[ust]
+                eğer bilesen[cur] == -1
+                    bilesen[cur] = kimlik
+                    değişken v = 0
+                    iken v < n
+                        eğer g[(cur * n) + v] > 0
+                            eğer bilesen[v] == -1
+                                yigin[ust] = v
+                                ust = ust + 1
+                            son
+                        son
+                        v = v + 1
+                    son
+                son
+            son
+            kimlik = kimlik + 1
+        son
+        i = i + 1
+    son
+    döndür bilesen
+son
+
+# Kahn algoritması ile topolojik sıralama (döngü varsa [] döndürür)
+fn cizge_topolojik_sira(g: liste[tam], n: tam): liste[tam]
+    eğer n <= 0
+        döndür []
+    son
+    değişken giris: liste[tam] = liste_yap(n, 0)
+    değişken u = 0
+    iken u < n
+        değişken v = 0
+        iken v < n
+            eğer g[(u * n) + v] > 0
+                giris[v] = giris[v] + 1
+            son
+            v = v + 1
+        son
+        u = u + 1
+    son
+    değişken kuyruk: liste[tam] = liste_yap(n, 0)
+    değişken bas = 0
+    değişken son_q = 0
+    değişken i = 0
+    iken i < n
+        eğer giris[i] == 0
+            kuyruk[son_q] = i
+            son_q = son_q + 1
+        son
+        i = i + 1
+    son
+    değişken sonuc: liste[tam] = liste_yap(n, 0)
+    değişken adet = 0
+    iken bas < son_q
+        değişken cur = kuyruk[bas]
+        bas = bas + 1
+        sonuc[adet] = cur
+        adet = adet + 1
+        değişken v2 = 0
+        iken v2 < n
+            eğer g[(cur * n) + v2] > 0
+                giris[v2] = giris[v2] - 1
+                eğer giris[v2] == 0
+                    kuyruk[son_q] = v2
+                    son_q = son_q + 1
+                son
+            son
+            v2 = v2 + 1
+        son
+    son
+    eğer adet != n
+        döndür []
+    son
+    döndür sonuc
+son
+
+# --- std/cizge.can TESTLERİ ---
+# Test 1 (cizge_olustur): cizge_olustur(3) uzunluğu 9 -> 9
+# Test 2 (cizge_olustur): cizge_olustur(0) uzunluğu 0 -> 0
+# Test 3 (cizge_kenar_ekle): 0->1 ağırlık 5 eklendiğinde g[1] == 5 -> True
+# Test 4 (cizge_yonsuz_kenar_ekle): 0<->2 ağırlık 3 eklendiğinde g[2]==3 ve g[6]==3 -> True
+# Test 5 (cizge_dfs): 0->1->2 grafında cizge_dfs(g, 3, 0) -> [0, 1, 2]
+# Test 6 (cizge_dfs): 0 düğümünden kopuk 2 düğümü ziyaret edilmez -> uzunluk 2
+# Test 7 (cizge_dijkstra): 0->1(2), 1->2(3), 0->2(10) -> mesafe[2] == 5
+# Test 8 (cizge_dijkstra): ulaşılamayan düğüm -> mesafe[2] == 1000000000
+# Test 9 (cizge_bagli_parcalar): 0<->1 ve 2<->3 -> bilesen[0]==bilesen[1] (True), bilesen[0]==bilesen[2] (False)
+# Test 10 (cizge_topolojik_sira): 0->1->2 -> [0, 1, 2]
+# Test 11 (cizge_topolojik_sira): 0->1, 1->0 döngülü graf -> [] (uzunluk 0)
+

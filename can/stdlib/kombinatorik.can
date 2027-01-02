@@ -1,0 +1,92 @@
+# CAN standart kütüphanesi: kombinatorik
+# Kullanım: içe_aktar "std/kombinatorik.can"
+içe_aktar "std/matematik.can"
+içe_aktar "std/metin.can"
+
+# Sıralı seçim sayısı. kombinatorik_perm(4,2) -> 12
+fn kombinatorik_perm(n: tam, k: tam): tam
+    eğer k < 0 veya k > n veya n > 20
+        döndür 0
+    son
+    let p = 1
+    iken k > 0
+        p = p * n
+        n = n - 1
+        k = k - 1
+    son
+    döndür p
+son
+
+# Pascal üçgeni ile sırasız seçim. kombinatorik_sec(5,2) -> 10
+fn kombinatorik_sec(n: tam, k: tam): tam
+    eğer k < 0 veya k > n veya n > 66
+        döndür 0
+    son
+    let a = liste_yap(k + 1,0)
+    a[0] = 1
+    let i = 1
+    iken i <= n
+        let j = en_az(i,k)
+        iken j > 0
+            a[j] = a[j] + a[j - 1]
+            j = j - 1
+        son
+        i = i + 1
+    son
+    döndür a[k]
+son
+
+# Farklı karakterlerin alt kümeleri. kombinatorik_alt("aa") -> ["","a"]
+fn kombinatorik_alt(s: metin): liste[metin]
+    let r = liste_yap(1,"")
+    let gor = ""
+    let i = 0
+    iken i < uzunluk(s)
+        eğer değil içerir(gor,s[i])
+            eğer uzunluk(gor) == 12
+                döndür liste_yap(0,"")
+            son
+            gor = gor + s[i]
+            let n = uzunluk(r)
+            let j = 0
+            iken j < n
+                r = liste_ekle(r,r[j] + s[i])
+                j = j + 1
+            son
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# Sözlük sırasındaki ardıl, sonda boş liste. kombinatorik_sonraki([1,2]) -> [2,1]
+fn kombinatorik_sonraki(a: liste[tam]): liste[tam]
+    let n = uzunluk(a)
+    let i = n - 2
+    iken i >= 0
+        eğer a[i] < a[i + 1]
+            kır
+        son
+        i = i - 1
+    son
+    eğer i < 0
+        döndür liste_yap(0,0)
+    son
+    let j = n - 1
+    iken a[j] <= a[i]
+        j = j - 1
+    son
+    let t = a[i]
+    a[i] = a[j]
+    a[j] = t
+    i = i + 1
+    j = n - 1
+    iken i < j
+        t = a[i]
+        a[i] = a[j]
+        a[j] = t
+        i = i + 1
+        j = j - 1
+    son
+    döndür a
+son

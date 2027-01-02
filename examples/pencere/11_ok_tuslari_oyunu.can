@@ -1,0 +1,76 @@
+# 11. Ok tuşlarıyla mavi kareyi gezdir, kırmızıdan kaç! Yakalanırsan oyun biter.
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/oyun.can"
+
+fn arayuz(durum: metin): metin
+    let x: tam = oyun_sayi(durum, "x", 20)
+    let y: tam = oyun_sayi(durum, "y", 20)
+    let ex: tam = oyun_sayi(durum, "ex", 250)
+    let ey: tam = oyun_sayi(durum, "ey", 150)
+    let puan: tam = oyun_sayi(durum, "puan", 0)
+    let bitti: tam = oyun_sayi(durum, "bitti", 0)
+    let sahne: metin = cizim_zemin(300, 200, "#eeeeee") + cizim_dikdortgen(x, y, 20, 20, "blue") + cizim_dikdortgen(ex, ey, 20, 20, "red")
+    let mesaj: metin = "Puan: " + metin_yap(puan)
+    eğer bitti == 1
+        mesaj = "Yakalandın! Puan: " + metin_yap(puan)
+    son
+    let ipucu: metin = "Ok tuşlarıyla kaç"
+    eğer bitti == 1
+        ipucu = "Boşluk: yeniden başla"
+    son
+    döndür pencere_baslik("Kaç!") + pencere_yazi(mesaj) + pencere_yazi(ipucu) + pencere_tuval("sahne", 300, 200, sahne) + pencere_klavye() + pencere_zaman(100)
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let x: tam = oyun_sayi(durum, "x", 20)
+    let y: tam = oyun_sayi(durum, "y", 20)
+    let ex: tam = oyun_sayi(durum, "ex", 250)
+    let ey: tam = oyun_sayi(durum, "ey", 150)
+    let puan: tam = oyun_sayi(durum, "puan", 0)
+    let bitti: tam = oyun_sayi(durum, "bitti", 0)
+    eğer bitti == 1
+        eğer ad == "tus"
+            eğer girdi_al(degerler, "tus") == "space"
+                döndür "x=20;y=20;ex=250;ey=150;puan=0;bitti=0"
+            son
+        son
+        döndür durum
+    son
+    eğer ad == "tus"
+        let t: metin = girdi_al(degerler, "tus")
+        eğer t == "Left"
+            x = x - 12
+        son
+        eğer t == "Right"
+            x = x + 12
+        son
+        eğer t == "Up"
+            y = y - 12
+        son
+        eğer t == "Down"
+            y = y + 12
+        son
+        x = sinirla(x, 0, 280)
+        y = sinirla(y, 0, 180)
+    son
+    eğer ad == "tik"
+        eğer ex > x
+            ex = ex - 4
+        son
+        eğer ex < x
+            ex = ex + 4
+        son
+        eğer ey > y
+            ey = ey - 4
+        son
+        eğer ey < y
+            ey = ey + 4
+        son
+        puan = puan + 1
+    son
+    eğer carpisma_mu(x, y, 20, 20, ex, ey, 20, 20)
+        bitti = 1
+    son
+    döndür "x=" + metin_yap(x) + ";y=" + metin_yap(y) + ";ex=" + metin_yap(ex) + ";ey=" + metin_yap(ey) + ";puan=" + metin_yap(puan) + ";bitti=" + metin_yap(bitti)
+son

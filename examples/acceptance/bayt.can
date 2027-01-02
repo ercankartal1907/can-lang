@@ -1,0 +1,29 @@
+# fixed-width integers and bytes (docs/decisions/0021-fixed-width-integers.md).
+fonksiyon xor_toplam(veri: liste[u8]): u8
+    değişken s: u8 = u8(0)
+    for b in veri
+        s = bit_özel(s, b)
+    son
+    döndür s
+son
+
+fonksiyon u16_oku(yüksek: u8, düşük: u8): u16
+    döndür u16(tam_sayı(yüksek) * 256 + tam_sayı(düşük))
+son
+
+fonksiyon artır(b: u8): sonuç[u8]
+    eğer b == u8(255)
+        döndür hata("taşar")
+    son
+    döndür tamam(b + u8(1))
+son
+
+değişken paket: liste[u8] = [u8(1), u8(2), u8(4), u8(255)]
+yazdır(xor_toplam(paket))
+yazdır(u16_oku(u8(1), u8(44)))
+yazdır(bit_ve(u8(200), u8(15)))
+yazdır(sola_kaydır(u8(129), 1))
+yazdır(sağa_kaydır(i8(-64), 2))
+yazdır(artır(u8(7)))
+yazdır(artır(u8(255)))
+yazdır(tür(paket[0]))

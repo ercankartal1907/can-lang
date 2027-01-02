@@ -1,0 +1,7 @@
+cubuk|veri=1,2,3|cubuk:1,2,3
+cizgi|veri=0,7|cizgi:0,7
+pasta|veri=4,2,1|pasta:4,2,1
+cubuk|veri=0,0|gecersiz
+cizgi|veri=-1|gecersiz
+pasta|veri=İzmir|gecersiz
+pasta|veri=10,30|pasta:10,30

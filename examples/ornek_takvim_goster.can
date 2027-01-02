@@ -1,0 +1,66 @@
+içe_aktar "std/takvim.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/pencere.can"
+
+# Örnek olay("ileri","","2024-12-01") Ocak 2025 ayını gösterir.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let bugun = simdi()
+    let t = zaman_yap(tarih_yil(bugun),tarih_ay(bugun),1,0,0,0)
+    eğer durum != "" ve ad != "bugun"
+        t = zaman_yap(tam_sayı(kes(durum,0,4)),tam_sayı(kes(durum,5,7)),1,0,0,0)
+    son
+    let uyari = "Bugün   " + tarih_metin(bugun) + "   •   UTC"
+    eğer ad == "git"
+        let y = tam_dene(girdi_al(degerler,"yil"))
+        let a = tam_dene(girdi_al(degerler,"ay"))
+        let uygun = yanlış
+        eğer başarılı(y) ve başarılı(a)
+            eğer değer(y) >= 1000 ve değer(y) <= 9999 ve değer(a) >= 1 ve değer(a) <= 12
+                t = zaman_yap(değer(y),değer(a),1,0,0,0)
+                uygun = doğru
+            son
+        son
+        eğer değil uygun
+            uyari = "Yıl 1000–9999, ay 1–12 aralığında olmalı."
+        son
+    son
+    eğer ad == "ileri" ve t < zaman_yap(9999,12,1,0,0,0)
+        t = takvim_ay_ekle(t,1)
+    son
+    eğer ad == "geri" ve t > zaman_yap(1000,1,1,0,0,0)
+        t = takvim_ay_ekle(t,-1)
+    son
+    let isim = ay_adi(tarih_ay(t)) + " " + metin_yap(tarih_yil(t))
+    let c = cizim_zemin(378,280,"#101e32")
+    let i = 0
+    let etiket = ["Pzt","Sal","Çar","Per","Cum","Cmt","Paz"]
+    iken i < 7
+        c = c + cizim_yazi(i * 54 + 14,10,etiket[i],"#94d9ec")
+        i = i + 1
+    son
+    let bas = hafta_gunu(t)
+    let n = ayin_gun_sayisi(tarih_yil(t),tarih_ay(t))
+    let sec = takvim_fark(t,bugun)
+    let j = 0
+    iken j < n
+        let x = (j + bas) % 7 * 54
+        let v = bolum(j + bas,7) * 40 + 36
+        let ton = "#233851"
+        let renk = "#f8fafc"
+        eğer (j + bas) % 7 > 4
+            ton = "#364064"
+        son
+        eğer j == sec
+            ton = "#57e4c4"
+            renk = "#0c2633"
+        son
+        c = c + cizim_dikdortgen(x + 2,v,50,36,ton) + cizim_yazi(x + 18,v + 9,metin_yap(j + 1),renk)
+        j = j + 1
+    son
+    let u = pencere_baslik(isim) + pencere_yazi(uyari) + pencere_tuval("aylik",378,280,c)
+    u = u + pencere_dugme("geri","Önceki ay") + pencere_dugme("ileri","Sonraki ay") + pencere_dugme("bugun","Bugüne dön")
+    u = u + pencere_girdi("yil","Yıl",metin_yap(tarih_yil(t))) + pencere_girdi("ay","Ay",metin_yap(tarih_ay(t)))
+    döndür u + pencere_dugme("git","Aya git") + "\nDURUM:" + tarih_metin(t)
+son
+
+yazdır(olay("ciz","",""))

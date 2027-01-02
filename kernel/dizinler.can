@@ -1,0 +1,169 @@
+# Dizinler (0.103.0, karar 0044): düz kayıt tablosunun üstünde yol adları. Bir dosya "a/b/c" adıyla durur;
+# kayıttaki 44. bayt 1 ise kayıt bir dizindir. Çalışma dizini sabit adreste tutulur, kök boştur.
+içe_aktar "dosya.can"
+içe_aktar "konsol.can"
+
+let YOL = 0x980200
+let CWD_UZ = 0x980240
+let CWD = 0x980244
+
+# ad'ı çalışma dizinine göre mutlak yola çevirip YOL'a yazar; uzunluğu döndürür (boş ya da çok uzunsa 0).
+fn yol_coz(ad: tam, uz: tam): tam
+  if uz == 0
+    return 0
+  end
+  değişken n = 0
+  değişken kaynak = ad
+  değişken kuz = uz
+  if bellek_oku8(ad) == 47
+    kaynak = ad + 1
+    kuz = uz - 1
+  değilse
+    değişken c = bellek_oku32(CWD_UZ)
+    if c > 0
+      kopyala(CWD, YOL, c)
+      bellek_yaz8(YOL + c, 47)
+      n = c + 1
+    end
+  end
+  if kuz == 0 or n + kuz > AD_EN_FAZLA
+    return 0
+  end
+  kopyala(kaynak, YOL + n, kuz)
+  bellek_yaz8(YOL + n + kuz, 0)
+  return n + kuz
+end
+
+fn fs_dizin_mi(ad: tam, uz: tam): mantıksal
+  değişken i = fs_bul(ad, uz)
+  if i < 0
+    return false
+  end
+  return bellek_oku32(dizin_kaydi(i) + 44) == 1
+end
+
+# Kaydın adı "on/" ile başlıyor mu (on: uz baytlık yol)?
+fn on_ek_mi(kayit: tam, ad: tam, uz: tam): mantıksal
+  değişken k = 0
+  while k < uz
+    if bellek_oku8(kayit + k) != bellek_oku8(ad + k)
+      return false
+    end
+    k = k + 1
+  end
+  return bellek_oku8(kayit + uz) == 47
+end
+
+fn fs_cocuk_var(ad: tam, uz: tam): mantıksal
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    değişken kayit = dizin_kaydi(i)
+    if bellek_oku32(kayit + 40) == 1 and on_ek_mi(kayit, ad, uz)
+      return true
+    end
+    i = i + 1
+  end
+  return false
+end
+
+# mkdir. 0: tamam, 5: zaten var, 6: üst dizin yok, diğerleri fs_yaz kodları.
+fn dizin_yap(ad: tam, uz: tam): tam
+  if fs_bul(ad, uz) >= 0
+    return 5
+  end
+  değişken ayrac = 0 - 1
+  değişken k = 0
+  while k < uz
+    if bellek_oku8(ad + k) == 47
+      ayrac = k
+    end
+    k = k + 1
+  end
+  if ayrac >= 0 and not fs_dizin_mi(ad, ayrac)
+    return 6
+  end
+  değişken kod = fs_yaz(ad, uz, ad, 0, 0)
+  if kod != 0
+    return kod
+  end
+  bellek_yaz32(dizin_kaydi(fs_bul(ad, uz)) + 44, 1)
+  return 0
+end
+
+# cd. 0: tamam, 1: böyle bir dizin yok.
+fn dizine_gir(ad: tam, uz: tam): tam
+  if uz == 0 or (uz == 1 and bellek_oku8(ad) == 47)
+    bellek_yaz32(CWD_UZ, 0)
+    return 0
+  end
+  if uz == 2 and bellek_oku8(ad) == 46 and bellek_oku8(ad + 1) == 46
+    değişken c = bellek_oku32(CWD_UZ)
+    değişken ayrac = 0
+    değişken k = 0
+    while k < c
+      if bellek_oku8(CWD + k) == 47
+        ayrac = k
+      end
+      k = k + 1
+    end
+    bellek_yaz32(CWD_UZ, ayrac)
+    return 0
+  end
+  değişken n = yol_coz(ad, uz)
+  if n == 0 or not fs_dizin_mi(YOL, n)
+    return 1
+  end
+  kopyala(YOL, CWD, n)
+  bellek_yaz32(CWD_UZ, n)
+  return 0
+end
+
+fn nerede()
+  konsol_harf(47)
+  değişken c = bellek_oku32(CWD_UZ)
+  değişken k = 0
+  while k < c
+    konsol_harf(bellek_oku8(CWD + k))
+    k = k + 1
+  end
+  konsol_harf(10)
+end
+
+# Çalışma dizinindeki girdileri listeler.
+fn ds_listele()
+  değişken c = bellek_oku32(CWD_UZ)
+  değişken bas = 0
+  if c > 0
+    bas = c + 1
+  end
+  değişken say = 0
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    değişken kayit = dizin_kaydi(i)
+    if bellek_oku32(kayit + 40) == 1 and (c == 0 or on_ek_mi(kayit, CWD, c))
+      değişken uzunluk = 0
+      değişken yok = 0
+      while bellek_oku8(kayit + bas + uzunluk) != 0
+        if bellek_oku8(kayit + bas + uzunluk) == 47
+          yok = 1
+        end
+        uzunluk = uzunluk + 1
+      end
+      if yok == 0 and uzunluk > 0
+        değişken k = 0
+        while k < uzunluk
+          konsol_harf(bellek_oku8(kayit + bas + k))
+          k = k + 1
+        end
+        if bellek_oku32(kayit + 44) == 1
+          konsol_yaz("/  dizin\n")
+        değilse
+          konsol_yaz("  " + metin_yap(bellek_oku32(kayit + 36)) + " bayt\n")
+        end
+        say = say + 1
+      end
+    end
+    i = i + 1
+  end
+  konsol_yaz(metin_yap(say) + " dosya\n")
+end

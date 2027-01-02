@@ -1,0 +1,78 @@
+# ornek_ciftlik.can — Ek, sula, topla, sat ve gün geçişi olan küçük çiftlik oyunu
+# Çalıştırma: can pencere ornek_ciftlik.can
+
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+
+fn ciftlik_baslangic(): metin
+    değişken d = ""
+    d = oyun_koy_sayi(d, "gun", 1)
+    d = oyun_koy_sayi(d, "para", 50)
+    d = oyun_koy_sayi(d, "ekili", 0)
+    d = oyun_koy_sayi(d, "sulandi", 0)
+    d = oyun_koy_sayi(d, "olgun", 0)
+    d = oyun_koy_sayi(d, "urun", 0)
+    d = oyun_koy_sayi(d, "puan", 0)
+    döndür d
+son
+
+fn ciftlik_arayuz(d: metin): metin
+    değişken s = pencere_baslik("Küçük Çiftlik")
+    s = s + pencere_yazi("Gün: " + metin_yap(oyun_sayi(d, "gun", 1)) + "  Para: " + metin_yap(oyun_sayi(d, "para", 50)) + "  Ürün: " + metin_yap(oyun_sayi(d, "urun", 0)) + "  Puan: " + metin_yap(oyun_sayi(d, "puan", 0)))
+    s = s + pencere_yazi("Tarla — Ekili: " + metin_yap(oyun_sayi(d, "ekili", 0)) + "  Sulandı: " + metin_yap(oyun_sayi(d, "sulandi", 0)) + "  Olgun: " + metin_yap(oyun_sayi(d, "olgun", 0)))
+    s = s + pencere_ayirici()
+    s = s + pencere_dugme("ek", "Ek (-10 Para)")
+    s = s + pencere_dugme("sula", "Sula")
+    s = s + pencere_dugme("topla", "Topla")
+    s = s + pencere_dugme("sat", "Sat (+25 Para)")
+    s = s + pencere_dugme("gun_atla", "Sonraki Gün")
+    döndür s
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    değişken d = durum
+    eğer uzunluk(d) == 0
+        d = ciftlik_baslangic()
+    son
+    eğer ad == "ek"
+        eğer oyun_sayi(d, "para", 0) >= 10
+            d = oyun_koy_sayi(d, "para", oyun_sayi(d, "para", 0) - 10)
+            d = oyun_koy_sayi(d, "ekili", oyun_sayi(d, "ekili", 0) + 1)
+        son
+    son
+    eğer ad == "sula"
+        değişken ekili = oyun_sayi(d, "ekili", 0)
+        eğer ekili > 0
+            d = oyun_koy_sayi(d, "sulandi", oyun_sayi(d, "sulandi", 0) + ekili)
+            d = oyun_koy_sayi(d, "ekili", 0)
+        son
+    son
+    eğer ad == "gun_atla"
+        d = oyun_koy_sayi(d, "gun", oyun_sayi(d, "gun", 1) + 1)
+        değişken sul = oyun_sayi(d, "sulandi", 0)
+        eğer sul > 0
+            d = oyun_koy_sayi(d, "olgun", oyun_sayi(d, "olgun", 0) + sul)
+            d = oyun_koy_sayi(d, "sulandi", 0)
+        son
+    son
+    eğer ad == "topla"
+        değişken olg = oyun_sayi(d, "olgun", 0)
+        eğer olg > 0
+            d = oyun_koy_sayi(d, "urun", oyun_sayi(d, "urun", 0) + olg)
+            d = oyun_koy_sayi(d, "olgun", 0)
+            d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + (olg * 10))
+        son
+    son
+    eğer ad == "sat"
+        değişken ur = oyun_sayi(d, "urun", 0)
+        eğer ur > 0
+            d = oyun_koy_sayi(d, "para", oyun_sayi(d, "para", 0) + (ur * 25))
+            d = oyun_koy_sayi(d, "urun", 0)
+        son
+    son
+    döndür ciftlik_arayuz(d) + "\nDURUM:" + d
+son
+
+değişken ilk = ciftlik_baslangic()
+yazdır(ciftlik_arayuz(ilk))
+

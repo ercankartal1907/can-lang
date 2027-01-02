@@ -1,0 +1,101 @@
+# CAN standart kütüphanesi: temel veri yapıları (yığın, kuyruk, öncelik kuyruğu, küme birleşim/kesişim)
+# Kullanım: içe_aktar "std/yapi.can"   (liste[tam]; her işlem yeni liste döndürür)
+
+içe_aktar "std/liste.can"
+
+# Yığının üstüne (sonuna) ekler: yapi_yigin_ekle([1, 2], 3) -> [1, 2, 3]
+fn yapi_yigin_ekle(yigin: liste[tam], v: tam): liste[tam]
+    döndür liste_ekle(yigin, v)
+son
+
+# Yığının üstündeki eleman; boşsa varsayilan: yapi_yigin_bak([1, 2, 3], -1) -> 3
+fn yapi_yigin_bak(yigin: liste[tam], varsayilan: tam): tam
+    değişken n = uzunluk(yigin)
+    eğer n == 0
+        döndür varsayilan
+    son
+    döndür yigin[n - 1]
+son
+
+# Yığının üstünü çıkarır, kalanı verir: yapi_yigin_cikar([1, 2, 3]) -> [1, 2]
+fn yapi_yigin_cikar(yigin: liste[tam]): liste[tam]
+    değişken n = uzunluk(yigin)
+    eğer n == 0
+        döndür liste_yap(0, 0)
+    son
+    döndür liste_sil_yer(yigin, n - 1)
+son
+
+# Kuyruğun sonuna ekler: yapi_kuyruk_ekle([1, 2], 3) -> [1, 2, 3]
+fn yapi_kuyruk_ekle(kuyruk: liste[tam], v: tam): liste[tam]
+    döndür liste_ekle(kuyruk, v)
+son
+
+# Kuyruğun önündeki eleman; boşsa varsayilan: yapi_kuyruk_bak([10, 20], -1) -> 10
+fn yapi_kuyruk_bak(kuyruk: liste[tam], varsayilan: tam): tam
+    eğer uzunluk(kuyruk) == 0
+        döndür varsayilan
+    son
+    döndür kuyruk[0]
+son
+
+# Kuyruğun önünü çıkarır, kalanı verir: yapi_kuyruk_cikar([10, 20, 30]) -> [20, 30]
+fn yapi_kuyruk_cikar(kuyruk: liste[tam]): liste[tam]
+    eğer uzunluk(kuyruk) == 0
+        döndür liste_yap(0, 0)
+    son
+    döndür liste_sil_yer(kuyruk, 0)
+son
+
+# Öncelik kuyruğuna ekler (küçük değer = yüksek öncelik, sıralı tutar): yapi_oncelik_ekle([2, 5], 3) -> [2, 3, 5]
+fn yapi_oncelik_ekle(ok: liste[tam], v: tam): liste[tam]
+    değişken n = uzunluk(ok)
+    değişken i = 0
+    iken i < n
+        eğer v < ok[i]
+            kır
+        son
+        i = i + 1
+    son
+    döndür liste_ekle_yer(ok, i, v)
+son
+
+# En küçük (en öncelikli) eleman; boşsa varsayilan: yapi_oncelik_bak([2, 3, 5], -1) -> 2
+fn yapi_oncelik_bak(ok: liste[tam], varsayilan: tam): tam
+    eğer uzunluk(ok) == 0
+        döndür varsayilan
+    son
+    döndür ok[0]
+son
+
+# En küçüğü çıkarır, kalanı verir: yapi_oncelik_cikar([2, 3, 5]) -> [3, 5]
+fn yapi_oncelik_cikar(ok: liste[tam]): liste[tam]
+    eğer uzunluk(ok) == 0
+        döndür liste_yap(0, 0)
+    son
+    döndür liste_sil_yer(ok, 0)
+son
+
+# Birleşim (tekrarsız): yapi_kume_birlesim([1, 2], [2, 3]) -> [1, 2, 3]
+fn yapi_kume_birlesim(a: liste[tam], b: liste[tam]): liste[tam]
+    döndür liste_tekrarsiz(liste_birlestir(a, b))
+son
+
+# Kesişim (tekrarsız): yapi_kume_kesisim([1, 2, 3], [2, 3, 4]) -> [2, 3]
+fn yapi_kume_kesisim(a: liste[tam], b: liste[tam]): liste[tam]
+    değişken sonuc: liste[tam] = liste_yap(0, 0)
+    değişken temiz_a = liste_tekrarsiz(a)
+    değişken i = 0
+    iken i < uzunluk(temiz_a)
+        eğer liste_icerir(b, temiz_a[i])
+            sonuc = liste_ekle(sonuc, temiz_a[i])
+        son
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Kümede eleman var mı: yapi_kume_var_mi([1, 2], 2) -> doğru
+fn yapi_kume_var_mi(kume: liste[tam], v: tam): mantıksal
+    döndür liste_icerir(kume, v)
+son

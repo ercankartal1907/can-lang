@@ -1,0 +1,153 @@
+# CAN standart kütüphanesi: küçük oyunlar için yardımcılar
+# Kullanım: içe_aktar "std/oyun.can"
+# Oyun durumu tek metindir: "x=10;y=5;puan=3". oyun_koy ile yaz, oyun_sayi ile oku. (Anahtar/değerde ; ve = olmamalı.)
+içe_aktar "std/metin.can"
+
+# İlk eşleşmenin bitişini dilimlerle bulur. Yoksa -1.
+fn _oyun_bitis(s: metin, aranan: metin): tam
+    eğer değil içerir(s, aranan)
+        döndür -1
+    son
+    let alt = uzunluk(aranan)
+    let ust = uzunluk(s)
+    iken alt < ust
+        let orta = sağa_kaydır(alt + ust, 1)
+        eğer içerir(s[0:orta], aranan)
+            ust = orta
+        değilse
+            alt = orta + 1
+        son
+    son
+    döndür alt
+son
+
+# oyun_al("x=10;y=5", "y") -> "5" ; yoksa ""
+fn oyun_al(durum: metin, anahtar: metin): metin
+    eğer anahtar == "" veya içerir(anahtar, "=") veya içerir(anahtar, ";")
+        döndür ""
+    son
+    let bas = anahtar + "="
+    let i = uzunluk(bas)
+    eğer değil başlar(durum, bas)
+        i = _oyun_bitis(durum, ";" + bas)
+        eğer i < 0
+            döndür ""
+        son
+    son
+    let j = i
+    iken j < uzunluk(durum)
+        eğer durum[j] == ";"
+            kır
+        son
+        j = j + 1
+    son
+    döndür durum[i:j]
+son
+
+# oyun_sayi(durum, "puan", 0) -> sayı; yoksa ya da sayı değilse varsayılan
+fn oyun_sayi(durum: metin, anahtar: metin, varsayilan: tam): tam
+    let v: metin = oyun_al(durum, anahtar)
+    eğer uzunluk(v) == 0
+        döndür varsayilan
+    son
+    let i: tam = 0
+    iken i < uzunluk(v)
+        let c: metin = v[i]
+        eğer c == "-"
+            eğer i != 0
+                döndür varsayilan
+            son
+        değilse
+            eğer c < "0"
+                döndür varsayilan
+            son
+            eğer c > "9"
+                döndür varsayilan
+            son
+        son
+        i = i + 1
+    son
+    eğer v == "-"
+        döndür varsayilan
+    son
+    döndür tam_sayı(v)
+son
+
+# oyun_koy("x=1", "y", "2") -> "x=1;y=2" (varsa değiştirir)
+fn oyun_koy(durum: metin, anahtar: metin, deger: metin): metin
+    let r = ""
+    let bulundu = yanlış
+    let i = 0
+    let n = uzunluk(durum)
+    iken i < n
+        let bas = i
+        let es = -1
+        iken i < n
+            eğer durum[i] == ";"
+                kır
+            son
+            eğer es < 0
+                eğer durum[i] == "="
+                    es = i
+                son
+            son
+            i = i + 1
+        son
+        eğer es > bas
+            eğer r != ""
+                r = r + ";"
+            son
+            eğer durum[bas:es] == anahtar
+                r = r + anahtar + "=" + deger
+                bulundu = doğru
+            değilse
+                r = r + durum[bas:i]
+            son
+        son
+        i = i + 1
+    son
+    eğer bulundu == yanlış
+        eğer uzunluk(r) > 0
+            r = r + ";"
+        son
+        r = r + anahtar + "=" + deger
+    son
+    döndür r
+son
+
+fn oyun_koy_sayi(durum: metin, anahtar: metin, deger: tam): metin
+    döndür oyun_koy(durum, anahtar, metin_yap(deger))
+son
+
+# sayıyı [alt, ust] aralığında tutar
+fn sinirla(x: tam, alt: tam, ust: tam): tam
+    eğer x < alt
+        döndür alt
+    son
+    eğer x > ust
+        döndür ust
+    son
+    döndür x
+son
+
+# iki dikdörtgen çarpışıyor mu? (x, y, genişlik, yükseklik) x2
+fn carpisma_mu(x1: tam, y1: tam, g1: tam, h1: tam, x2: tam, y2: tam, g2: tam, h2: tam): mantıksal
+    eğer x1 + g1 <= x2
+        döndür yanlış
+    son
+    eğer x2 + g2 <= x1
+        döndür yanlış
+    son
+    eğer y1 + h1 <= y2
+        döndür yanlış
+    son
+    eğer y2 + h2 <= y1
+        döndür yanlış
+    son
+    döndür doğru
+son
+
+# (px, py) noktası dikdörtgenin içinde mi? (tıklama denetimi için)
+fn nokta_icinde_mi(px: tam, py: tam, x: tam, y: tam, g: tam, h: tam): mantıksal
+    döndür carpisma_mu(px, py, 1, 1, x, y, g, h)
+son

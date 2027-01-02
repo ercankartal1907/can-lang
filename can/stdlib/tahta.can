@@ -1,0 +1,100 @@
+# CAN standart kütüphanesi: tahta
+# Kullanım: içe_aktar "std/tahta.can"
+içe_aktar "std/metin.can"
+
+# Sıfır tabanlı düz indis. tahta_oku("ab",1) -> b
+fn tahta_oku(t: metin, i: tam): metin
+    eğer i < 0 veya i >= uzunluk(t)
+        döndür ""
+    son
+    döndür t[i]
+son
+
+# Geçersiz konumda değişmez. tahta_yaz("ab",0,"ç") -> çb
+fn tahta_yaz(t: metin, i: tam, c: metin): metin
+    eğer i < 0 veya i >= uzunluk(t) veya uzunluk(c) != 1
+        döndür t
+    son
+    döndür kes(t,0,i) + c + kes(t,i + 1,uzunluk(t))
+son
+
+# Sekiz yönden bir adım. _tahta_adim(9,3,2,1,0) -> -1
+fn _tahta_adim(n: tam, w: tam, i: tam, dx: tam, dy: tam): tam
+    eğer w < 1 veya i < 0 veya i >= n
+        döndür -1
+    son
+    let x = i % w + dx
+    let j = i + dx + w * dy
+    eğer x < 0 veya x >= w veya j < 0 veya j >= n
+        döndür -1
+    son
+    döndür j
+son
+
+# Satır, sütun veya çapraz boyunca iki yönde toplam. tahta_say("aba",3,1,1,0,"a") -> 2
+fn tahta_say(t: metin, w: tam, i: tam, dx: tam, dy: tam, c: metin): tam
+    eğer (dx == 0 ve dy == 0) veya dx < -1 veya dx > 1 veya dy < -1 veya dy > 1
+        döndür 0
+    son
+    let r = 0
+    eğer uzunluk(c) == 1 ve tahta_oku(t,i) == c ve w > 0
+        r = 1
+    son
+    her yon içinde [-1,1]
+        let j = _tahta_adim(uzunluk(t),w,i,dx * yon,dy * yon)
+        iken j >= 0
+            eğer t[j] == c
+                r = r + 1
+            son
+            j = _tahta_adim(uzunluk(t),w,j,dx * yon,dy * yon)
+        son
+    son
+    döndür r
+son
+
+# Sekiz komşunun indisleri. tahta_komsu("abcd",2,0) -> [1,2,3]
+fn tahta_komsu(t: metin, w: tam, i: tam): liste[tam]
+    let r = liste_yap(0,0)
+    her y içinde [-1,0,1]
+        her x içinde [-1,0,1]
+            let j = _tahta_adim(uzunluk(t),w,i,x,y)
+            eğer j >= 0 ve j != i
+                r = liste_ekle(r,j)
+            son
+        son
+    son
+    döndür r
+son
+
+# Yatay, dikey ve iki çaprazda ilk dizinin başı. tahta_dizi("xx.",3,"x",2) -> 0
+fn tahta_dizi(t: metin, w: tam, c: metin, n: tam): tam
+    eğer n < 1 veya w < 1 veya uzunluk(c) != 1
+        döndür -1
+    son
+    let i = 0
+    let ax = [1,0,1,-1]
+    let ay = [0,1,1,1]
+    iken i < uzunluk(t)
+        eğer t[i] == c
+            her k içinde [0,1,2,3]
+                let j = i
+                let say = 1
+                iken say < n
+                    j = _tahta_adim(uzunluk(t),w,j,ax[k],ay[k])
+                    eğer j < 0
+                        kır
+                    son
+                    eğer t[j] != c
+                        kır
+                    son
+                    say = say + 1
+                son
+                eğer say == n
+                    döndür i
+                son
+            son
+        son
+        i = i + 1
+    son
+    döndür -1
+son

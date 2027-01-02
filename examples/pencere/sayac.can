@@ -1,0 +1,27 @@
+# can pencere examples/pencere/sayac.can
+içe_aktar "std/pencere.can"
+
+fn arayuz(durum: metin): metin
+    let n: tam = 0
+    eğer uzunluk(durum) > 0
+        n = tam_sayı(durum)
+    son
+    döndür pencere_baslik("Sayaç") + pencere_yazi("Değer: " + metin_yap(n)) + pencere_dugme("art", "Artır") + pencere_dugme("azal", "Azalt") + pencere_dugme("sifirla", "Sıfırla")
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let n: tam = 0
+    eğer uzunluk(durum) > 0
+        n = tam_sayı(durum)
+    son
+    eğer ad == "art"
+        n = n + 1
+    son
+    eğer ad == "azal"
+        n = n - 1
+    son
+    eğer ad == "sifirla"
+        n = 0
+    son
+    döndür metin_yap(n)
+son

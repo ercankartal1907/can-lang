@@ -18,7 +18,7 @@ import struct
 
 from .bytecode import CompiledFunction, CompiledModule
 from .errors import CANError
-from .ir.core import CANType, TypeKind
+from .ir.core import BIT_OPS, CANType, TypeKind
 from .ir.syscalls import SYSCALLS
 
 MAGIC = b"CANB"
@@ -28,10 +28,12 @@ _TAG_NONE, _TAG_FALSE, _TAG_TRUE, _TAG_INT, _TAG_FLOAT, _TAG_STR, _TAG_TYPE, _TA
 
 _OPCODES = {  # opcode -> number of operands after the name
     "PUSH": 1, "LOAD": 1, "STORE": 1, "ARITH": 1, "CMP": 1, "NOT": 0, "AND": 0, "OR": 0,
-    "CALL": 2, "JMP": 1, "JMPIF": 1, "RET": 1, "LIST": 1, "GET": 0, "LEN": 0, "LSET": 0,
-    "CONV": 1, "SYS": 2, "CALLV": 1, "MKCL": 1,
+    "CALL": 2, "JMP": 1, "JMPIF": 1, "RET": 1, "LIST": 1, "LGROW": 1, "GET": 0, "SLICE": 0, "LEN": 0, "LSET": 0,
+    "CONV": 1, "SYS": 2, "CALLV": 1, "MKCL": 1, "MKREC": 2, "RGET": 1, "RSET": 1,
+    "MKOK": 0, "MKERR": 0, "ISOK": 0, "RVAL": 0, "RERR": 0, "TRY": 1,
+    "ICAST": 1, "BIT": 2, "MKMAP": 2, "MGET": 0, "MSET": 0, "MHAS": 0, "MKEYS": 0, "MVALS": 0, "MDEL": 0,
 }
-_ARITH_OPS = {"add", "sub", "mul", "div", "mod"}
+_ARITH_OPS = {"add", "sub", "mul", "div", "mod", "floordiv"}
 _CMP_OPS = {"eq", "ne", "lt", "le", "gt", "ge", "contains", "starts", "ends"}
 _CONV_OPS = {"to_text", "to_int", "to_float", "text_upper", "text_lower", "text_trim"}
 _MAX_TOTAL = 16 * 1024 * 1024
@@ -54,6 +56,10 @@ def _encode_type(out: bytearray, ctype: CANType | None) -> None:
     _encode_value(out, ctype.signed)
     _encode_type(out, ctype.element)
     _encode_value(out, ctype.signature)
+    if ctype.kind is TypeKind.STRUCT:  # only record types carry fields, so other types encode as before
+        _encode_value(out, tuple((n, t) for n, t in ctype.fields))
+    if ctype.kind is TypeKind.MAP:  # only map types carry a key type
+        _encode_type(out, ctype.key)
 
 
 def _encode_value(out: bytearray, value) -> None:
@@ -169,7 +175,20 @@ def _decode_value(r: _Reader, depth: int = 0):
             kind = TypeKind(kind_text)
         except ValueError as exc:
             raise BytecodeFormatError(f"Bilinmeyen tür: {kind_text!r}") from exc
-        return CANType(kind=kind, name=name, bits=bits, signed=signed, element=element, signature=signature)
+        fields = ()
+        if kind is TypeKind.STRUCT:
+            raw = _decode_value(r, depth + 1)
+            if not (isinstance(raw, tuple) and all(isinstance(f, tuple) and len(f) == 2 and isinstance(f[0], str)
+                                                   and isinstance(f[1], CANType) for f in raw)):
+                raise BytecodeFormatError("Kayıt türünün alan listesi bozuk.")
+            fields = raw
+        key = None
+        if kind is TypeKind.MAP:
+            key = _decode_type_or_none(r, depth + 1)
+            if not isinstance(key, CANType):
+                raise BytecodeFormatError("Sözlük türünün anahtar türü bozuk.")
+        return CANType(kind=kind, name=name, bits=bits, signed=signed, element=element, signature=signature,
+                       fields=fields, key=key)
     if tag in (_TAG_TUPLE, _TAG_LIST):
         count = r.unpack("<I")
         items = [_decode_value(r, depth + 1) for _ in range(count)]
@@ -281,6 +300,28 @@ def _verify_instruction(fn, pc, ins, fns, length):
         raise BytecodeFormatError(f"{where}: bilinmeyen karşılaştırma.")
     elif op == "CONV" and args[0] not in _CONV_OPS:
         raise BytecodeFormatError(f"{where}: bilinmeyen dönüşüm.")
+    elif op == "TRY" and args[0] not in ("try_int", "try_float"):
+        raise BytecodeFormatError(f"{where}: bilinmeyen deneme dönüşümü.")
+    elif op == "ICAST" and not (isinstance(args[0], CANType) and args[0].kind is TypeKind.INT
+                                and 1 <= args[0].bits <= 64):
+        raise BytecodeFormatError(f"{where}: tam sayı dönüşüm türü bozuk.")
+    elif op == "BIT" and not (args[0] in BIT_OPS and isinstance(args[1], CANType)
+                              and args[1].kind is TypeKind.INT and 1 <= args[1].bits <= 64):
+        raise BytecodeFormatError(f"{where}: bit işlemi bozuk.")
+    elif op == "MKMAP":
+        mtype, count = args
+        if not (isinstance(mtype, CANType) and mtype.kind is TypeKind.MAP and mtype.key is not None
+                and mtype.element is not None and isinstance(count, int) and count >= 0 and count % 2 == 0):
+            raise BytecodeFormatError(f"{where}: sözlük oluşturma komutu bozuk.")
+    elif op == "MKREC":
+        rtype, count = args
+        if not (isinstance(rtype, CANType) and rtype.kind is TypeKind.STRUCT and rtype.fields
+                and isinstance(count, int) and count == len(rtype.fields)):
+            raise BytecodeFormatError(f"{where}: kayıt oluşturma komutu bozuk.")
+    elif op in ("RGET", "RSET") and not (isinstance(args[0], str) and args[0]):
+        raise BytecodeFormatError(f"{where}: kayıt alan adı metin olmalı.")
+    elif op == "LGROW" and args[0] not in ("list_fill", "list_append"):
+        raise BytecodeFormatError(f"{where}: liste büyütme komutu bozuk.")
     elif op == "LIST" and (not isinstance(args[0], int) or args[0] < 1):
         raise BytecodeFormatError(f"{where}: liste eleman sayısı geçersiz.")
     elif op == "RET" and not isinstance(args[0], bool):

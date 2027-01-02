@@ -1,0 +1,98 @@
+# CAN standart kütüphanesi: grafik
+# Kullanım: içe_aktar "std/grafik.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/matematik.can"
+
+# Renkler tekrarlanır. grafik_renk(0) -> #38bdf8
+fn grafik_renk(i: tam): metin
+    let renk = ["#38bdf8","#fb923c","#34d399","#e879f9","#facc15","#f87171","#a5b4fc","#2dd4bf"]
+    döndür renk[i % 8]
+son
+
+# Ortak ölçek, geçersiz dizide 0. _grafik_olcek([2,5]) -> 5
+fn _grafik_olcek(a: liste[tam]): tam
+    let m = 0
+    eğer uzunluk(a) > 8
+        döndür 0
+    son
+    her x içinde a
+        eğer x < 0 veya x > 1000000000
+            döndür 0
+        son
+        m = en_cok(m,x)
+    son
+    döndür m
+son
+
+# 360 × 240 üzerinde sütunlar. grafik_cubuk([1,2]) iki çubuk çizer.
+fn grafik_cubuk(a: liste[tam]): metin
+    let m = _grafik_olcek(a)
+    eğer m == 0
+        döndür ""
+    son
+    let w = bolum(320,uzunluk(a))
+    let s = cizim_cizgi(20,220,340,220,"#64748b")
+    let i = 0
+    her v içinde a
+        let h = bolum(200 * v,m)
+        eğer h > 0
+            s = s + cizim_dikdortgen(24 + w * i,220 - h,w - 8,h,grafik_renk(i))
+        son
+        i = i + 1
+    son
+    döndür s
+son
+
+# Noktaları soldan sağa bağlar. grafik_cizgi([2,0,3]) iki doğru parçası verir.
+fn grafik_cizgi(a: liste[tam]): metin
+    let m = _grafik_olcek(a)
+    eğer m == 0
+        döndür ""
+    son
+    let i = 0
+    let s = ""
+    let px = 0
+    let py = 0
+    her v içinde a
+        let x = 20 + bolum(i * 320,en_cok(1,uzunluk(a) - 1))
+        let y = 220 - bolum(v * 200,m)
+        eğer i > 0
+            s = s + cizim_cizgi(px,py,x,y,"#cbd5e1")
+        son
+        s = s + cizim_daire(x,y,6,grafik_renk(i))
+        px = x
+        py = y
+        i = i + 1
+    son
+    döndür s
+son
+
+# Yarım derece adımlı pasta. grafik_pasta([1,1]) iki eşit dilim verir.
+fn grafik_pasta(a: liste[tam]): metin
+    eğer _grafik_olcek(a) == 0
+        döndür ""
+    son
+    let toplam = 0
+    her v içinde a
+        toplam = toplam + v
+    son
+    let i = 0
+    let k = 0
+    let s = ""
+    let x = 0.0
+    let y = -106.0
+    let birikim = 0
+    her n içinde a
+        birikim = birikim + n
+        let renk = grafik_renk(i)
+        iken k * toplam < 720 * birikim
+            s = s + cizim_cizgi(180,120,180 + tam_sayı(x),120 + tam_sayı(y),renk)
+            let yeni = x * 0.9999619230641713 - y * 0.008726535498373935
+            y = x * 0.008726535498373935 + y * 0.9999619230641713
+            x = yeni
+            k = k + 1
+        son
+        i = i + 1
+    son
+    döndür s
+son

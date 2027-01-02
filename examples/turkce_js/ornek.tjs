@@ -1,0 +1,16 @@
+sabit sayılar = [5, 3, 8];
+sayılar.ekle(1);
+sayılar.sırala((a, b) => a - b);
+yazdır("Sıralı:", sayılar.birleştir(","));
+fonksiyon asalMı(n) {
+  eğer (n < 2) { döndür yanlış; }
+  her (değişken i = 2; i * i <= n; i++) {
+    eğer (n % i === 0) { döndür yanlış; }
+  }
+  döndür doğru;
+}
+sabit asallar = sayılar.süz(asalMı);
+yazdır(`Asallar: ${asallar.birleştir(" ")} (toplam ${asallar.uzunluk})`);
+sabit satır = "eğer bu bir metin";   // eğer yorum
+yazdır(satır.büyük_harf(), Matematik.kök(16));
+dene { fırlat yeni Hata("deneme"); } yakala (e) { yazdır("Hata yakalandı:", e.message); }

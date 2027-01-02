@@ -1,0 +1,75 @@
+# CAN standart kütüphanesi: kelime_oyunu
+# Kullanım: içe_aktar "std/kelime_oyunu.can"
+içe_aktar "std/metin.can"
+içe_aktar "std/rastgele.can"
+
+# Türkçe oyun puanları. kelime_puan("çay") -> 8
+fn kelime_puan(s: metin): tam
+    let puan = [1,3,4,4,3,1,7,5,8,5,2,1,10,1,1,2,1,2,7,5,1,2,4,1,2,3,7,3,4]
+    let p = 0
+    her c içinde harfleri(kelime_taslar(s))
+        let i = metin_ara("abcçdefgğhıijklmnoöprsştuüvyz",c)
+        eğer i >= 0
+            p = p + puan[i]
+        son
+    son
+    döndür p
+son
+
+# Tohumlu karıştırma. kelime_karistir("a",3) -> a
+fn kelime_karistir(s: metin, z: tam): metin
+    let a = liste_yap(uzunluk(s),0)
+    let i = 0
+    iken i < uzunluk(s)
+        a[i] = i
+        i = i + 1
+    son
+    let r = ""
+    her j içinde rastgele_karistir(a,z)
+        r = r + s[j]
+    son
+    döndür r
+son
+
+# Türkçe harfleri gizler. kelime_maske("İz", "i") -> İ_
+fn kelime_maske(s: metin, bilinen: metin): metin
+    let a = kelime_taslar(s)
+    let b = kelime_taslar(bilinen)
+    let r = ""
+    let i = 0
+    iken i < uzunluk(s)
+        eğer içerir("abcçdefgğhıijklmnoöprsştuüvyz",a[i]) ve değil içerir(b,a[i])
+            r = r + "_"
+        değilse
+            r = r + s[i]
+        son
+        i = i + 1
+    son
+    döndür r
+son
+
+# Her taşı bir kez kullanır. kelime_kurulur("İzmir","iz") -> doğru
+fn kelime_kurulur(harf: metin, hedef: metin): mantıksal
+    let adet: sözlük[metin,tam] = {}
+    her c içinde harfleri(kelime_taslar(harf))
+        eğer değil anahtar_var(adet,c)
+            adet[c] = 0
+        son
+        adet[c] = adet[c] + 1
+    son
+    her h içinde harfleri(kelime_taslar(hedef))
+        eğer değil anahtar_var(adet,h)
+            döndür yanlış
+        son
+        eğer adet[h] == 0
+            döndür yanlış
+        son
+        adet[h] = adet[h] - 1
+    son
+    döndür doğru
+son
+
+# Oyun taşlarını ortak biçime getirir. kelime_taslar("IŞIK") -> ışık
+fn kelime_taslar(s: metin): metin
+    döndür küçük_harf(degistir(degistir(s,"I","ı"),"İ","i"))
+son

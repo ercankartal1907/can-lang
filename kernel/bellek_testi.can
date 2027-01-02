@@ -1,0 +1,25 @@
+# Bellek sınaması: bir bölgeye iki örüntü yazıp geri okur. Hatalı bayt sayısını döndürür.
+fn bellek_sina(baslangic: tam, uzunluk_bayt: tam): tam
+  değişken hata = 0
+  değişken i = 0
+  while i < uzunluk_bayt
+    bellek_yaz8(baslangic + i, bit_ve(i * 7 + 13, 255))
+    i = i + 1
+  end
+  i = 0
+  while i < uzunluk_bayt
+    if bellek_oku8(baslangic + i) != bit_ve(i * 7 + 13, 255)
+      hata = hata + 1
+    end
+    bellek_yaz8(baslangic + i, 255 - bit_ve(i * 7 + 13, 255))
+    i = i + 1
+  end
+  i = 0
+  while i < uzunluk_bayt
+    if bellek_oku8(baslangic + i) != 255 - bit_ve(i * 7 + 13, 255)
+      hata = hata + 1
+    end
+    i = i + 1
+  end
+  return hata
+end

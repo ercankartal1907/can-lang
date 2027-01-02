@@ -1,0 +1,233 @@
+# CAN standart kütüphanesi: 2B geometri
+# içe_aktar "std/geometri.can"
+
+içe_aktar "std/matematik.can"
+
+fn _geo_sin(rad: ondalık): ondalık
+    değişken pi = 3.141592653589793
+    değişken iki_pi = 6.283185307179586
+    değişken x = rad
+    iken x > pi
+        x = x - iki_pi
+    son
+    iken x < -pi
+        x = x + iki_pi
+    son
+    değişken x2 = x * x
+    değişken terim = x
+    değişken toplam = x
+    değişken i = 1
+    iken i <= 7
+        değişken payda = ondalık_sayı((2 * i) * ((2 * i) + 1))
+        terim = (-terim * x2) / payda
+        toplam = toplam + terim
+        i = i + 1
+    son
+    döndür toplam
+son
+
+fn _geo_cos(rad: ondalık): ondalık
+    döndür _geo_sin(rad + 1.5707963267948966)
+son
+
+fn geo_yonelim(ax: ondalık, ay: ondalık, bx: ondalık, by: ondalık, cx: ondalık, cy: ondalık): ondalık
+    döndür ((bx - ax) * (cy - ay)) - ((by - ay) * (cx - ax))
+son
+
+fn _geo_parca_aralikta(px: ondalık, py: ondalık, ax: ondalık, ay: ondalık, bx: ondalık, by: ondalık): mantıksal
+    değişken min_x = ax
+    değişken max_x = bx
+    eğer bx < ax
+        min_x = bx
+        max_x = ax
+    son
+    değişken min_y = ay
+    değişken max_y = by
+    eğer by < ay
+        min_y = by
+        max_y = ay
+    son
+    eğer px < min_x
+        döndür yanlış
+    son
+    eğer px > max_x
+        döndür yanlış
+    son
+    eğer py < min_y
+        döndür yanlış
+    son
+    eğer py > max_y
+        döndür yanlış
+    son
+    döndür doğru
+son
+
+fn geo_cokgen_alan(noktalar: liste[ondalık]): ondalık
+    değişken uzun = uzunluk(noktalar)
+    değişken n = bolum(uzun, 2)
+    eğer n < 3
+        döndür 0.0
+    son
+    değişken toplam = 0.0
+    değişken i = 0
+    iken i < n
+        değişken j = (i + 1) % n
+        değişken xi = noktalar[i * 2]
+        değişken yi = noktalar[(i * 2) + 1]
+        değişken xj = noktalar[j * 2]
+        değişken yj = noktalar[(j * 2) + 1]
+        toplam = toplam + ((xi * yj) - (xj * yi))
+        i = i + 1
+    son
+    eğer toplam < 0.0
+        toplam = -toplam
+    son
+    döndür toplam / 2.0
+son
+
+fn geo_nokta_icinde_mi(px: ondalık, py: ondalık, noktalar: liste[ondalık]): mantıksal
+    değişken uzun = uzunluk(noktalar)
+    değişken n = bolum(uzun, 2)
+    eğer n < 3
+        döndür yanlış
+    son
+    değişken icinde = yanlış
+    değişken i = 0
+    değişken j = n - 1
+    iken i < n
+        değişken xi = noktalar[i * 2]
+        değişken yi = noktalar[(i * 2) + 1]
+        değişken xj = noktalar[j * 2]
+        değişken yj = noktalar[(j * 2) + 1]
+        değişken ustte_i = yi > py
+        değişken ustte_j = yj > py
+        eğer ustte_i != ustte_j
+            değişken kesisim_x = (((xj - xi) * (py - yi)) / (yj - yi)) + xi
+            eğer px < kesisim_x
+                icinde = değil icinde
+            son
+        son
+        j = i
+        i = i + 1
+    son
+    döndür icinde
+son
+
+fn geo_dogru_kesisir_mi(ax: ondalık, ay: ondalık, bx: ondalık, by: ondalık, cx: ondalık, cy: ondalık, dx: ondalık, dy: ondalık): mantıksal
+    değişken o1 = geo_yonelim(ax, ay, bx, by, cx, cy)
+    değişken o2 = geo_yonelim(ax, ay, bx, by, dx, dy)
+    değişken o3 = geo_yonelim(cx, cy, dx, dy, ax, ay)
+    değişken o4 = geo_yonelim(cx, cy, dx, dy, bx, by)
+    değişken zit1 = yanlış
+    eğer o1 > 0.0
+        eğer o2 < 0.0
+            zit1 = doğru
+        son
+    son
+    eğer o1 < 0.0
+        eğer o2 > 0.0
+            zit1 = doğru
+        son
+    son
+    değişken zit2 = yanlış
+    eğer o3 > 0.0
+        eğer o4 < 0.0
+            zit2 = doğru
+        son
+    son
+    eğer o3 < 0.0
+        eğer o4 > 0.0
+            zit2 = doğru
+        son
+    son
+    eğer zit1
+        eğer zit2
+            döndür doğru
+        son
+    son
+    eğer o1 == 0.0
+        eğer _geo_parca_aralikta(cx, cy, ax, ay, bx, by)
+            döndür doğru
+        son
+    son
+    eğer o2 == 0.0
+        eğer _geo_parca_aralikta(dx, dy, ax, ay, bx, by)
+            döndür doğru
+        son
+    son
+    eğer o3 == 0.0
+        eğer _geo_parca_aralikta(ax, ay, cx, cy, dx, dy)
+            döndür doğru
+        son
+    son
+    eğer o4 == 0.0
+        eğer _geo_parca_aralikta(bx, by, cx, cy, dx, dy)
+            döndür doğru
+        son
+    son
+    döndür yanlış
+son
+
+fn geo_dondur(px: ondalık, py: ondalık, mx: ondalık, my: ondalık, derece: ondalık): liste[ondalık]
+    değişken rad = derece * (3.141592653589793 / 180.0)
+    değişken c = _geo_cos(rad)
+    değişken s = _geo_sin(rad)
+    değişken dx = px - mx
+    değişken dy = py - my
+    değişken nx = mx + ((dx * c) - (dy * s))
+    değişken ny = my + ((dx * s) + (dy * c))
+    döndür [nx, ny]
+son
+
+fn geo_disbukey_ortu(noktalar: liste[ondalık]): liste[ondalık]
+    değişken uzun = uzunluk(noktalar)
+    değişken n = bolum(uzun, 2)
+    eğer n < 3
+        döndür noktalar
+    son
+    değişken sol = 0
+    değişken i = 1
+    iken i < n
+        değişken ix = noktalar[i * 2]
+        değişken sx = noktalar[sol * 2]
+        eğer ix < sx
+            sol = i
+        değilse
+            eğer ix == sx
+                eğer noktalar[(i * 2) + 1] < noktalar[(sol * 2) + 1]
+                    sol = i
+                son
+            son
+        son
+        i = i + 1
+    son
+    değişken indisler: liste[tam] = liste_yap(n, 0)
+    değişken adet = 0
+    değişken p = sol
+    iken adet < n
+        indisler[adet] = p
+        adet = adet + 1
+        değişken q = (p + 1) % n
+        değişken k = 0
+        iken k < n
+            değişken yon = geo_yonelim(noktalar[p * 2], noktalar[(p * 2) + 1], noktalar[k * 2], noktalar[(k * 2) + 1], noktalar[q * 2], noktalar[(q * 2) + 1])
+            eğer yon > 0.0
+                q = k
+            son
+            k = k + 1
+        son
+        p = q
+        eğer p == sol
+            kır
+        son
+    son
+    değişken sonuc: liste[ondalık] = liste_yap(adet * 2, 0.0)
+    değişken m = 0
+    iken m < adet
+        değişken idx = indisler[m]
+        sonuc[m * 2] = noktalar[idx * 2]
+        sonuc[(m * 2) + 1] = noktalar[(idx * 2) + 1]
+        m = m + 1
+    son
+    döndür sonuc
+son

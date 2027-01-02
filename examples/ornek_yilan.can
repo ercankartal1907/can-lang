@@ -1,0 +1,275 @@
+# ornek_yilan.can — std/oyun.can ve std/pencere.can ile tek dosyalık yılan oyunu
+# Özellikler: puan, hızlanma (yem yedikçe), oyun bitti ekranı ve yeniden başlatma
+# Çalıştırma: can pencere ornek_yilan.can
+# (Gemini taslağı; CAN'da doğrulandı. Düzeltme: tuş, son HAREKET edilen yönle karşılaştırılır; hızlı iki tuş yılanı kendi üstüne çevirmez.)
+
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/rastgele.can"
+
+# 15x15 ızgara, her hücre 20 piksel -> 300x300 tuval
+fn hucre_boy(): tam
+    döndür 20
+son
+
+fn izgaraboy(): tam
+    döndür 15
+son
+
+fn tuval_boy(): tam
+    döndür 300
+son
+
+# Başlangıç oyun durumunu metin (anahtar=değer;...) olarak oluşturur
+fn baslangic_durumu(): metin
+    değişken d = ""
+    d = oyun_koy_sayi(d, "yx0", 7)
+    d = oyun_koy_sayi(d, "yy0", 7)
+    d = oyun_koy_sayi(d, "yx1", 6)
+    d = oyun_koy_sayi(d, "yy1", 7)
+    d = oyun_koy_sayi(d, "yx2", 5)
+    d = oyun_koy_sayi(d, "yy2", 7)
+    d = oyun_koy_sayi(d, "boy", 3)
+    d = oyun_koy(d, "yon", "Right")
+    d = oyun_koy(d, "hyon", "Right")
+    d = oyun_koy_sayi(d, "elma_x", 11)
+    d = oyun_koy_sayi(d, "elma_y", 7)
+    d = oyun_koy_sayi(d, "puan", 0)
+    d = oyun_koy_sayi(d, "bitti", 0)
+    d = oyun_koy_sayi(d, "sayac", 0)
+    d = oyun_koy_sayi(d, "adim_aralik", 4)
+    d = oyun_koy_sayi(d, "tohum", 12345)
+    döndür d
+son
+
+# Verilen koordinatın yılan gövdesinde olup olmadığını kontrol eder
+fn yilan_icinde_mi(d: metin, x: tam, y: tam): mantıksal
+    değişken boy = oyun_sayi(d, "boy", 3)
+    değişken i = 0
+    iken i < boy
+        değişken px = oyun_sayi(d, "yx" + metin_yap(i), -1)
+        değişken py = oyun_sayi(d, "yy" + metin_yap(i), -1)
+        eğer px == x
+            eğer py == y
+                döndür doğru
+            son
+        son
+        i = i + 1
+    son
+    döndür yanlış
+son
+
+# Yılanın üzerinde olmayan yeni bir elma konumu seçer
+fn elma_koy(d: metin): metin
+    değişken t = oyun_sayi(d, "tohum", 12345)
+    değişken ex = 0
+    değişken ey = 0
+    değişken deneme = 0
+    iken deneme < 50
+        t = rastgele_sonraki(t)
+        ex = rastgele_aralik(t, 0, izgaraboy() - 1)
+        t = rastgele_sonraki(t)
+        ey = rastgele_aralik(t, 0, izgaraboy() - 1)
+        eğer değil yilan_icinde_mi(d, ex, ey)
+            kır
+        son
+        deneme = deneme + 1
+    son
+    değişken yeni = oyun_koy_sayi(d, "tohum", t)
+    yeni = oyun_koy_sayi(yeni, "elma_x", ex)
+    yeni = oyun_koy_sayi(yeni, "elma_y", ey)
+    döndür yeni
+son
+
+# Mevcut oyun durumuna göre tuval çizim komutlarını üretir
+fn sahne_ciz(d: metin): metin
+    değişken hb = hucre_boy()
+    değişken tb = tuval_boy()
+    değişken c = cizim_zemin(tb, tb, "#1e293b")
+    c = c + cizim_izgara(tb, tb, hb, "#334155")
+
+    değişken bitti = oyun_sayi(d, "bitti", 0)
+    değişken puan = oyun_sayi(d, "puan", 0)
+
+    eğer bitti == 1
+        c = c + cizim_dikdortgen(30, 95, 240, 110, "#0f172a")
+        c = c + cizim_yazi(95, 118, "OYUN BITTI", "#ef4444")
+        c = c + cizim_yazi(102, 148, "Puan: " + metin_yap(puan), "#f8fafc")
+        c = c + cizim_yazi(68, 175, "Tekrar icin butona bas", "#94a3b8")
+        döndür c
+    son
+
+    değişken ex = oyun_sayi(d, "elma_x", 0)
+    değişken ey = oyun_sayi(d, "elma_y", 0)
+    c = c + cizim_daire((ex * hb) + 10, (ey * hb) + 10, 8, "#ef4444")
+
+    değişken boy = oyun_sayi(d, "boy", 3)
+    değişken i = boy - 1
+    iken i >= 0
+        değişken px = oyun_sayi(d, "yx" + metin_yap(i), 0)
+        değişken py = oyun_sayi(d, "yy" + metin_yap(i), 0)
+        eğer i == 0
+            c = c + cizim_dikdortgen((px * hb) + 1, (py * hb) + 1, hb - 2, hb - 2, "#22c55e")
+        değilse
+            c = c + cizim_dikdortgen((px * hb) + 2, (py * hb) + 2, hb - 4, hb - 4, "#16a34a")
+        son
+        i = i - 1
+    son
+
+    döndür c
+son
+
+# Tüm pencere arayüzünü oluşturur
+fn arayuz_ciz(d: metin): metin
+    değişken puan = oyun_sayi(d, "puan", 0)
+    değişken aralik = oyun_sayi(d, "adim_aralik", 4)
+    değişken hiz_seviye = 5 - aralik
+    değişken s = pencere_baslik("Yılan Oyunu")
+    s = s + pencere_yazi("Puan: " + metin_yap(puan) + "   Hız Seviyesi: " + metin_yap(hiz_seviye))
+    s = s + pencere_tuval("sahne", tuval_boy(), tuval_boy(), sahne_ciz(d))
+    s = s + pencere_ayirici()
+    s = s + pencere_dugme("yeniden", "Yeniden Başlat")
+    s = s + pencere_klavye()
+    s = s + pencere_zaman(80)
+    döndür s
+son
+
+# Bir oyun adımı ilerletir (hareket, çarpışma, yem yeme ve hızlanma)
+fn yilan_ilerlet(d: metin): metin
+    değişken bitti = oyun_sayi(d, "bitti", 0)
+    eğer bitti == 1
+        döndür d
+    son
+
+    değişken boy = oyun_sayi(d, "boy", 3)
+    değişken yon = oyun_al(d, "yon")
+    değişken bas_x = oyun_sayi(d, "yx0", 7)
+    değişken bas_y = oyun_sayi(d, "yy0", 7)
+
+    değişken yeni_x = bas_x
+    değişken yeni_y = bas_y
+    eğer yon == "Right"
+        yeni_x = yeni_x + 1
+    son
+    eğer yon == "Left"
+        yeni_x = yeni_x - 1
+    son
+    eğer yon == "Up"
+        yeni_y = yeni_y - 1
+    son
+    eğer yon == "Down"
+        yeni_y = yeni_y + 1
+    son
+
+    eğer yeni_x < 0
+        döndür oyun_koy_sayi(d, "bitti", 1)
+    son
+    eğer yeni_x >= izgaraboy()
+        döndür oyun_koy_sayi(d, "bitti", 1)
+    son
+    eğer yeni_y < 0
+        döndür oyun_koy_sayi(d, "bitti", 1)
+    son
+    eğer yeni_y >= izgaraboy()
+        döndür oyun_koy_sayi(d, "bitti", 1)
+    son
+
+    eğer yilan_icinde_mi(d, yeni_x, yeni_y)
+        döndür oyun_koy_sayi(d, "bitti", 1)
+    son
+
+    değişken ex = oyun_sayi(d, "elma_x", 0)
+    değişken ey = oyun_sayi(d, "elma_y", 0)
+    değişken yedi = yanlış
+    eğer yeni_x == ex
+        eğer yeni_y == ey
+            yedi = doğru
+        son
+    son
+
+    değişken yeni_d = oyun_koy(d, "hyon", yon)
+    değişken son_i = boy - 1
+    eğer yedi
+        son_i = boy
+    son
+    değişken i = son_i
+    iken i > 0
+        değişken ox = oyun_sayi(d, "yx" + metin_yap(i - 1), 0)
+        değişken oy = oyun_sayi(d, "yy" + metin_yap(i - 1), 0)
+        yeni_d = oyun_koy_sayi(yeni_d, "yx" + metin_yap(i), ox)
+        yeni_d = oyun_koy_sayi(yeni_d, "yy" + metin_yap(i), oy)
+        i = i - 1
+    son
+    yeni_d = oyun_koy_sayi(yeni_d, "yx0", yeni_x)
+    yeni_d = oyun_koy_sayi(yeni_d, "yy0", yeni_y)
+
+    eğer yedi
+        değişken puan = oyun_sayi(yeni_d, "puan", 0) + 10
+        değişken yeni_boy = boy + 1
+        yeni_d = oyun_koy_sayi(yeni_d, "puan", puan)
+        yeni_d = oyun_koy_sayi(yeni_d, "boy", yeni_boy)
+        değişken yeni_aralik = sinirla(4 - tam_sayı(ondalık_sayı(puan) / 30.0), 1, 4)
+        yeni_d = oyun_koy_sayi(yeni_d, "adim_aralik", yeni_aralik)
+        yeni_d = elma_koy(yeni_d)
+    son
+
+    döndür yeni_d
+son
+
+# Pencere olaylarını yönetir (tuşlar, zamanlayıcı ve yeniden başlatma)
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    değişken d = durum
+    eğer uzunluk(d) == 0
+        d = baslangic_durumu()
+    son
+
+    eğer ad == "yeniden"
+        d = baslangic_durumu()
+        döndür arayuz_ciz(d) + "\nDURUM:" + d
+    son
+
+    eğer ad == "tus"
+        değişken tus = girdi_al(degerler, "tus")
+        # Tersine dönüş yasağı son hareket edilen yöne göre ("hyon"): iki hızlı tuş yılanı kendi üstüne çeviremez
+        değişken mevcut = oyun_al(d, "hyon")
+        eğer tus == "Right"
+            eğer mevcut != "Left"
+                d = oyun_koy(d, "yon", "Right")
+            son
+        son
+        eğer tus == "Left"
+            eğer mevcut != "Right"
+                d = oyun_koy(d, "yon", "Left")
+            son
+        son
+        eğer tus == "Up"
+            eğer mevcut != "Down"
+                d = oyun_koy(d, "yon", "Up")
+            son
+        son
+        eğer tus == "Down"
+            eğer mevcut != "Up"
+                d = oyun_koy(d, "yon", "Down")
+            son
+        son
+        döndür arayuz_ciz(d) + "\nDURUM:" + d
+    son
+
+    eğer ad == "tik"
+        değişken sayac = oyun_sayi(d, "sayac", 0) + 1
+        değişken aralik = oyun_sayi(d, "adim_aralik", 4)
+        eğer sayac >= aralik
+            d = oyun_koy_sayi(d, "sayac", 0)
+            d = yilan_ilerlet(d)
+        değilse
+            d = oyun_koy_sayi(d, "sayac", sayac)
+        son
+        döndür arayuz_ciz(d) + "\nDURUM:" + d
+    son
+
+    döndür arayuz_ciz(d) + "\nDURUM:" + d
+son
+
+değişken ilk_durum = baslangic_durumu()
+yazdır(arayuz_ciz(ilk_durum))

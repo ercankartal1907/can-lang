@@ -1,0 +1,107 @@
+# CAN standart kütüphanesi: yapay zekâ asistanıyla konuşma (OpenAI uyumlu /v1/chat/completions)
+# Kullanım: içe_aktar "std/yapay.can"   (programı --allow network.connect ile çalıştır)
+# CAN Asistan'ın yerel modeli (llama-server), Ollama ve benzeri sunucular bu biçimi konuşur.
+#   let cevap = yapay_sor(yapay_yerel(), "Merhaba, bana bir fikir ver")
+#   yazdır(yapay_kod_ayikla(yapay_sor(yapay_yerel(), "CAN ile 1'den 10'a topla")))
+içe_aktar "std/json.can"
+
+# CAN Asistan'ın yerel sunucusunun varsayılan adresi
+fn yapay_yerel(): metin
+    döndür "http://127.0.0.1:8080/v1/chat/completions"
+son
+
+fn yapay_mesaj(rol: metin, icerik: metin): metin
+    döndür json_nesne(["role", "content"], [json_metin(rol), json_metin(icerik)])
+son
+
+# Çok turlu istek gövdesi. mesajlar: yapay_mesaj(...) ile yapılmış liste. model "" ise gövdeye konmaz.
+# sıcaklık JSON sayısı olarak metin verilir: "0.7"
+fn yapay_istek_mesajlar(model: metin, mesajlar: liste[metin], sicaklik: metin): metin
+    let anahtarlar: liste[metin] = liste_yap(0, "")
+    let degerler: liste[metin] = liste_yap(0, "")
+    eğer uzunluk(model) > 0
+        anahtarlar = liste_ekle(anahtarlar, "model")
+        degerler = liste_ekle(degerler, json_metin(model))
+    son
+    anahtarlar = liste_ekle(anahtarlar, "messages")
+    degerler = liste_ekle(degerler, json_liste(mesajlar))
+    anahtarlar = liste_ekle(anahtarlar, "temperature")
+    degerler = liste_ekle(degerler, sicaklik)
+    anahtarlar = liste_ekle(anahtarlar, "stream")
+    degerler = liste_ekle(degerler, "false")
+    döndür json_nesne(anahtarlar, degerler)
+son
+
+# Tek soru (isteğe bağlı sistem yönergesiyle) için istek gövdesi
+fn yapay_istek(model: metin, sistem: metin, soru: metin): metin
+    let m: liste[metin] = liste_yap(0, "")
+    eğer uzunluk(sistem) > 0
+        m = liste_ekle(m, yapay_mesaj("system", sistem))
+    son
+    m = liste_ekle(m, yapay_mesaj("user", soru))
+    döndür yapay_istek_mesajlar(model, m, "0.7")
+son
+
+# Sunucu yanıtından asistanın metnini alır; hata yanıtıysa "" döner (yapay_hata ile bak)
+fn yapay_cevap(ham: metin): metin
+    let secim: metin = json_dizi_ham(json_ham(ham, "choices"), 0)
+    döndür json_deger(json_ham(secim, "message"), "content")
+son
+
+fn yapay_hata(ham: metin): metin
+    döndür json_deger(json_ham(ham, "error"), "message")
+son
+
+# Asıl çağrı: adrese isteği yollar, asistanın cevabını döndürür
+fn yapay_sor_ayrintili(adres: metin, model: metin, sistem: metin, soru: metin): metin
+    let ham: metin = web_gonder(adres, yapay_istek(model, sistem, soru))
+    let c: metin = yapay_cevap(ham)
+    eğer uzunluk(c) == 0
+        eğer uzunluk(yapay_hata(ham)) > 0
+            döndür "HATA: " + yapay_hata(ham)
+        son
+    son
+    döndür c
+son
+
+fn yapay_sor(adres: metin, soru: metin): metin
+    döndür yapay_sor_ayrintili(adres, "", "", soru)
+son
+
+# Cevaptaki ilk ``` kod bloğunu (dil adı satırı atılarak) verir; blok yoksa cevabı olduğu gibi döndürür
+fn yapay_kod_ayikla(cevap: metin): metin
+    let bas: tam = metin_ara(cevap, "```")
+    eğer bas < 0
+        döndür cevap
+    son
+    let satir_sonu: tam = bas + 3
+    iken satir_sonu < uzunluk(cevap)
+        eğer cevap[satir_sonu] == "\n"
+            satir_sonu = satir_sonu + 1
+            iken satir_sonu < uzunluk(cevap)
+                eğer cevap[satir_sonu] == "\n"
+                    satir_sonu = satir_sonu + 1
+                değilse
+                    döndür kes(cevap, satir_sonu, satir_sonu + _kod_uzunluk(cevap, satir_sonu))
+                son
+            son
+            döndür ""
+        son
+        satir_sonu = satir_sonu + 1
+    son
+    döndür ""
+son
+
+fn _kod_uzunluk(cevap: metin, bas: tam): tam
+    let rest: metin = kes(cevap, bas, uzunluk(cevap))
+    let son_yer: tam = metin_ara(rest, "```")
+    eğer son_yer < 0
+        döndür uzunluk(rest)
+    son
+    eğer son_yer > 0
+        eğer rest[son_yer - 1] == "\n"
+            döndür son_yer - 1
+        son
+    son
+    döndür son_yer
+son

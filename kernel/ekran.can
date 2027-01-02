@@ -1,0 +1,124 @@
+# VGA metin ekranı sürücüsü (80x25, 0xB8000). İmleç konumu işlevler arasında paylaşılan sabit bellek
+# adreslerinde durur: işlevler üst düzey değişkenleri değiştiremez.
+içe_aktar "utf8tr.can"
+let VGA = 0xB8000
+let SUTUN = 80
+let SATIR = 25
+let RENK = 0x07
+let IMLEC_SATIR = 0x600
+let IMLEC_SUTUN = 0x604
+let EKRAN_TABAN = 0x6B8
+
+# Metin ekranının bellekteki adresi: normalde 0xB8000; masaüstü açıkken gölge arabellek (2.2.0, karar 0081).
+fn ekran_taban(): tam
+  değişken v = bellek_oku32(EKRAN_TABAN)
+  if v == 0
+    return VGA
+  end
+  return v
+end
+
+fn ekran_temizle()
+  değişken i = 0
+  while i < SUTUN * SATIR
+    bellek_yaz16(ekran_taban() + i * 2, RENK * 256 + 32)
+    i = i + 1
+  end
+  bellek_yaz32(IMLEC_SATIR, 0)
+  bellek_yaz32(IMLEC_SUTUN, 0)
+end
+
+fn ekran_kaydir()
+  değişken i = 0
+  while i < SUTUN * (SATIR - 1)
+    bellek_yaz16(ekran_taban() + i * 2, bellek_oku16(ekran_taban() + (i + SUTUN) * 2))
+    i = i + 1
+  end
+  while i < SUTUN * SATIR
+    bellek_yaz16(ekran_taban() + i * 2, RENK * 256 + 32)
+    i = i + 1
+  end
+end
+
+fn ekran_yeni_satir()
+  bellek_yaz32(IMLEC_SUTUN, 0)
+  değişken satir = bellek_oku32(IMLEC_SATIR) + 1
+  if satir >= SATIR
+    ekran_kaydir()
+    satir = SATIR - 1
+  end
+  bellek_yaz32(IMLEC_SATIR, satir)
+end
+
+fn ekran_imlec_goster()
+  değişken konum = bellek_oku32(IMLEC_SATIR) * SUTUN + bellek_oku32(IMLEC_SUTUN)
+  port_yaz8(0x3D4, 14)
+  port_yaz8(0x3D5, sağa_kaydır(konum, 8))
+  port_yaz8(0x3D4, 15)
+  port_yaz8(0x3D5, bit_ve(konum, 255))
+end
+
+let UTF8_BEKLEYEN = 0x9A1950
+
+fn ekran_harf(c: tam): tam
+  if c >= 0xC3 and c <= 0xC5
+    bellek_yaz32(UTF8_BEKLEYEN, c)
+    return 0
+  end
+  if c >= 0x80 and c <= 0xBF
+    değişken ob = bellek_oku32(UTF8_BEKLEYEN)
+    bellek_yaz32(UTF8_BEKLEYEN, 0)
+    if ob == 0
+      return 0
+    end
+    değişken h = tr_hucre(ob, c)
+    if h == 0
+      ekran_harf(63)
+    değilse
+      ekran_harf_hucre(h)
+    end
+    return 0
+  end
+  bellek_yaz32(UTF8_BEKLEYEN, 0)
+  ekran_harf_hucre(c)
+  return 0
+end
+
+fn ekran_harf_hucre(c: tam): tam
+  if c == 10
+    ekran_yeni_satir()
+  değilse
+    if c == 8
+      değişken sutun = bellek_oku32(IMLEC_SUTUN)
+      if sutun > 0
+        sutun = sutun - 1
+        bellek_yaz32(IMLEC_SUTUN, sutun)
+        bellek_yaz16(ekran_taban() + (bellek_oku32(IMLEC_SATIR) * SUTUN + sutun) * 2, RENK * 256 + 32)
+      end
+    değilse
+      değişken s = bellek_oku32(IMLEC_SATIR)
+      değişken u = bellek_oku32(IMLEC_SUTUN)
+      if c < 32 or c == 127
+        bellek_yaz16(ekran_taban() + (s * SUTUN + u) * 2, RENK * 256 + 63)
+      değilse
+        bellek_yaz16(ekran_taban() + (s * SUTUN + u) * 2, RENK * 256 + c)
+      end
+      u = u + 1
+      bellek_yaz32(IMLEC_SUTUN, u)
+      if u >= SUTUN
+        ekran_yeni_satir()
+      end
+    end
+  end
+  ekran_imlec_goster()
+  return 0
+end
+
+fn ekran_yaz(s: metin)
+  değişken n = bayt_say(s)
+  değişken i = 0
+  while i < n
+    ekran_harf(bayt_al(s, i))
+    i = i + 1
+  end
+end

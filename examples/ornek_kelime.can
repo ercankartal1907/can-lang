@@ -1,0 +1,107 @@
+# ornek_kelime.can — Pencereli 40 kelimelik İngilizce-Türkçe kelime ezberleme programı
+# Çalıştırma: can pencere ornek_kelime.can
+
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+
+fn kelimeler_tr(): liste[metin]
+    döndür ["elma","kitap","su","ev","okul","güneş","ay","yıldız","ağaç","çiçek","masa","sandalye","kapı","pencere","araba","yol","deniz","dağ","bulut","yağmur","ekmek","süt","kahve","çay","zaman","gün","gece","sabah","akşam","arkadaş","aile","şehir","ülke","dil","müzik","renk","kalem","defter","saat","bilgisayar"]
+son
+
+fn kelimeler_en(): liste[metin]
+    döndür ["apple","book","water","house","school","sun","moon","star","tree","flower","table","chair","door","window","car","road","sea","mountain","cloud","rain","bread","milk","coffee","tea","time","day","night","morning","evening","friend","family","city","country","language","music","color","pen","notebook","clock","computer"]
+son
+
+fn kelime_baslangic(): metin
+    değişken d = ""
+    d = oyun_koy_sayi(d, "idx", 0)
+    d = oyun_koy_sayi(d, "puan", 0)
+    d = oyun_koy_sayi(d, "tekrar_mod", 0)
+    d = oyun_koy_sayi(d, "y_say", 0)
+    d = oyun_koy_sayi(d, "bitti", 0)
+    d = oyun_koy(d, "mesaj", "İlk kelimenin İngilizcesini yazın.")
+    döndür d
+son
+
+fn kelime_arayuz(d: metin): metin
+    değişken tr = kelimeler_tr()
+    değişken s = pencere_baslik("Kelime Ezberleme (40 Kelime)")
+    s = s + pencere_yazi("Puan: " + metin_yap(oyun_sayi(d, "puan", 0)) + "   Yanlış Havuzu: " + metin_yap(oyun_sayi(d, "y_say", 0)))
+    s = s + pencere_yazi(oyun_al(d, "mesaj"))
+    eğer oyun_sayi(d, "bitti", 0) == 1
+        s = s + pencere_yazi("Tüm kelimeler tamamlandı!")
+        s = s + pencere_dugme("yeniden", "Baştan Başla")
+        döndür s
+    son
+    değişken idx = oyun_sayi(d, "idx", 0)
+    değişken soru_idx = idx
+    eğer oyun_sayi(d, "tekrar_mod", 0) == 1
+        soru_idx = oyun_sayi(d, "y" + metin_yap(idx), 0)
+        s = s + pencere_yazi("[TEKRAR TURU] Soru: " + tr[soru_idx])
+    değilse
+        s = s + pencere_yazi("Soru (" + metin_yap(idx + 1) + "/40): " + tr[soru_idx])
+    son
+    s = s + pencere_girdi("cevap", "İngilizce karşılığı", "")
+    s = s + pencere_dugme("kontrol", "Kontrol Et")
+    s = s + pencere_dugme("yeniden", "Baştan Başla")
+    döndür s
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    değişken d = durum
+    eğer uzunluk(d) == 0
+        d = kelime_baslangic()
+    son
+    eğer ad == "yeniden"
+        d = kelime_baslangic()
+        döndür kelime_arayuz(d) + "\nDURUM:" + d
+    son
+    eğer ad == "kontrol"
+        eğer oyun_sayi(d, "bitti", 0) == 0
+            değişken en = kelimeler_en()
+            değişken idx = oyun_sayi(d, "idx", 0)
+            değişken tmod = oyun_sayi(d, "tekrar_mod", 0)
+            değişken y_say = oyun_sayi(d, "y_say", 0)
+            değişken soru_idx = idx
+            eğer tmod == 1
+                soru_idx = oyun_sayi(d, "y" + metin_yap(idx), 0)
+            son
+            değişken girilen = küçük_harf(kırp(girdi_al(degerler, "cevap")))
+            değişken dogru_c = en[soru_idx]
+            eğer girilen == dogru_c
+                d = oyun_koy_sayi(d, "puan", oyun_sayi(d, "puan", 0) + 10)
+                d = oyun_koy(d, "mesaj", "Doğru! (+10 puan)")
+            değilse
+                d = oyun_koy(d, "mesaj", "Yanlış! Doğrusu: " + dogru_c)
+                eğer tmod == 0
+                    d = oyun_koy_sayi(d, "y" + metin_yap(y_say), soru_idx)
+                    y_say = y_say + 1
+                    d = oyun_koy_sayi(d, "y_say", y_say)
+                son
+            son
+            değişken yeni_idx = idx + 1
+            eğer tmod == 0
+                eğer yeni_idx >= 40
+                    eğer y_say > 0
+                        d = oyun_koy_sayi(d, "tekrar_mod", 1)
+                        d = oyun_koy_sayi(d, "idx", 0)
+                    değilse
+                        d = oyun_koy_sayi(d, "bitti", 1)
+                    son
+                değilse
+                    d = oyun_koy_sayi(d, "idx", yeni_idx)
+                son
+            değilse
+                eğer yeni_idx >= y_say
+                    d = oyun_koy_sayi(d, "bitti", 1)
+                değilse
+                    d = oyun_koy_sayi(d, "idx", yeni_idx)
+                son
+            son
+        son
+    son
+    döndür kelime_arayuz(d) + "\nDURUM:" + d
+son
+
+değişken ilk = kelime_baslangic()
+yazdır(kelime_arayuz(ilk))

@@ -1,0 +1,186 @@
+# CAN standart kütüphanesi: renk işlemleri (RGB<->HSV, karıştırma, açma, koyulaştırma, gradyan)
+# Kullanım: içe_aktar "std/renk.can"   (renk = liste[tam] [r, g, b], her biri 0..255; HSV = liste[ondalık] [h 0..360, s 0..1, v 0..1])
+
+# Tam sayıyı [0, 255] aralığına sınırlar: _renk_sinirla_255(300) -> 255
+fn _renk_sinirla_255(v: tam): tam
+    eğer v < 0
+        döndür 0
+    son
+    eğer v > 255
+        döndür 255
+    son
+    döndür v
+son
+
+# Ondalık değeri [alt, ust] aralığına sınırlar: _renk_sinirla_f(1.5, 0.0, 1.0) -> 1.0
+fn _renk_sinirla_f(v: ondalık, alt: ondalık, ust: ondalık): ondalık
+    eğer v < alt
+        döndür alt
+    son
+    eğer v > ust
+        döndür ust
+    son
+    döndür v
+son
+
+# 0.0..1.0 değeri 0..255'e yuvarlar: _renk_kanal(0.5) -> 128
+fn _renk_kanal(v: ondalık): tam
+    döndür _renk_sinirla_255(tam_sayı((v * 255.0) + 0.5))
+son
+
+# [0..255] aralığına sınırlanmış RGB listesi: renk_rgb(255, 128, 0) -> [255, 128, 0]
+fn renk_rgb(r: tam, g: tam, b: tam): liste[tam]
+    döndür [_renk_sinirla_255(r), _renk_sinirla_255(g), _renk_sinirla_255(b)]
+son
+
+# RGB'yi HSV'ye çevirir: renk_rgb_hsv([255, 0, 0]) -> [0.0, 1.0, 1.0]
+fn renk_rgb_hsv(rgb: liste[tam]): liste[ondalık]
+    eğer uzunluk(rgb) < 3
+        döndür [0.0, 0.0, 0.0]
+    son
+    değişken r = ondalık_sayı(_renk_sinirla_255(rgb[0])) / 255.0
+    değişken g = ondalık_sayı(_renk_sinirla_255(rgb[1])) / 255.0
+    değişken b = ondalık_sayı(_renk_sinirla_255(rgb[2])) / 255.0
+    değişken en_cok = r
+    eğer g > en_cok
+        en_cok = g
+    son
+    eğer b > en_cok
+        en_cok = b
+    son
+    değişken en_az = r
+    eğer g < en_az
+        en_az = g
+    son
+    eğer b < en_az
+        en_az = b
+    son
+    değişken fark = en_cok - en_az
+    değişken h = 0.0
+    eğer fark > 0.0
+        eğer en_cok == r
+            h = 60.0 * ((g - b) / fark)
+            eğer h < 0.0
+                h = h + 360.0
+            son
+        değilse
+            eğer en_cok == g
+                h = 60.0 * (((b - r) / fark) + 2.0)
+            değilse
+                h = 60.0 * (((r - g) / fark) + 4.0)
+            son
+        son
+    son
+    değişken s = 0.0
+    eğer en_cok > 0.0
+        s = fark / en_cok
+    son
+    döndür [h, s, en_cok]
+son
+
+# HSV'yi RGB'ye çevirir: renk_hsv_rgb([0.0, 1.0, 1.0]) -> [255, 0, 0]
+fn renk_hsv_rgb(hsv: liste[ondalık]): liste[tam]
+    eğer uzunluk(hsv) < 3
+        döndür [0, 0, 0]
+    son
+    değişken h = hsv[0]
+    iken h < 0.0
+        h = h + 360.0
+    son
+    iken h >= 360.0
+        h = h - 360.0
+    son
+    değişken s = _renk_sinirla_f(hsv[1], 0.0, 1.0)
+    değişken v = _renk_sinirla_f(hsv[2], 0.0, 1.0)
+    değişken c = v * s
+    değişken bolge = h / 60.0
+    değişken tam_bolge = tam_sayı(bolge)
+    değişken mod2 = bolge - ondalık_sayı(tam_sayı(bolge / 2.0) * 2)
+    değişken ara = mod2 - 1.0
+    eğer ara < 0.0
+        ara = -ara
+    son
+    değişken x = c * (1.0 - ara)
+    değişken m = v - c
+    değişken r1 = 0.0
+    değişken g1 = 0.0
+    değişken b1 = 0.0
+    eğer tam_bolge == 0
+        r1 = c
+        g1 = x
+    değilse
+        eğer tam_bolge == 1
+            r1 = x
+            g1 = c
+        değilse
+            eğer tam_bolge == 2
+                g1 = c
+                b1 = x
+            değilse
+                eğer tam_bolge == 3
+                    g1 = x
+                    b1 = c
+                değilse
+                    eğer tam_bolge == 4
+                        r1 = x
+                        b1 = c
+                    değilse
+                        r1 = c
+                        b1 = x
+                    son
+                son
+            son
+        son
+    son
+    döndür [_renk_kanal(r1 + m), _renk_kanal(g1 + m), _renk_kanal(b1 + m)]
+son
+
+# İki rengi karıştırır (oran 0.0 = a, 1.0 = b): renk_karistir([0, 0, 0], [255, 255, 255], 0.5) -> [128, 128, 128]
+fn renk_karistir(a: liste[tam], b: liste[tam], oran: ondalık): liste[tam]
+    eğer uzunluk(a) < 3
+        döndür [0, 0, 0]
+    son
+    eğer uzunluk(b) < 3
+        döndür [0, 0, 0]
+    son
+    değişken t = _renk_sinirla_f(oran, 0.0, 1.0)
+    değişken sonuc: liste[tam] = liste_yap(3, 0)
+    değişken i = 0
+    iken i < 3
+        değişken v = ondalık_sayı(a[i]) + ((ondalık_sayı(b[i]) - ondalık_sayı(a[i])) * t)
+        sonuc[i] = _renk_sinirla_255(tam_sayı(v + 0.5))
+        i = i + 1
+    son
+    döndür sonuc
+son
+
+# Rengi beyaza doğru açar (oran 0.0..1.0): renk_ac([100, 100, 100], 0.5) -> [178, 178, 178]
+fn renk_ac(c: liste[tam], oran: ondalık): liste[tam]
+    döndür renk_karistir(c, [255, 255, 255], oran)
+son
+
+# Rengi siyaha doğru koyulaştırır (oran 0.0..1.0): renk_koyulastir([200, 100, 0], 0.5) -> [100, 50, 0]
+fn renk_koyulastir(c: liste[tam], oran: ondalık): liste[tam]
+    döndür renk_karistir(c, [0, 0, 0], oran)
+son
+
+# a'dan b'ye `adim` renklik gradyan (düz liste, her renk 3 eleman; adim <= 0 ise []): renk_gradyan([100, 0, 0], [200, 0, 0], 3) -> [100,0,0, 150,0,0, 200,0,0]
+fn renk_gradyan(a: liste[tam], b: liste[tam], adim: tam): liste[tam]
+    eğer adim <= 0
+        döndür liste_yap(0, 0)
+    son
+    değişken sonuc: liste[tam] = liste_yap(adim * 3, 0)
+    değişken i = 0
+    iken i < adim
+        değişken t = 0.0
+        eğer adim > 1
+            t = ondalık_sayı(i) / ondalık_sayı(adim - 1)
+        son
+        değişken c = renk_karistir(a, b, t)
+        sonuc[i * 3] = c[0]
+        sonuc[(i * 3) + 1] = c[1]
+        sonuc[(i * 3) + 2] = c[2]
+        i = i + 1
+    son
+    döndür sonuc
+son

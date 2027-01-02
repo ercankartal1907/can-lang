@@ -1,0 +1,262 @@
+# Basit masaüstü: arka plan, üç pencere (Notlar, Dosyalar, Hakkinda), sürüklenebilir başlık çubukları, fare imleci, görev çubuğu.
+# Durum ham bellekte: pencere i için 0x740 + i*32 adresinde x, y, w, h, tür (32 bit); öndeki sıra 0x7A0'da.
+içe_aktar "grafik.can"
+içe_aktar "fare.can"
+içe_aktar "dosya.can"
+
+let PENCERE = 0x740
+let SIRA = 0x7A0
+let SURUKLE_NO = 0x7C0
+let SURUKLE_DX = 0x7C4
+let SURUKLE_DY = 0x7C8
+let ONCEKI_DUGME = 0x7CC
+let NOT_UZUNLUK = 0x7D0
+let NOT_ARABELLEK = 0x1800
+let NOT_EN_FAZLA = 300
+let BASLIK_YUKSEKLIGI = 11
+
+# 32 bitlik bellek değerini işaretli sayıya çevirir (pencere konumları ekranın dışına taşabilir).
+fn isaretli(v: tam): tam
+  if v >= 2147483648
+    return v - 4294967296
+  end
+  return v
+end
+
+fn pencere_alan(i: tam, k: tam): tam
+  return isaretli(bellek_oku32(PENCERE + i * 32 + k * 4))
+end
+
+fn masaustu_hazirla()
+  bellek_yaz32(PENCERE + 0, 10)
+  bellek_yaz32(PENCERE + 4, 14)
+  bellek_yaz32(PENCERE + 8, 150)
+  bellek_yaz32(PENCERE + 12, 90)
+  bellek_yaz32(PENCERE + 16, 0)
+  bellek_yaz32(PENCERE + 32, 120)
+  bellek_yaz32(PENCERE + 36, 40)
+  bellek_yaz32(PENCERE + 40, 190)
+  bellek_yaz32(PENCERE + 44, 100)
+  bellek_yaz32(PENCERE + 48, 1)
+  bellek_yaz32(PENCERE + 64, 30)
+  bellek_yaz32(PENCERE + 68, 110)
+  bellek_yaz32(PENCERE + 72, 170)
+  bellek_yaz32(PENCERE + 76, 64)
+  bellek_yaz32(PENCERE + 80, 2)
+  bellek_yaz32(SIRA, 2)
+  bellek_yaz32(SIRA + 4, 1)
+  bellek_yaz32(SIRA + 8, 0)
+  bellek_yaz32(SURUKLE_NO, 0)
+  bellek_yaz32(ONCEKI_DUGME, 0)
+  bellek_yaz32(NOT_UZUNLUK, 0)
+end
+
+fn one_getir(i: tam)
+  değişken k = 0
+  while k < 3 and bellek_oku32(SIRA + k * 4) != i
+    k = k + 1
+  end
+  while k < 2
+    bellek_yaz32(SIRA + k * 4, bellek_oku32(SIRA + (k + 1) * 4))
+    k = k + 1
+  end
+  bellek_yaz32(SIRA + 8, i)
+end
+
+# Noktanın altındaki en üstteki pencere (yoksa -1).
+fn pencere_bul(x: tam, y: tam): tam
+  değişken k = 2
+  while k >= 0
+    değişken i = bellek_oku32(SIRA + k * 4)
+    değişken px = pencere_alan(i, 0)
+    değişken py = pencere_alan(i, 1)
+    if x >= px and x < px + pencere_alan(i, 2) and y >= py and y < py + pencere_alan(i, 3)
+      return i
+    end
+    k = k - 1
+  end
+  return 0 - 1
+end
+
+fn notlari_ciz(px: tam, py: tam, w: tam, h: tam)
+  değişken n = bellek_oku32(NOT_UZUNLUK)
+  değişken satir = 0
+  değişken sutun = 0
+  değişken en_cok = 17
+  değişken i = 0
+  while i < n
+    değişken c = bellek_oku8(NOT_ARABELLEK + i)
+    if c == 10 or sutun >= en_cok
+      satir = satir + 1
+      sutun = 0
+    end
+    if c != 10
+      harf(px + 4 + sutun * 8, py + BASLIK_YUKSEKLIGI + 4 + satir * 9, c, 0)
+      sutun = sutun + 1
+    end
+    i = i + 1
+  end
+  if sutun >= en_cok
+    satir = satir + 1
+    sutun = 0
+  end
+  dikdortgen(px + 4 + sutun * 8, py + BASLIK_YUKSEKLIGI + 4 + satir * 9 + 7, 8, 1, 4)
+end
+
+fn dosyalari_ciz(px: tam, py: tam)
+  değişken satir = 0
+  değişken i = 0
+  while i < KAYIT_SAYISI
+    değişken kayit = dizin_kaydi(i)
+    if bellek_oku32(kayit + 40) == 1 and satir < 8
+      değişken n = 0
+      while bellek_oku8(kayit + n) != 0
+        n = n + 1
+      end
+      yazi_bellekten(px + 4, py + BASLIK_YUKSEKLIGI + 4 + satir * 10, kayit, n, 0)
+      yazi(px + 4 + 15 * 8, py + BASLIK_YUKSEKLIGI + 4 + satir * 10, metin_yap(bellek_oku32(kayit + 36)) + "B", 8)
+      satir = satir + 1
+    end
+    i = i + 1
+  end
+  if satir == 0
+    yazi(px + 4, py + BASLIK_YUKSEKLIGI + 4, "(dosya yok)", 8)
+  end
+end
+
+fn pencere_ciz(i: tam, odakta: tam)
+  değişken px = pencere_alan(i, 0)
+  değişken py = pencere_alan(i, 1)
+  değişken w = pencere_alan(i, 2)
+  değişken h = pencere_alan(i, 3)
+  değişken tur = pencere_alan(i, 4)
+  dikdortgen(px + 3, py + 3, w, h, 18)
+  dikdortgen(px, py, w, h, 7)
+  değişken baslik_rengi = 8
+  if odakta == 1
+    baslik_rengi = 17
+  end
+  dikdortgen(px + 1, py + 1, w - 2, BASLIK_YUKSEKLIGI - 1, baslik_rengi)
+  cerceve(px, py, w, h, 0)
+  dikdortgen(px + 4, py + BASLIK_YUKSEKLIGI + 3, w - 8, h - BASLIK_YUKSEKLIGI - 7, 15)
+  cerceve(px + 3, py + BASLIK_YUKSEKLIGI + 2, w - 6, h - BASLIK_YUKSEKLIGI - 5, 8)
+  if tur == 0
+    yazi(px + 4, py + 2, "Notlar", 15)
+    notlari_ciz(px, py, w, h)
+  değilse
+    if tur == 1
+      yazi(px + 4, py + 2, "Dosyalar", 15)
+      dosyalari_ciz(px, py)
+    değilse
+      yazi(px + 4, py + 2, "Hakkinda", 15)
+      yazi(px + 6, py + BASLIK_YUKSEKLIGI + 5, "CAN OS 2.18", 0)
+      yazi(px + 6, py + BASLIK_YUKSEKLIGI + 15, "CAN ile yazildi", 1)
+      yazi(px + 6, py + BASLIK_YUKSEKLIGI + 25, "Esc: cikis", 8)
+    end
+  end
+end
+
+fn imlec_ciz(x: tam, y: tam)
+  değişken k = 0
+  while k < 10
+    dikdortgen(x, y + k, 1, 1, 15)
+    k = k + 1
+  end
+end
+
+fn masaustu_ciz()
+  dikdortgen(0, 0, 320, 200, 16)
+  değişken k = 0
+  while k < 3
+    değişken i = bellek_oku32(SIRA + k * 4)
+    değişken odak = 0
+    if k == 2
+      odak = 1
+    end
+    pencere_ciz(i, odak)
+    k = k + 1
+  end
+  dikdortgen(0, 188, 320, 12, 7)
+  dikdortgen(0, 188, 320, 1, 15)
+  dikdortgen(2, 190, 40, 9, 17)
+  yazi(4, 191, "CAN OS", 15)
+  yazi(200, 191, metin_yap(bellek_oku32(FARE_X)) + "," + metin_yap(bellek_oku32(FARE_Y)), 0)
+  değişken x = bellek_oku32(FARE_X)
+  değişken y = bellek_oku32(FARE_Y)
+  dikdortgen(x, y, 1, 10, 15)
+  dikdortgen(x, y, 7, 1, 15)
+  değişken d = 0
+  while d < 7
+    nokta(x + d, y + d, 15)
+    d = d + 1
+  end
+  nokta(x + 1, y + 9, 15)
+  dikdortgen(x - 0, y, 1, 1, 0)
+  ekrana_kopyala()
+end
+
+fn fare_isle()
+  değişken x = bellek_oku32(FARE_X)
+  değişken y = bellek_oku32(FARE_Y)
+  değişken dugme = bellek_oku32(FARE_DUGME)
+  değişken onceki = bellek_oku32(ONCEKI_DUGME)
+  değişken no = bellek_oku32(SURUKLE_NO) - 1          # sürüklenen pencere (0: yok, bellekte numara + 1)
+  if dugme == 1 and onceki == 0
+    değişken i = pencere_bul(x, y)
+    if i >= 0
+      one_getir(i)
+      if y < pencere_alan(i, 1) + BASLIK_YUKSEKLIGI
+        bellek_yaz32(SURUKLE_NO, i + 1)
+        bellek_yaz32(SURUKLE_DX, bit_ve(x - pencere_alan(i, 0), 0xFFFFFFFF))
+        bellek_yaz32(SURUKLE_DY, bit_ve(y - pencere_alan(i, 1), 0xFFFFFFFF))
+      end
+    end
+  end
+  if dugme == 1 and no >= 0
+    bellek_yaz32(PENCERE + no * 32, bit_ve(fare_sinirla(x - isaretli(bellek_oku32(SURUKLE_DX)), 0 - 100, 300), 0xFFFFFFFF))
+    bellek_yaz32(PENCERE + no * 32 + 4, bit_ve(fare_sinirla(y - isaretli(bellek_oku32(SURUKLE_DY)), 0, 176), 0xFFFFFFFF))
+  end
+  if dugme == 0
+    bellek_yaz32(SURUKLE_NO, 0)
+  end
+  bellek_yaz32(ONCEKI_DUGME, dugme)
+end
+
+fn not_yaz(c: tam)
+  değişken n = bellek_oku32(NOT_UZUNLUK)
+  if c == 8
+    if n > 0
+      bellek_yaz32(NOT_UZUNLUK, n - 1)
+    end
+  değilse
+    if n < NOT_EN_FAZLA and (c == 10 or (c >= 32 and c < 127))
+      bellek_yaz8(NOT_ARABELLEK + n, c)
+      bellek_yaz32(NOT_UZUNLUK, n + 1)
+    end
+  end
+end
+
+# Esc'ye basılana kadar çalışır.
+fn masaustu_calistir()
+  palet_hazirla()
+  fare_hazirla()
+  masaustu_hazirla()
+  masaustu_ciz()
+  değişken calis = 1
+  while calis == 1
+    değişken r = girdi_yokla()
+    if r == 1001
+      calis = 0
+    değilse
+      if r == 1
+        fare_isle()
+        masaustu_ciz()
+      değilse
+        if r >= 2 and r < 1000
+          not_yaz(r - 2)
+          masaustu_ciz()
+        end
+      end
+    end
+  end
+end

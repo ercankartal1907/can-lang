@@ -1,0 +1,11 @@
+# 5. Karar verme: yaşa göre farklı cevap verir.
+let yas = tam_sayı(istem("Kaç yaşındasın? "))
+eğer yas < 13
+    yazdır("Çocuksun, oyun zamanı!")
+değilse
+    eğer yas < 18
+        yazdır("Gençsin.")
+    değilse
+        yazdır("Yetişkinsin.")
+    son
+son

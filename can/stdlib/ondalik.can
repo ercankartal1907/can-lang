@@ -1,0 +1,114 @@
+# CAN standart kütüphanesi: ondalık sayılar ve ondalık listeler
+# Kullanım: içe_aktar "std/ondalik.can"
+
+fn pi(): ondalık
+    döndür 3.141592653589793
+son
+
+fn ondalik_en_az(a: ondalık, b: ondalık): ondalık
+    eğer a < b
+        döndür a
+    son
+    döndür b
+son
+
+fn ondalik_en_cok(a: ondalık, b: ondalık): ondalık
+    eğer a > b
+        döndür a
+    son
+    döndür b
+son
+
+fn daire_alani(r: ondalık): ondalık
+    döndür pi() * r * r
+son
+
+fn daire_cevresi(r: ondalık): ondalık
+    döndür 2.0 * pi() * r
+son
+
+# yuvarla(2.567, 2) -> 2.57
+fn yuvarla(x: ondalık, basamak: tam): ondalık
+    let carpan: ondalık = 1.0
+    let i: tam = 0
+    iken i < basamak
+        carpan = carpan * 10.0
+        i = i + 1
+    son
+    let y: ondalık = x * carpan
+    eğer y >= 0.0
+        y = y + 0.5
+    değilse
+        y = y - 0.5
+    son
+    döndür ondalık_sayı(tam_sayı(y)) / carpan
+son
+
+fn ondalik_topla(xs: liste[ondalık]): ondalık
+    let t: ondalık = 0.0
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        t = t + xs[i]
+        i = i + 1
+    son
+    döndür t
+son
+
+fn ondalik_ortalama(xs: liste[ondalık]): ondalık
+    eğer uzunluk(xs) == 0
+        döndür 0.0
+    son
+    döndür ondalik_topla(xs) / ondalık_sayı(uzunluk(xs))
+son
+
+fn ondalik_en_buyuk(xs: liste[ondalık]): ondalık
+    let m: ondalık = xs[0]
+    let i: tam = 1
+    iken i < uzunluk(xs)
+        eğer xs[i] > m
+            m = xs[i]
+        son
+        i = i + 1
+    son
+    döndür m
+son
+
+fn ondalik_en_kucuk(xs: liste[ondalık]): ondalık
+    let m: ondalık = xs[0]
+    let i: tam = 1
+    iken i < uzunluk(xs)
+        eğer xs[i] < m
+            m = xs[i]
+        son
+        i = i + 1
+    son
+    döndür m
+son
+
+fn ondalik_sirala(xs: liste[ondalık]): liste[ondalık]
+    let n: tam = uzunluk(xs)
+    let i: tam = 0
+    iken i < n
+        let j: tam = 0
+        iken j < n - 1 - i
+            eğer xs[j] > xs[j + 1]
+                let t: ondalık = xs[j]
+                xs[j] = xs[j + 1]
+                xs[j + 1] = t
+            son
+            j = j + 1
+        son
+        i = i + 1
+    son
+    döndür xs
+son
+
+fn ondalik_listesi(xs: liste[tam]): liste[ondalık]
+    let r: liste[ondalık] = liste_yap(0, 0.0)
+    let i: tam = 0
+    iken i < uzunluk(xs)
+        r = liste_ekle(r, ondalık_sayı(xs[i]))
+        i = i + 1
+    son
+    döndür r
+son

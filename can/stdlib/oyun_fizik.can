@@ -1,0 +1,79 @@
+# CAN standart kütüphanesi: 2B oyun fiziği, çarpışma, vektör ve kamera yardımcıları
+# Kullanım: içe_aktar "std/oyun_fizik.can"   (Gemini taslağı; CAN'da doğrulandı)
+
+içe_aktar "std/matematik.can"
+
+# İki nokta arasındaki karesel mesafe (karekök yok, hızlı): oyun_fizik_mesafe_kare(0.0, 0.0, 3.0, 4.0) -> 25.0
+fn oyun_fizik_mesafe_kare(x1: ondalık, y1: ondalık, x2: ondalık, y2: ondalık): ondalık
+    değişken dx = x2 - x1
+    değişken dy = y2 - y1
+    döndür (dx * dx) + (dy * dy)
+son
+
+# İki nokta arasındaki Öklid mesafesi: oyun_fizik_mesafe(0.0, 0.0, 3.0, 4.0) -> 5.0
+fn oyun_fizik_mesafe(x1: ondalık, y1: ondalık, x2: ondalık, y2: ondalık): ondalık
+    döndür ondalik_karekok(oyun_fizik_mesafe_kare(x1, y1, x2, y2))
+son
+
+# İki dairenin çarpışıp çarpışmadığı: oyun_fizik_daire_carp(0.0, 0.0, 10.0, 15.0, 0.0, 10.0) -> doğru
+fn oyun_fizik_daire_carp(x1: ondalık, y1: ondalık, r1: ondalık, x2: ondalık, y2: ondalık, r2: ondalık): mantıksal
+    değişken r_toplam = r1 + r2
+    döndür oyun_fizik_mesafe_kare(x1, y1, x2, y2) <= (r_toplam * r_toplam)
+son
+
+# Bir noktanın dairenin içinde olup olmadığı: oyun_fizik_nokta_daire(3.0, 4.0, 0.0, 0.0, 5.0) -> doğru
+fn oyun_fizik_nokta_daire(px: ondalık, py: ondalık, dx: ondalık, dy: ondalık, r: ondalık): mantıksal
+    döndür oyun_fizik_mesafe_kare(px, py, dx, dy) <= (r * r)
+son
+
+# Değeri [alt, ust] aralığına sınırlar: oyun_fizik_sinirla(15.0, 0.0, 10.0) -> 10.0
+fn oyun_fizik_sinirla(v: ondalık, alt: ondalık, ust: ondalık): ondalık
+    eğer v < alt
+        döndür alt
+    son
+    eğer v > ust
+        döndür ust
+    son
+    döndür v
+son
+
+# Doğrusal ara değerleme (lerp): oyun_fizik_lerp(0.0, 100.0, 0.25) -> 25.0
+fn oyun_fizik_lerp(bas: ondalık, hedef: ondalık, oran: ondalık): ondalık
+    döndür bas + ((hedef - bas) * oran)
+son
+
+# Daire ile eksene hizalı dikdörtgenin (sol-üst kx,ky; gen x yuk) çarpışması: oyun_fizik_daire_kutu(5.0, 5.0, 2.0, 0.0, 0.0, 10.0, 10.0) -> doğru
+fn oyun_fizik_daire_kutu(dx: ondalık, dy: ondalık, r: ondalık, kx: ondalık, ky: ondalık, gen: ondalık, yuk: ondalık): mantıksal
+    değişken en_yakin_x = oyun_fizik_sinirla(dx, kx, kx + gen)
+    değişken en_yakin_y = oyun_fizik_sinirla(dy, ky, ky + yuk)
+    döndür oyun_fizik_mesafe_kare(dx, dy, en_yakin_x, en_yakin_y) <= (r * r)
+son
+
+# Tek eksende hızla yeni konum: oyun_fizik_adim(10.0, 5.0, 0.5) -> 12.5
+fn oyun_fizik_adim(konum: ondalık, hiz: ondalık, dt: ondalık): ondalık
+    döndür konum + (hiz * dt)
+son
+
+# Sabit ivme (yerçekimi) ile yeni hız: oyun_fizik_ivme(0.0, 9.8, 1.0) -> 9.8
+fn oyun_fizik_ivme(hiz: ondalık, ivme: ondalık, dt: ondalık): ondalık
+    döndür hiz + (ivme * dt)
+son
+
+# Sürtünme/hava direnci (çarpan 0.0..1.0): oyun_fizik_surtunme(10.0, 0.9) -> 9.0
+fn oyun_fizik_surtunme(hiz: ondalık, carpan: ondalık): ondalık
+    döndür hiz * oyun_fizik_sinirla(carpan, 0.0, 1.0)
+son
+
+# Sekme sonrası yeni hız (esneklik 0.0..1.0; -0.0 çıkmaz): oyun_fizik_sekme(10.0, 0.8) -> -8.0
+fn oyun_fizik_sekme(hiz: ondalık, esneklik: ondalık): ondalık
+    değişken sonuc = (0.0 - hiz) * oyun_fizik_sinirla(esneklik, 0.0, 1.0)
+    eğer sonuc == 0.0
+        döndür 0.0
+    son
+    döndür sonuc
+son
+
+# Dünya koordinatını kamera koordinatına çevirir (kaydırma): oyun_fizik_kamera(150.0, 100.0) -> 50.0
+fn oyun_fizik_kamera(dunya: ondalık, kamera_bas: ondalık): ondalık
+    döndür dunya - kamera_bas
+son

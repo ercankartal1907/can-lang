@@ -1,0 +1,129 @@
+# CAN standart kütüphanesi: birim dönüşümleri (uzunluk, ağırlık, sıcaklık, hız, veri boyutu)
+# içe_aktar "std/birim.can"
+
+# Uzunluk: temel birim metre (m)
+fn birim_uzunluk_cevir(deger: ondalık, kaynak: metin, hedef: metin): ondalık
+    değişken m = deger
+    eğer kaynak == "km"
+        m = deger * 1000.0
+    son
+    eğer kaynak == "cm"
+        m = deger / 100.0
+    son
+    eğer kaynak == "mm"
+        m = deger / 1000.0
+    son
+    eğer kaynak == "mil"
+        m = deger * 1609.344
+    son
+    eğer hedef == "km"
+        döndür m / 1000.0
+    son
+    eğer hedef == "cm"
+        döndür m * 100.0
+    son
+    eğer hedef == "mm"
+        döndür m * 1000.0
+    son
+    eğer hedef == "mil"
+        döndür m / 1609.344
+    son
+    döndür m
+son
+
+# Ağırlık: temel birim kilogram (kg)
+fn birim_agirlik_cevir(deger: ondalık, kaynak: metin, hedef: metin): ondalık
+    değişken kg = deger
+    eğer kaynak == "g"
+        kg = deger / 1000.0
+    son
+    eğer kaynak == "ton"
+        kg = deger * 1000.0
+    son
+    eğer kaynak == "lb"
+        kg = deger * 0.45359237
+    son
+    eğer hedef == "g"
+        döndür kg * 1000.0
+    son
+    eğer hedef == "ton"
+        döndür kg / 1000.0
+    son
+    eğer hedef == "lb"
+        döndür kg / 0.45359237
+    son
+    döndür kg
+son
+
+# Sıcaklık: C (Celsius), F (Fahrenheit), K (Kelvin)
+fn birim_sicaklik_cevir(deger: ondalık, kaynak: metin, hedef: metin): ondalık
+    değişken c = deger
+    eğer kaynak == "F"
+        c = (deger - 32.0) * (5.0 / 9.0)
+    son
+    eğer kaynak == "K"
+        c = deger - 273.15
+    son
+    eğer hedef == "F"
+        döndür (c * (9.0 / 5.0)) + 32.0
+    son
+    eğer hedef == "K"
+        döndür c + 273.15
+    son
+    döndür c
+son
+
+# Hız: temel birim m/s ("ms", "kmh", "mph")
+fn birim_hiz_cevir(deger: ondalık, kaynak: metin, hedef: metin): ondalık
+    değişken ms = deger
+    eğer kaynak == "kmh"
+        ms = deger / 3.6
+    son
+    eğer kaynak == "mph"
+        ms = deger * 0.44704
+    son
+    eğer hedef == "kmh"
+        döndür ms * 3.6
+    son
+    eğer hedef == "mph"
+        döndür ms / 0.44704
+    son
+    döndür ms
+son
+
+# Veri boyutu (1024 tabanlı): "B", "KB", "MB", "GB"
+fn birim_veri_cevir(deger: ondalık, kaynak: metin, hedef: metin): ondalık
+    değişken bayt = deger
+    eğer kaynak == "KB"
+        bayt = deger * 1024.0
+    son
+    eğer kaynak == "MB"
+        bayt = deger * 1048576.0
+    son
+    eğer kaynak == "GB"
+        bayt = deger * 1073741824.0
+    son
+    eğer hedef == "KB"
+        döndür bayt / 1024.0
+    son
+    eğer hedef == "MB"
+        döndür bayt / 1048576.0
+    son
+    eğer hedef == "GB"
+        döndür bayt / 1073741824.0
+    son
+    döndür bayt
+son
+
+# --- std/birim.can TESTLERİ ---
+# Test 1 (birim_uzunluk_cevir): birim_uzunluk_cevir(1.0, "km", "m") -> 1000.0
+# Test 2 (birim_uzunluk_cevir): birim_uzunluk_cevir(250.0, "cm", "m") -> 2.5
+# Test 3 (birim_agirlik_cevir): birim_agirlik_cevir(2.0, "kg", "g") -> 2000.0
+# Test 4 (birim_agirlik_cevir): birim_agirlik_cevir(1.0, "ton", "kg") -> 1000.0
+# Test 5 (birim_sicaklik_cevir): birim_sicaklik_cevir(0.0, "C", "F") -> 32.0
+# Test 6 (birim_sicaklik_cevir): birim_sicaklik_cevir(0.0, "C", "K") -> 273.15
+# Test 7 (birim_hiz_cevir): birim_hiz_cevir(10.0, "ms", "kmh") -> 36.0
+# Test 8 (birim_hiz_cevir): birim_hiz_cevir(72.0, "kmh", "ms") -> 20.0
+# Test 9 (birim_veri_cevir): birim_veri_cevir(1.0, "KB", "B") -> 1024.0
+# Test 10 (birim_veri_cevir): birim_veri_cevir(2.0, "MB", "KB") -> 2048.0
+

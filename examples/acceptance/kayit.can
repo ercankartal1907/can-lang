@@ -1,0 +1,21 @@
+# records (docs/decisions/0019-records.md).
+kayıt Hesap
+    sahip: metin
+    bakiye: tam
+son
+
+fonksiyon yatır(h: Hesap, tutar: tam): Hesap
+    değişken yeni = h
+    yeni.bakiye = yeni.bakiye + tutar
+    döndür yeni
+son
+
+fonksiyon özet(h: Hesap): metin
+    döndür h.sahip + ": " + metin_yap(h.bakiye)
+son
+
+değişken a = Hesap("Ali", 100)
+değişken b = yatır(a, 50)
+yazdır(özet(a))
+yazdır(özet(b))
+yazdır(a == b)

@@ -1,0 +1,303 @@
+# CAN standart kütüphanesi: tohumlu rastgele labirent, mağara ve oda-koridor haritası (0=açık, 1=duvar; düz liste, indis = y*genislik + x)
+# Kullanım: içe_aktar "std/oyun_harita.can"   (oyun_yol.can ile birlikte kullanılabilir: aynı harita biçimi)
+
+içe_aktar "std/rastgele.can"
+içe_aktar "std/matematik.can"
+
+# (x, y) -> düz indis: harita_indis(2, 1, 5) -> 7
+fn harita_indis(x: tam, y: tam, genislik: tam): tam
+    döndür (y * genislik) + x
+son
+
+# Koordinat harita içinde mi: harita_sinir_mi(2, 1, 5, 5) -> doğru
+fn harita_sinir_mi(x: tam, y: tam, genislik: tam, yukseklik: tam): mantıksal
+    eğer x < 0
+        döndür yanlış
+    son
+    eğer y < 0
+        döndür yanlış
+    son
+    eğer x >= genislik
+        döndür yanlış
+    son
+    eğer y >= yukseklik
+        döndür yanlış
+    son
+    döndür doğru
+son
+
+# Tümü duvar (1) olan harita: harita_dolu(3, 2) -> [1,1,1,1,1,1]
+fn harita_dolu(genislik: tam, yukseklik: tam): liste[tam]
+    eğer genislik <= 0
+        döndür liste_yap(0, 1)
+    son
+    eğer yukseklik <= 0
+        döndür liste_yap(0, 1)
+    son
+    döndür liste_yap(genislik * yukseklik, 1)
+son
+
+# Dikdörtgen alanı açık (0) oyar
+fn _harita_oy_dikdortgen(h: liste[tam], g: tam, y: tam, rx: tam, ry: tam, rw: tam, rh: tam): liste[tam]
+    değişken s = h
+    değişken py = ry
+    iken py < (ry + rh)
+        değişken px = rx
+        iken px < (rx + rw)
+            eğer harita_sinir_mi(px, py, g, y)
+                s[harita_indis(px, py, g)] = 0
+            son
+            px = px + 1
+        son
+        py = py + 1
+    son
+    döndür s
+son
+
+# İki nokta arasında L biçiminde (önce yatay, sonra dikey) koridor oyar
+fn _harita_koridor(h: liste[tam], g: tam, y: tam, x1: tam, y1: tam, x2: tam, y2: tam): liste[tam]
+    değişken s = h
+    değişken cx = x1
+    iken cx != x2
+        eğer harita_sinir_mi(cx, y1, g, y)
+            s[harita_indis(cx, y1, g)] = 0
+        son
+        eğer cx < x2
+            cx = cx + 1
+        değilse
+            cx = cx - 1
+        son
+    son
+    değişken cy = y1
+    iken cy != y2
+        eğer harita_sinir_mi(x2, cy, g, y)
+            s[harita_indis(x2, cy, g)] = 0
+        son
+        eğer cy < y2
+            cy = cy + 1
+        değilse
+            cy = cy - 1
+        son
+    son
+    eğer harita_sinir_mi(x2, y2, g, y)
+        s[harita_indis(x2, y2, g)] = 0
+    son
+    döndür s
+son
+
+# Tohumlu labirent (geri izlemeli DFS; tek sayılı boyut önerilir, örn. 11x11); aynı tohum aynı labirent
+fn harita_labirent(genislik: tam, yukseklik: tam, tohum: tam): liste[tam]
+    değişken h = harita_dolu(genislik, yukseklik)
+    eğer genislik < 3
+        döndür h
+    son
+    eğer yukseklik < 3
+        döndür h
+    son
+    değişken g = genislik
+    değişken y = yukseklik
+    değişken t = tohum
+    değişken toplam = g * y
+    değişken yigin_x: liste[tam] = liste_yap(toplam, 0)
+    değişken yigin_y: liste[tam] = liste_yap(toplam, 0)
+    değişken secenek_x: liste[tam] = liste_yap(4, 0)
+    değişken secenek_y: liste[tam] = liste_yap(4, 0)
+    değişken ust = 0
+    h[harita_indis(1, 1, g)] = 0
+    yigin_x[ust] = 1
+    yigin_y[ust] = 1
+    ust = ust + 1
+    iken ust > 0
+        değişken cx = yigin_x[ust - 1]
+        değişken cy = yigin_y[ust - 1]
+        değişken adet = 0
+        eğer (cx + 2) < (g - 1)
+            eğer h[harita_indis(cx + 2, cy, g)] == 1
+                secenek_x[adet] = cx + 2
+                secenek_y[adet] = cy
+                adet = adet + 1
+            son
+        son
+        eğer (cx - 2) >= 1
+            eğer h[harita_indis(cx - 2, cy, g)] == 1
+                secenek_x[adet] = cx - 2
+                secenek_y[adet] = cy
+                adet = adet + 1
+            son
+        son
+        eğer (cy + 2) < (y - 1)
+            eğer h[harita_indis(cx, cy + 2, g)] == 1
+                secenek_x[adet] = cx
+                secenek_y[adet] = cy + 2
+                adet = adet + 1
+            son
+        son
+        eğer (cy - 2) >= 1
+            eğer h[harita_indis(cx, cy - 2, g)] == 1
+                secenek_x[adet] = cx
+                secenek_y[adet] = cy - 2
+                adet = adet + 1
+            son
+        son
+        eğer adet == 0
+            ust = ust - 1
+        değilse
+            t = rastgele_sonraki(t)
+            değişken secim = rastgele_aralik(t, 0, adet - 1)
+            değişken nx = secenek_x[secim]
+            değişken ny = secenek_y[secim]
+            değişken ax = bolum(cx + nx, 2)
+            değişken ay = bolum(cy + ny, 2)
+            h[harita_indis(ax, ay, g)] = 0
+            h[harita_indis(nx, ny, g)] = 0
+            yigin_x[ust] = nx
+            yigin_y[ust] = ny
+            ust = ust + 1
+        son
+    son
+    döndür h
+son
+
+# (x, cy) hücresinin 8 komşusundaki duvar sayısı (sınır dışı duvar sayılır); y = harita yüksekliği
+fn _harita_komsu_duvar(h: liste[tam], g: tam, y: tam, x: tam, cy: tam): tam
+    değişken say = 0
+    değişken dy = -1
+    iken dy <= 1
+        değişken dx = -1
+        iken dx <= 1
+            eğer (dx != 0) or (dy != 0)
+                değişken nx = x + dx
+                değişken ny = cy + dy
+                eğer harita_sinir_mi(nx, ny, g, y)
+                    eğer h[harita_indis(nx, ny, g)] == 1
+                        say = say + 1
+                    son
+                değilse
+                    say = say + 1
+                son
+            son
+            dx = dx + 1
+        son
+        dy = dy + 1
+    son
+    döndür say
+son
+
+# Hücresel otomatla tohumlu mağara (duvar_yuzde 0..100, adim 1..6 önerilir); kenarlar hep duvar
+fn harita_magara(genislik: tam, yukseklik: tam, tohum: tam, duvar_yuzde: tam, adim: tam): liste[tam]
+    değişken h = harita_dolu(genislik, yukseklik)
+    eğer genislik < 3
+        döndür h
+    son
+    eğer yukseklik < 3
+        döndür h
+    son
+    değişken t = tohum
+    değişken py = 1
+    iken py < (yukseklik - 1)
+        değişken px = 1
+        iken px < (genislik - 1)
+            t = rastgele_sonraki(t)
+            eğer rastgele_aralik(t, 0, 99) < duvar_yuzde
+                h[harita_indis(px, py, genislik)] = 1
+            değilse
+                h[harita_indis(px, py, genislik)] = 0
+            son
+            px = px + 1
+        son
+        py = py + 1
+    son
+    değişken tur = 0
+    iken tur < adim
+        değişken yeni = harita_dolu(genislik, yukseklik)
+        py = 1
+        iken py < (yukseklik - 1)
+            değişken px = 1
+            iken px < (genislik - 1)
+                değişken komsu = _harita_komsu_duvar(h, genislik, yukseklik, px, py)
+                eğer komsu >= 5
+                    yeni[harita_indis(px, py, genislik)] = 1
+                değilse
+                    eğer komsu <= 3
+                        yeni[harita_indis(px, py, genislik)] = 0
+                    değilse
+                        yeni[harita_indis(px, py, genislik)] = h[harita_indis(px, py, genislik)]
+                    son
+                son
+                px = px + 1
+            son
+            py = py + 1
+        son
+        h = yeni
+        tur = tur + 1
+    son
+    döndür h
+son
+
+# Tohumlu oda-koridor haritası (odalar sırayla L koridorlarla bağlanır)
+fn harita_oda_koridor(genislik: tam, yukseklik: tam, oda_sayisi: tam, tohum: tam): liste[tam]
+    değişken h = harita_dolu(genislik, yukseklik)
+    eğer genislik < 7
+        döndür h
+    son
+    eğer yukseklik < 7
+        döndür h
+    son
+    eğer oda_sayisi <= 0
+        döndür h
+    son
+    değişken t = tohum
+    değişken onceki_x = -1
+    değişken onceki_y = -1
+    değişken i = 0
+    iken i < oda_sayisi
+        t = rastgele_sonraki(t)
+        değişken rw = rastgele_aralik(t, 3, 5)
+        t = rastgele_sonraki(t)
+        değişken rh = rastgele_aralik(t, 3, 5)
+        değişken maks_x = genislik - rw - 1
+        değişken maks_y = yukseklik - rh - 1
+        eğer maks_x >= 1
+            eğer maks_y >= 1
+                t = rastgele_sonraki(t)
+                değişken rx = rastgele_aralik(t, 1, maks_x)
+                t = rastgele_sonraki(t)
+                değişken ry = rastgele_aralik(t, 1, maks_y)
+                h = _harita_oy_dikdortgen(h, genislik, yukseklik, rx, ry, rw, rh)
+                değişken mx = rx + bolum(rw, 2)
+                değişken my = ry + bolum(rh, 2)
+                eğer onceki_x != -1
+                    h = _harita_koridor(h, genislik, yukseklik, onceki_x, onceki_y, mx, my)
+                son
+                onceki_x = mx
+                onceki_y = my
+            son
+        son
+        i = i + 1
+    son
+    döndür h
+son
+
+# Haritayı metin olarak çizer (0='.', 1='#', satırlar \n ile)
+fn harita_yazdir_metin(h: liste[tam], genislik: tam, yukseklik: tam): metin
+    değişken sonuc = ""
+    değişken py = 0
+    iken py < yukseklik
+        değişken satir = ""
+        değişken px = 0
+        iken px < genislik
+            eğer h[harita_indis(px, py, genislik)] == 0
+                satir = satir + "."
+            değilse
+                satir = satir + "#"
+            son
+            px = px + 1
+        son
+        eğer py > 0
+            sonuc = sonuc + "\n"
+        son
+        sonuc = sonuc + satir
+        py = py + 1
+    son
+    döndür sonuc
+son

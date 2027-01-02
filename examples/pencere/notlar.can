@@ -1,0 +1,20 @@
+# can pencere examples/pencere/notlar.can --allow filesystem.read,filesystem.write,filesystem.list
+# Basit not defteri: yazdığını notlar.txt'ye kaydeder, açılışta okur.
+içe_aktar "std/pencere.can"
+içe_aktar "std/liste.can"
+
+fn arayuz(durum: metin): metin
+    let metni: metin = ""
+    eğer metin_liste_ara(dizin_listele("."), "notlar.txt") >= 0
+        metni = dosya_oku("notlar.txt")
+    son
+    döndür pencere_baslik("Notlarım") + pencere_alan("not", "Not", metni) + pencere_dugme("kaydet", "Kaydet") + pencere_yazi(durum)
+son
+
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    eğer ad == "kaydet"
+        dosya_yaz("notlar.txt", girdi_al(degerler, "not"))
+        döndür "Kaydedildi."
+    son
+    döndür ""
+son

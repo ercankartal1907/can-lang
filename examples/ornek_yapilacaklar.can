@@ -1,0 +1,72 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+
+# Örnek olay("ekle","is=Kitap oku","") ilk görevi ekler.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let liste1 = liste_yap(0,"")
+    eğer durum != ""
+        liste1 = ayir(durum,"|")
+    son
+    let mesaj = "Satıra tıkla ve tamamla. Sağdaki × görevi siler."
+    eğer ad == "ekle"
+        let is = kırp(pencere_temiz(girdi_al(degerler,"is")))
+        is = degistir(is,";",",")
+        eğer uzunluk(is) < 1 veya uzunluk(is) > 26
+            mesaj = "Görev 1–26 karakter olmalı."
+        değilse
+            eğer uzunluk(liste1) >= 8
+                mesaj = "Liste dolu. Bitenleri temizleyebilirsin."
+            değilse
+                liste1 = liste_ekle(liste1,"0" + is)
+            son
+        son
+    son
+    let secim = -1
+    let sil = yanlış
+    eğer ad == "satir"
+        let x = tam_sayı(girdi_al(degerler,"x"))
+        let y = tam_sayı(girdi_al(degerler,"y"))
+        eğer y >= 0 ve y < 320 ve x >= 0 ve x < 432
+            secim = tam_sayı(ondalık_sayı(y) / 40.0)
+            sil = x >= 392
+        son
+    son
+    let r = liste_yap(0,"")
+    let i = 0
+    let adet = 0
+    let c = cizim_zemin(432,320,"#101b32")
+    her sat içinde liste1
+        let tamMi = sat[0] == "1"
+        eğer değil ((ad == "temizle" ve tamMi) veya (secim == i ve sil))
+            eğer secim == i
+                tamMi = değil tamMi
+            son
+            let isim = kes(sat,1,uzunluk(sat))
+            let j = uzunluk(r) * 40
+            let simge = "0"
+            let renk = "#f0f6ff"
+            let dolgu = "#243952"
+            eğer tamMi
+                simge = "1"
+                renk = "#7fe0cb"
+                dolgu = "#12413f"
+                adet = adet + 1
+            son
+            r = liste_ekle(r,simge + isim)
+            c = c + cizim_dikdortgen(3,j + 2,426,36,dolgu) + cizim_daire(22,j + 20,8,renk)
+            eğer değil tamMi
+                c = c + cizim_daire(22,j + 20,6,dolgu)
+            son
+            c = c + cizim_yazi(43,j + 11,isim,renk) + cizim_yazi(403,j + 11,"×","#ffb6ae")
+        son
+        i = i + 1
+    son
+    eğer uzunluk(r) == 0
+        c = c + cizim_yazi(104,146,"Bugün ne yapmak istersin?","#9fc7ff")
+    son
+    let u = pencere_baslik("Günlük plan   •   " + metin_yap(adet) + "/" + metin_yap(uzunluk(r))) + pencere_girdi("is","Yeni görev","") + pencere_dugme("ekle","Ekle")
+    döndür u + pencere_yazi(mesaj) + pencere_tuval("satir",432,320,c) + pencere_dugme("temizle","Bitenleri temizle") + "\nDURUM:" + birlestir(r,"|")
+son
+
+yazdır(olay("ciz","",""))

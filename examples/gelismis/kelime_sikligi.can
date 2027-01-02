@@ -1,0 +1,21 @@
+# Cümledeki kelimelerin kaç kez geçtiğini sayar. (izin: console.read, console.write)
+içe_aktar "std/metin.can"
+içe_aktar "std/liste.can"
+
+let cumle = küçük_harf(istem("Bir cümle yaz: "))
+let kelime_listesi: liste[metin] = kelimeler(cumle)
+let sayac: sözlük[metin, tam] = {"": 0}
+let sirali: liste[metin] = liste_yap(0, "")
+for k içinde kelime_listesi
+    eğer anahtar_var(sayac, k)
+        sayac[k] = sayac[k] + 1
+    değilse
+        sayac[k] = 1
+        sirali = liste_ekle(sirali, k)
+    son
+son
+sirali = metin_liste_sirala(sirali)
+for k içinde sirali
+    yazdır(k + ": " + metin_yap(sayac[k]))
+son
+yazdır("Toplam kelime: " + metin_yap(uzunluk(kelime_listesi)))

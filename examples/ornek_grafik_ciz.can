@@ -1,0 +1,67 @@
+içe_aktar "std/grafik.can"
+içe_aktar "std/pencere.can"
+
+# Örnek olay("pasta","veri=3,5,2","") üç dilimli grafik çizer.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let tur = ad
+    let s = girdi_al(degerler,"veri")
+    eğer değil (ad == "cubuk" veya ad == "cizgi" veya ad == "pasta")
+        tur = "cubuk"
+        s = "7,12,5,9"
+        eğer durum != ""
+            let parca = ayir(durum,":")
+            eğer uzunluk(parca) == 2
+                tur = parca[0]
+                s = parca[1]
+            son
+        son
+    son
+    let a = liste_yap(0,0)
+    let toplam = 0
+    let uygun = uzunluk(s) <= 100
+    eğer uygun
+        her x içinde ayir(s,",")
+            let r = tam_dene(kırp(x))
+            eğer değil başarılı(r)
+                uygun = yanlış
+                kır
+            son
+            let v = değer(r)
+            eğer v < 0 veya v > 1000000000 veya uzunluk(a) == 8
+                uygun = yanlış
+                kır
+            son
+            toplam = toplam + v
+            a = liste_ekle(a,v)
+        son
+    son
+    let u = pencere_baslik("Veri atölyesi") + pencere_girdi("veri","Virgülle ayır   •   1–8 tam sayı","7,12,5,9")
+    let c = cizim_zemin(360,390,"#121e33")
+    let d = "gecersiz"
+    eğer uygun ve toplam > 0
+        eğer tur == "cubuk"
+            c = c + grafik_cubuk(a)
+        son
+        eğer tur == "cizgi"
+            c = c + grafik_cizgi(a)
+        son
+        eğer tur == "pasta"
+            c = c + grafik_pasta(a)
+        son
+        let i = 0
+        her n içinde a
+            let sol = 16 + (i % 2) * 174
+            let ust = 246 + bolum(i,2) * 32
+            c = c + cizim_daire(sol,ust + 8,6,grafik_renk(i)) + cizim_yazi(sol + 14,ust,metin_yap(i + 1) + ".  " + metin_yap(n),"#ffffff")
+            i = i + 1
+        son
+        u = u + pencere_yazi("Toplam   " + metin_yap(toplam))
+        d = tur + ":" + s
+    değilse
+        u = u + pencere_yazi("0–1.000.000.000 aralığını kullan. En az biri pozitif olmalı.")
+    son
+    u = u + pencere_tuval("alan",360,390,c) + pencere_dugme("cubuk","Çubuk") + pencere_dugme("cizgi","Çizgi") + pencere_dugme("pasta","Pasta")
+    döndür u + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

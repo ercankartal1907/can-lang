@@ -1,0 +1,92 @@
+içe_aktar "std/pencere.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/tahta.can"
+
+# Boş sırayı bulur. _dort_at(t,0,"X") ilk sütuna taş bırakır.
+fn _dort_at(t: metin, x: tam, c: metin): metin
+    let i = 35 + x
+    iken i >= 0
+        eğer t[i] == "."
+            döndür tahta_yaz(t,i,c)
+        son
+        i = i - 7
+    son
+    döndür t
+son
+
+# Önce kazanır, sonra tehdidi engeller. _dort_sec(t) merkezden başlar.
+fn _dort_sec(t: metin): tam
+    let sec = [3,2,4,1,5,0,6]
+    her c içinde ["O","X"]
+        her x içinde sec
+            eğer t[x] == "."
+                eğer tahta_dizi(_dort_at(t,x,c),7,c,4) >= 0
+                    döndür x
+                son
+            son
+        son
+    son
+    her k içinde sec
+        eğer t[k] == "."
+            döndür k
+        son
+    son
+    döndür 0
+son
+
+# Örnek olay("alan","x=15&y=10","") birinci sütunu oynar.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    let t = kes(durum,0,42)
+    let b = kes(durum,42,43)
+    eğer durum == "" veya ad == "yeniden"
+        t = tekrarla(".",42)
+        b = "0"
+    son
+    eğer ad == "alan" ve b == "0"
+        let x = tam_sayı(ondalık_sayı(tam_sayı(girdi_al(degerler,"x"))) / 56.0)
+        eğer x >= 0 ve x < 7
+            eğer t[x] == "."
+                t = _dort_at(t,x,"X")
+                eğer tahta_dizi(t,7,"X",4) >= 0
+                    b = "1"
+                değilse
+                    t = _dort_at(t,_dort_sec(t),"O")
+                    eğer tahta_dizi(t,7,"O",4) >= 0
+                        b = "2"
+                    değilse
+                        eğer değil içerir(t,".")
+                            b = "3"
+                        son
+                    son
+                son
+            son
+        son
+    son
+    let p = harf_say(t,"X")
+    eğer b == "1"
+        p = p + 100
+    son
+    let c = cizim_zemin(392,336,"#243a60")
+    let i = 0
+    iken i < 42
+        let x1 = i % 7 * 56 + 28
+        let y1 = tam_sayı(ondalık_sayı(i) / 7.0) * 56 + 28
+        let renk = "#101c32"
+        eğer t[i] == "X"
+            renk = "#fbbf24"
+        son
+        eğer t[i] == "O"
+            renk = "#fb7185"
+        son
+        c = c + cizim_daire(x1,y1,22,renk)
+        eğer t[i] != "."
+            c = c + cizim_daire(x1 - 7,y1 - 8,4,"#ffeedb")
+        son
+        i = i + 1
+    son
+    let m = ["Sarı sensin. Sütuna tıkla ve dört taşı sırala.","Kazandın!","Bilgisayar kazandı.","Berabere."]
+    let u = pencere_baslik("Dört taş   •   Puan " + metin_yap(p)) + pencere_yazi(m[tam_sayı(b)])
+    döndür u + pencere_tuval("alan",392,336,c) + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + t + b + ";puan=" + metin_yap(p)
+son
+
+yazdır(olay("ciz","",""))

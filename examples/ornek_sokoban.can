@@ -1,0 +1,92 @@
+içe_aktar "std/oyun.can"
+içe_aktar "std/cizim.can"
+içe_aktar "std/pencere.can"
+içe_aktar "std/tahta.can"
+
+# Bölüm planı. _depo_plan(0) iki sandıklı ilk odayı verir.
+fn _depo_plan(n: tam): metin
+    let a = ["#########/#.......#/#..B.G..#/#.P.....#/#..B.G..#/#.......#/#########","#########/#..G.G..#/#.......#/#..B.B..#/#...#...#/#..P....#/#########","#########/#..G..G.#/#..#....#/#..B.B..#/#.P.....#/#...B.G.#/#########"]
+    döndür degistir(a[n],"/","")
+son
+
+# Örnek olay("tus","tus=Up","") bir kare yukarı gider.
+fn olay(ad: metin, degerler: metin, durum: metin): metin
+    eğer ad == "yeniden"
+        durum = ""
+    son
+    let n = oyun_sayi(durum,"oda",0)
+    let b = oyun_sayi(durum,"bitti",0)
+    let hamle = oyun_sayi(durum,"hamle",0)
+    eğer ad == "ileri" ve b == 1 ve n < 2
+        n = n + 1
+        durum = ""
+    son
+    let plan = _depo_plan(n)
+    let t = oyun_al(durum,"t")
+    let pos = oyun_sayi(durum,"pos",0)
+    eğer t == "" veya ad == "oda"
+        t = degistir(degistir(plan,"G","."),"P",".")
+        pos = metin_ara(plan,"P")
+        b = 0
+        hamle = 0
+    son
+    let yon = metin_liste_ara(["Left","Right","Up","Down"],girdi_al(degerler,"tus"))
+    eğer ad == "tus" ve yon >= 0 ve b == 0
+        let adim = [-1,1,-9,9]
+        let j = pos + adim[yon]
+        eğer t[j] == "B"
+            let h = j + adim[yon]
+            eğer t[h] == "."
+                t = tahta_yaz(tahta_yaz(t,j,"."),h,"B")
+            son
+        son
+        eğer t[j] == "."
+            pos = j
+            hamle = hamle + 1
+        son
+    son
+    let c = cizim_zemin(396,308,"#152338")
+    let i = 0
+    let puan = 0
+    iken i < 63
+        let x = i % 9 * 44
+        let y = tam_sayı(ondalık_sayı(i) / 9.0) * 44
+        eğer t[i] == "#"
+            c = c + cizim_dikdortgen(x + 1,y + 1,42,42,"#3b5370") + cizim_dikdortgen(x + 1,y + 1,42,4,"#526f8d")
+        son
+        eğer plan[i] == "G"
+            c = c + cizim_daire(x + 22,y + 22,14,"#42dfb5") + cizim_daire(x + 22,y + 22,10,"#152338")
+        son
+        eğer t[i] == "B"
+            let renk = "#f5ad54"
+            eğer plan[i] == "G"
+                renk = "#42dfb5"
+                puan = puan + 10
+            son
+            c = c + cizim_dikdortgen(x + 4,y + 4,36,36,renk) + cizim_cizgi(x + 7,y + 7,x + 37,y + 37,"#614328") + cizim_cizgi(x + 37,y + 7,x + 7,y + 37,"#614328")
+        son
+        eğer i == pos
+            c = c + cizim_daire(x + 22,y + 22,15,"#70cbff") + cizim_dikdortgen(x + 13,y + 17,18,6,"#122840")
+        son
+        i = i + 1
+    son
+    let bilgi = "Oklarla sandıkları yeşil halkalara it."
+    eğer puan == harf_say(plan,"G") * 10
+        b = 1
+        bilgi = "Oda tamamlandı!"
+        eğer n == 2
+            bilgi = "Tüm odaları tamamladın!"
+            b = 2
+        son
+    son
+    puan = puan + n * 20
+    let s = pencere_baslik("Depo " + metin_yap(n + 1) + "/3   •   Puan " + metin_yap(puan) + "   •   Adım " + metin_yap(hamle)) + pencere_yazi(bilgi)
+    s = s + pencere_tuval("alan",396,308,c) + pencere_klavye()
+    eğer b == 1
+        s = s + pencere_dugme("ileri","Sonraki oda")
+    son
+    let d = "oda=" + metin_yap(n) + ";puan=" + metin_yap(puan) + ";bitti=" + metin_yap(b) + ";pos=" + metin_yap(pos) + ";hamle=" + metin_yap(hamle) + ";t=" + t
+    döndür s + pencere_dugme("oda","Odayı sıfırla") + pencere_dugme("yeniden","Yeniden") + "\nDURUM:" + d
+son
+
+yazdır(olay("ciz","",""))

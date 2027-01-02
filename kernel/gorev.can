@@ -1,0 +1,74 @@
+# Kesmeler, zamanlayıcı ve çok görevlilik (0.101.0, karar 0042).
+# Durum sabit adreslerde: işlevler genel değişkeni değiştiremez.
+let TIK = 0x910000
+let SIMDIKI = 0x910004
+let GOREV_SAYISI = 0x910008
+let BITEN = 0x91000C
+let YIGIN_DIZISI = 0x910010
+let GOREV_YIGINI = 0x920000
+let GOREV_BOYU = 0x4000
+let EN_COK_GOREV = 8
+
+fn pic_hazirla()
+  port_yaz8(0x20, 0x11)
+  port_yaz8(0xA0, 0x11)
+  port_yaz8(0x21, 0x20)
+  port_yaz8(0xA1, 0x28)
+  port_yaz8(0x21, 4)
+  port_yaz8(0xA1, 2)
+  port_yaz8(0x21, 1)
+  port_yaz8(0xA1, 1)
+  port_yaz8(0x21, 0xFE)
+  port_yaz8(0xA1, 0xFF)
+end
+
+fn zamanlayici_hazirla(bolen: tam)
+  port_yaz8(0x43, 0x36)
+  port_yaz8(0x40, bit_ve(bolen, 255))
+  port_yaz8(0x40, bit_ve(sağa_kaydır(bolen, 8), 255))
+end
+
+fn gorev_hazirla()
+  bellek_yaz32(TIK, 0)
+  bellek_yaz32(SIMDIKI, 0)
+  bellek_yaz32(GOREV_SAYISI, 1)
+  bellek_yaz32(BITEN, 0)
+end
+
+fn gorev_bitti()
+  bellek_yaz32(BITEN, bellek_oku32(BITEN) + 1)
+  while 1 == 1
+    bekle()
+  end
+end
+
+# Yeni görev: yığına [ebp=0][giriş][dönüş=gorev_bitti] konur. Giriş işlevi ilk iş kesme_ac() çağırmalıdır.
+fn gorev_ekle(giris: tam): tam
+  değişken n = bellek_oku32(GOREV_SAYISI)
+  if n >= EN_COK_GOREV
+    return 0
+  end
+  değişken tepe = GOREV_YIGINI + (n + 1) * GOREV_BOYU - 12
+  bellek_yaz32(tepe, 0)
+  bellek_yaz32(tepe + 4, giris)
+  bellek_yaz32(tepe + 8, islev_adresi("gorev_bitti"))
+  bellek_yaz32(YIGIN_DIZISI + 4 * n, tepe)
+  bellek_yaz32(GOREV_SAYISI, n + 1)
+  return n
+end
+
+# IRQ0: zamanlayıcı. EOI önce gider, sonra sıradaki göreve geçilir (dönüşlü sıra).
+fn kesme_32()
+  bellek_yaz32(TIK, bellek_oku32(TIK) + 1)
+  port_yaz8(0x20, 0x20)
+  değişken n = bellek_oku32(GOREV_SAYISI)
+  if n > 1
+    değişken eski = bellek_oku32(SIMDIKI)
+    değişken yeni = eski + 1
+    if yeni >= n
+      yeni = 0
+    end
+    bellek_yaz32(SIMDIKI, yeni)
+    gorev_gec(YIGIN_DIZISI + 4 * eski, bellek_oku32(YIGIN_DIZISI + 4 * yeni))
+  end
+end

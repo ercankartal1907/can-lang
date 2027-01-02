@@ -1,0 +1,60 @@
+# CAN standart kütüphanesi: mors
+# Kullanım: içe_aktar "std/mors.can"
+içe_aktar "std/metin.can"
+
+# Kod sırası. _mors_dizi() ilk öğe .-
+fn _mors_dizi(): liste[metin]
+    döndür ayir(".- -... -.-. -.. . ..-. --. .... .. .--- -.- .-.. -- -. --- .--. --.- .-. ... - ..- ...- .-- -..- -.-- --.. ----- .---- ..--- ...-- ....- ..... -.... --... ---.. ----. -.-.. --.-. ..-.. ---. ---- ..-- /"," ")
+son
+
+# Harf arası boşluk, sözcük arası eğik çizgi. mors_yaz("sos") -> ... --- ...
+fn mors_yaz(s: metin): metin
+    let d = _mors_dizi()
+    let r = ""
+    her c içinde harfleri(s)
+        let i = metin_ara("abcdefghijklmnopqrstuvwxyz0123456789çğıöşü ",c)
+        eğer i < 0
+            i = metin_ara("ABCDEFGHİJKLMNOPQRSTUVWXYZ0123456789ÇĞIÖŞÜ ",c)
+        son
+        eğer i < 0
+            r = r + "? "
+        değilse
+            r = r + d[i] + " "
+        son
+    son
+    döndür kırp(r)
+son
+
+# Bilinmeyen kod soru işaretidir. mors_coz("... --- ...") -> sos
+fn mors_coz(s: metin): metin
+    let d = _mors_dizi()
+    let r = ""
+    let h = "abcdefghijklmnopqrstuvwxyz0123456789çğıöşü "
+    her k içinde kelimeler(s)
+        let i = metin_liste_ara(d,k)
+        eğer i < 0
+            r = r + "?"
+        değilse
+            r = r + h[i]
+        son
+    son
+    döndür r
+son
+
+# Türkçe Q satırlarında dairesel kaydırır. mors_klavye("aş",1) -> si
+fn mors_klavye(s: metin, n: tam): metin
+    let r = ""
+    her c içinde harfleri(s)
+        let v = c
+        her sat içinde ["qwertyuıopğü","asdfghjklşi","zxcvbnmöç","QWERTYUIOPĞÜ","ASDFGHJKLŞİ","ZXCVBNMÖÇ"]
+            let i = metin_ara(sat,c)
+            eğer i >= 0
+                let k = uzunluk(sat)
+                v = sat[(i + k + n % k) % k]
+                kır
+            son
+        son
+        r = r + v
+    son
+    döndür r
+son

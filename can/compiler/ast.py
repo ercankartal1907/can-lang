@@ -3,6 +3,10 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+SLICE = "m[a:b]"            # the name of the built-in behind the slice syntax; no program can write it as a call
+MAX_INT = (1 << 63) - 1
+
+
 @dataclass
 class Expr:
     kind: str

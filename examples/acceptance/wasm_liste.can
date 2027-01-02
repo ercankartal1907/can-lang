@@ -1,0 +1,38 @@
+# WASM arka ucu: sayı listeleri doğrusal bellekte tutulur.
+fonksiyon topla(l: liste[tam]): tam
+  değişken s: tam = 0
+  değişken i: tam = 0
+  while i < uzunluk(l)
+    s = s + l[i]
+    i = i + 1
+  son
+  return s
+son
+
+fonksiyon kare_al(l: liste[tam]): liste[tam]
+  değişken i: tam = 0
+  while i < uzunluk(l)
+    l[i] = l[i] * l[i]
+    i = i + 1
+  son
+  return l
+son
+
+fonksiyon ortalama(l: liste[ondalık]): ondalık
+  değişken s: ondalık = 0.0
+  değişken i: tam = 0
+  while i < uzunluk(l)
+    s = s + l[i]
+    i = i + 1
+  son
+  return s / ondalık_sayı(uzunluk(l))
+son
+
+değişken a: liste[tam] = [3, 1, 4, 1, 5]
+değişken b: liste[tam] = kare_al(a)
+yazdır(a)
+yazdır(b)
+yazdır(topla(a))
+yazdır(topla(b))
+yazdır(ortalama([1.5, 2.5, 4.0]))
+yazdır([doğru, yanlış])

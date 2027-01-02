@@ -1,0 +1,46 @@
+# CAN standart kütüphanesi: çizim komutları (pencere_tuval için)
+# Kullanım: içe_aktar "std/cizim.can"  — renk: "red", "blue", "orange" ... ya da "#ff8800"
+#   pencere_tuval("sahne", 300, 200, cizim_dikdortgen(10, 10, 50, 30, "red") + cizim_daire(150, 100, 20, "blue"))
+içe_aktar "std/metin.can"
+
+fn cizim_dikdortgen(x: tam, y: tam, genislik: tam, yukseklik: tam, renk: metin): metin
+    döndür "dikdortgen " + metin_yap(x) + " " + metin_yap(y) + " " + metin_yap(genislik) + " " + metin_yap(yukseklik) + " " + renk + ";"
+son
+
+# merkezi (x, y), yarıçapı r olan dolu daire
+fn cizim_daire(x: tam, y: tam, r: tam, renk: metin): metin
+    döndür "daire " + metin_yap(x) + " " + metin_yap(y) + " " + metin_yap(r) + " " + renk + ";"
+son
+
+fn cizim_cizgi(x1: tam, y1: tam, x2: tam, y2: tam, renk: metin): metin
+    döndür "cizgi " + metin_yap(x1) + " " + metin_yap(y1) + " " + metin_yap(x2) + " " + metin_yap(y2) + " " + renk + ";"
+son
+
+# (x, y) sol üst köşe; yazıda ; olmamalı
+fn cizim_yazi(x: tam, y: tam, yazi: metin, renk: metin): metin
+    döndür "yazi " + metin_yap(x) + " " + metin_yap(y) + " " + renk + " " + degistir(degistir(degistir(yazi, ";", ","), "|", "/"), "\n", " ") + ";"
+son
+
+# tüm alanı tek renge boyar (arka plan): önce bunu çiz
+fn cizim_zemin(genislik: tam, yukseklik: tam, renk: metin): metin
+    döndür cizim_dikdortgen(0, 0, genislik, yukseklik, renk)
+son
+
+# ızgara çizgileri: cizim_izgara(300, 200, 50, "gray")
+fn cizim_izgara(genislik: tam, yukseklik: tam, adim: tam, renk: metin): metin
+    let r: metin = ""
+    eğer adim < 5
+        döndür r
+    son
+    let x: tam = adim
+    iken x < genislik
+        r = r + cizim_cizgi(x, 0, x, yukseklik, renk)
+        x = x + adim
+    son
+    let y: tam = adim
+    iken y < yukseklik
+        r = r + cizim_cizgi(0, y, genislik, y, renk)
+        y = y + adim
+    son
+    döndür r
+son

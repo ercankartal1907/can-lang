@@ -95,9 +95,10 @@ class ListParameterRejectTests(unittest.TestCase):
         with self.assertRaisesRegex(LowerError, "tür gerekli"):
             lower_source("fn f(xs: liste): tam\n return 1\nend\n")
 
-    def test_nested_list_rejected(self):
-        with self.assertRaisesRegex(CANError, "']' bekleniyordu"):
-            lower_source("fn f(xs: liste[liste[tam]]): tam\n return 1\nend\n")
+    def test_nested_list_parameter_is_accepted_but_a_bare_inner_list_is_not(self):
+        lower_source("fn f(xs: liste[liste[tam]]): tam\n return 1\nend\n")
+        with self.assertRaises(CANError):
+            lower_source("fn f(xs: liste[liste]): tam\n return 1\nend\n")
 
     def test_wrong_argument_type_rejected(self):
         src = LISTS + '\nfn bad(): tam\n return toplam(["a"])\nend\n'

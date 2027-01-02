@@ -1,0 +1,71 @@
+# CAN standart kütüphanesi: UTC takvimi
+# Kullanım: içe_aktar "std/takvim.can"
+içe_aktar "std/tarih.can"
+
+# Geçilen gece yarıları işaretlidir. takvim_fark(86399, 86400) -> 1
+fn takvim_fark(a: tam, b: tam): tam
+    döndür bolum(b, 86400) - bolum(a, 86400)
+son
+
+# Saati korur. takvim_gun_ekle(0, -1) -> -86400
+fn takvim_gun_ekle(t: tam, n: tam): tam
+    döndür t + n * 86400
+son
+
+# Hedef ay kısa ise son gününe taşır. takvim_ay_ekle(0, 1) -> 2678400
+fn takvim_ay_ekle(t: tam, n: tam): tam
+    let k = tarih_yil(t) * 12 + tarih_ay(t) - 1 + n
+    let y = bolum(k, 12)
+    let a = k - y * 12 + 1
+    let g = en_az(tarih_gun(t), ayin_gun_sayisi(y, a))
+    döndür zaman_yap(y, a, g, 0, 0, 0) + (t - bolum(t, 86400) * 86400)
+son
+
+# Tarihten gün adı, geçersizse boş. takvim_gun(2024, 2, 29) -> Perşembe
+fn takvim_gun(y: tam, a: tam, g: tam): metin
+    eğer a < 1 veya a > 12 veya g < 1 veya g > ayin_gun_sayisi(y, a)
+        döndür ""
+    son
+    döndür hafta_gunu_adi(zaman_yap(y, a, g, 0, 0, 0))
+son
+
+# Referansa göre anlatır. takvim_anlat(0, 259200) -> 3 gün önce
+fn takvim_anlat(t: tam, referans: tam): metin
+    let n = takvim_fark(referans, t)
+    eğer n == 0
+        döndür "bugün"
+    son
+    eğer n < 0
+        döndür metin_yap(0 - n) + " gün önce"
+    son
+    döndür metin_yap(n) + " gün sonra"
+son
+
+# Pazartesi ile başlayan ay görünümü. takvim_ay(2024, 2) -> Şubat 2024 ve günler
+fn takvim_ay(y: tam, a: tam): metin
+    eğer a < 1 veya a > 12
+        döndür ""
+    son
+    let s = ay_adi(a) + " " + metin_yap(y) + "\nPt Sa Ça Pe Cu Ct Pa"
+    let ilk = hafta_gunu(zaman_yap(y, a, 1, 0, 0, 0))
+    let i = 0
+    let n = ayin_gun_sayisi(y, a)
+    iken i < ilk + n
+        eğer i % 7 == 0
+            s = s + "\n"
+        değilse
+            s = s + " "
+        son
+        let g = i - ilk + 1
+        eğer g < 1
+            s = s + "  "
+        değilse
+            eğer g < 10
+                s = s + " "
+            son
+            s = s + metin_yap(g)
+        son
+        i = i + 1
+    son
+    döndür s
+son
