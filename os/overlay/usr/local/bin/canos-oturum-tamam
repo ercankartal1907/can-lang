@@ -1,0 +1,13 @@
+#!/bin/sh
+# Oturum açılışı: pencere yöneticisi, görev çubuğu ve masaüstü birlikte 9 saniye ayakta kalınca "masaüstü geldi" der (canos-saglam.path bekler).
+# Sistem bundan önce iki kez üst üste kapanırsa açılış menüsü son çalışan hâle döner. İş bitince süreç kalmaz.
+D=/run/canos/oturum; [ -d $D ] || exit 0
+n=0; i=0
+while [ $n -lt 3 ] && [ $i -lt 100 ]; do
+  sleep 3; i=$((i+1)); n=$((n+1))
+  for p in xfwm4 xfce4-panel xfdesktop; do pgrep -u "$(id -u)" -x $p >/dev/null || n=0; done
+done
+[ $n -ge 3 ] || exit 0
+: > $D/masaustu; sleep 5
+Y=/run/canos/kurtarildi; [ -s $Y ] && [ ! -e $D/soylendi ] && : > $D/soylendi && exec zenity --info --no-markup --width=420 --title="CAN OS" --text="$(cat $Y)"
+exit 0

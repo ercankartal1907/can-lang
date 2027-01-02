@@ -1,0 +1,6 @@
+[Unit]
+Description=CAN Asistan: tarayicinin yan penceresi (program yalniz acilinca calisir)
+[Socket]
+ListenStream=127.0.0.1:8099
+[Install]
+WantedBy=sockets.target

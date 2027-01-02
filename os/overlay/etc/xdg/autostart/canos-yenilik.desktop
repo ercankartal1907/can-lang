@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS ne değişti?
+Exec=canos-yenilik --bir-kez
+OnlyShowIn=XFCE;
+NoDisplay=true

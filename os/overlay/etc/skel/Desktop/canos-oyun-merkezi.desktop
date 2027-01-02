@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Oyun Merkezi
+Exec=oyun-merkezi
+Icon=applications-games
+Categories=Game;
+Comment=Steam ve Windows oyunlarını tek yerden aç

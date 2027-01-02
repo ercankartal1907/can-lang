@@ -1,0 +1,5 @@
+#!/bin/sh
+# USB'den açılan sistemi önceki sürüme döndürür (Ayarlar, Güncelleme ve yedek)
+zenity --question --no-markup --width=420 --title="Önceki sürüme dön" --ok-label="Dön ve yeniden başlat" --cancel-label="Vazgeç" --text="Sonraki açılışta önceki CAN OS sürümü gelir. Dosyaların ve ayarların kalır." || exit 0
+H=$(sudo /usr/lib/canos/surum geri 2>&1) && exec xfce4-session-logout --reboot
+zenity --error --no-markup --width=420 --title="Önceki sürüme dön" --text="${H#HATA: }"

@@ -1,0 +1,21 @@
+#!/bin/sh
+# Win+Shift+T: ekrandan yazı al. Fareyle bir alan seçilir, içindeki yazı (Türkçe ve İngilizce) panoya kopyalanır. İnternet kullanmaz, resim saklanmaz.
+R=$(mktemp -d "${XDG_RUNTIME_DIR:-/tmp}/canos-yazi.XXXXXX") || exit 1
+trap 'rm -rf "$R"' EXIT
+xfce4-screenshooter -r -s "$R/a.png" 2>/dev/null
+[ -s "$R/a.png" ] || exit 0
+# küçük yazı büyütülünce daha doğru okunur
+python3 - "$R" <<'P'
+import sys
+from PIL import Image, ImageOps, ImageStat
+r = sys.argv[1]; a = Image.open(r + "/a.png").convert("L")
+k = 3 if a.height < 700 else 2 if a.height < 1400 else 1
+a = ImageOps.autocontrast(a.resize((a.width * k, a.height * k), Image.LANCZOS))
+if ImageStat.Stat(a).mean[0] < 110:      # koyu zeminde açık yazı
+    a = ImageOps.invert(a)
+ImageOps.expand(a, 20, 255 if ImageStat.Stat(a).mean[0] > 127 else 0).save(r + "/b.png")
+P
+OMP_THREAD_LIMIT=2 tesseract "$R/b.png" stdout -l tur+eng --psm 6 2>/dev/null > "$R/y.txt"
+Y=$(sed '/^[[:space:]]*$/d' "$R/y.txt" 2>/dev/null)
+if [ -n "$Y" ]; then printf '%s' "$Y" | xclip -selection clipboard >/dev/null; notify-send -i edit-paste "Yazı kopyalandı" "$(printf '%s' "$Y" | head -c 200)"
+else notify-send -i dialog-information "Yazı bulunamadı" "Seçtiğin yerde okunabilen bir yazı yok."; fi

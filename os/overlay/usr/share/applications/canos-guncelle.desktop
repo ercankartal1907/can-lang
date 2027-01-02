@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Sistemi Güncelle
+Exec=canos-guncelle
+Icon=gnome-software
+Terminal=false
+Categories=System;
+Comment=Yazılım güncellemelerini kur
+Keywords=sıstem;guncelle;yukselt;

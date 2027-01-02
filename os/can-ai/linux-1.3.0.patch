@@ -1,0 +1,660 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index 4b44f78..500d43a 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -29,6 +29,11 @@ rfd = { version = "0.18", default-features = false }
+ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security_Cryptography", "Win32_Graphics_Dwm", "Win32_UI_WindowsAndMessaging", "Win32_System_Registry", "Win32_UI_Shell", "Win32_UI_HiDpi", "Win32_System_Threading", "Win32_System_SystemInformation"] }
+ 
+ 
++[target.'cfg(not(windows))'.dependencies]
++arboard = { version = "3.7", default-features = false }
++openssl = "0.10"
++x11rb = { version = "0.13", features = ["randr"] }
++
+ [build-dependencies]
+ winresource = "0.1"
+ 
+diff --git a/src/arayuz/ayarlar.rs b/src/arayuz/ayarlar.rs
+index d8361de..865dfea 100644
+--- a/src/arayuz/ayarlar.rs
++++ b/src/arayuz/ayarlar.rs
+@@ -29,7 +29,7 @@ impl SettingsView {
+             part(ui, "Proje", |ui| self.project(ui, data, acts));
+             part(ui, "Araçlar", |ui| tools(ui, data, acts));
+             part(ui, "Görünüm", |ui| {
+-                let items = [("", "Windows gibi"), ("acik", "Açık"), ("koyu", "Koyu")].map(|(a, b)| (a.to_owned(), b.to_owned()));
++                let items = [("", if cfg!(windows) { "Windows gibi" } else { "Sistem gibi" }), ("acik", "Açık"), ("koyu", "Koyu")].map(|(a, b)| (a.to_owned(), b.to_owned()));
+                 if let Some(theme) = tema::choices(ui, "Görünüm", &items, &data.config.theme) {
+                     attempt(acts, move |app| {
+                         let mut data = app.core.lock();
+@@ -38,6 +38,7 @@ impl SettingsView {
+                     });
+                 }
+             });
++            #[cfg(windows)] // elsewhere the system has it in its menu
+             part(ui, "Masaüstü kısayolu", |ui| {
+                 ui.label(txt("Programı kendi yerine koyar, masaüstüne ve Başlat menüsüne kısayol ekler. Sonra indirdiğin dosyayı silebilirsin."));
+                 if btn("Kısayol oluştur").icon(i::DESKTOP).show(ui).clicked() {
+@@ -52,7 +53,13 @@ impl SettingsView {
+             });
+             part(ui, "Ekip çalışması", |ui| self.team(ui, data, acts));
+             part(ui, "Ortak beyin", |ui| self.brain(ui, data, base, acts));
+-            part(ui, "Güncelleme", |ui| self.update(ui, data, acts));
++            part(ui, "Güncelleme", |ui| {
++                if cfg!(windows) {
++                    self.update(ui, data, acts);
++                } else {
++                    ui.label(txt("CAN AI, CAN OS ile birlikte güncellenir."));
++                }
++            });
+             part(ui, "İş bitince telefonun çalsın", |ui| self.phone(ui, data, acts));
+             ui.add_space(6.0);
+             ui.horizontal(|ui| {
+diff --git a/src/arayuz/hesaplar.rs b/src/arayuz/hesaplar.rs
+index 0a2119c..d2689cb 100644
+--- a/src/arayuz/hesaplar.rs
++++ b/src/arayuz/hesaplar.rs
+@@ -110,6 +110,7 @@ impl AccountView {
+                     self.code.clear();
+                     match provider {
+                         "uyumlu" => self.api = Some(ApiForm::default()),
++                        "yerel" if yerel::has_shared() => act(acts, |app| later(&app.core, |core| hesap::add_shared(core))),
+                         _ => attempt(acts, move |app| hesap::begin(&app.core, provider, None)),
+                     }
+                 }
+@@ -322,7 +323,7 @@ impl AccountView {
+                     close = true;
+                 }
+             });
+-            ui.label(small("Anahtarı Windows bu bilgisayara şifreler. API'ler kullandıkça ücret alabilir."));
++            ui.label(small(if yerel::is_shared(&form.what.address) { "CAN Asistan'ın modeli kullanılır, yazdıkların bilgisayardan çıkmaz. Sorunca açılır, boşta kalınca belleği bırakır.".to_owned() } else { format!("{}. API'ler kullandıkça ücret alabilir.", crate::kasa::KEPT) }));
+         });
+         if close || (shown.should_close() && !form.busy) {
+             self.api = None;
+@@ -638,7 +639,7 @@ impl AccountView {
+         let shown = egui::Modal::new(Id::unique("anahtar")).frame(tema::surface().inner_margin(Margin::same(24))).show(ctx, |ui| {
+             ui.set_width(460.0);
+             ui.label(tema::heading(format!("{} API anahtarı", cli(&provider).brand)));
+-            ui.label(txt("API aboneliğinden ayrıdır, kullandıkça ücret alabilir. Anahtarı Windows bu bilgisayara şifreler; başka yere yazılmaz."));
++            ui.label(txt(format!("API aboneliğinden ayrıdır, kullandıkça ücret alabilir. {}; başka yere yazılmaz.", crate::kasa::KEPT)));
+             ui.add_space(4.0);
+             let edit = ui.add(egui::TextEdit::singleline(&mut self.key_text).password(true).hint_text("Anahtarı buraya yapıştır").desired_width(f32::INFINITY).margin(Margin::symmetric(10, 9)));
+             if !self.key_error.is_empty() {
+@@ -814,7 +815,7 @@ impl AccountView {
+             let key = std::mem::take(&mut self.code);
+             attempt(acts, move |app| hesap::enter_key(&app.core, &key));
+         }
+-        ui.label(small("Anahtarı Windows bu bilgisayara şifreler; Gemini CLI'ye yalnız çalışırken verilir."));
++        ui.label(small(format!("{}; Gemini CLI'ye yalnız çalışırken verilir.", crate::kasa::KEPT)));
+     }
+ 
+     fn pick_local(&mut self, ui: &mut Ui, data: &Data, login: &Login, acts: &mut Acts) {
+@@ -890,7 +891,16 @@ impl AccountView {
+         }
+         ui.label(txt("Bitince bu pencere kendiliğinden ilerler. Şifreni bu program görmez.").color(p().soft));
+         waiting(ui, "Girişini bekliyorum");
++        if cfg!(target_os = "linux") {
++            // an old browser shows these pages blank and nothing comes back, so the way out is written here
++            let why = if crate::saglayici::find_tool("firefox").is_some() { "Sayfa boş kaldıysa “Sayfayı yeniden aç”a bas." } else { "Sayfa boş kaldıysa tarayıcın bu sayfa için eski: “Linki kopyala” deyip linki Firefox'ta aç." };
++            ui.label(small(format!("{why} Vazgeçersen hiçbir şey eklenmez.")));
++        }
+         ui.horizontal_wrapped(|ui| {
++            if btn("Vazgeç").icon(i::X).show(ui).clicked() {
++                self.code.clear();
++                act(acts, |app| hesap::close(&app.core));
++            }
+             if btn("Sayfayı yeniden aç").icon(i::ARROW_SQUARE_OUT).show(ui).clicked() {
+                 let (url, private) = (login.url.clone(), login.private);
+                 act(acts, move |app| later(&app.core, move |_| pencere::open_browser(&url, private).map(|_| ())));
+diff --git a/src/hesap.rs b/src/hesap.rs
+index 25f96e7..2a793e0 100644
+--- a/src/hesap.rs
++++ b/src/hesap.rs
+@@ -467,8 +467,22 @@ pub fn add_api(core: &Core, api: &Api, agent: Option<&str>) -> Res<String> {
+     Ok(id)
+ }
+ 
++/// The model of CAN Asistan becomes an agent with one click: there is nothing to type.
++pub fn add_shared(core: &Arc<Core>) -> Res {
++    if core.lock().config.agents.iter().any(|a| a.address == yerel::SHARED) {
++        bail!("CAN Asistan'ın modeli zaten ekli");
++    }
++    let id = add_api(core, &Api { address: yerel::SHARED.into(), model: yerel::shared_model()?, ..Default::default() }, None)?;
++    core.tell("Yerel model hazır. Sorunca açılır, boşta kalınca belleği bırakır", true, "");
++    check_now(core, &id);
++    Ok(())
++}
++
+ /// "openrouter.ai" is OpenRouter; an unknown one goes by its host.
+ pub fn service_name(address: &str) -> String {
++    if yerel::is_shared(address) {
++        return "CAN Asistan".into();
++    }
+     let host = s::host_of(address);
+     SERVICES.iter().find(|(_, a)| s::host_of(a) == host).map_or(host, |(n, _)| (*n).to_owned())
+ }
+diff --git a/src/kasa.rs b/src/kasa.rs
+index 5ade705..792315b 100644
+--- a/src/kasa.rs
++++ b/src/kasa.rs
+@@ -1,4 +1,5 @@
+-//! API keys, encrypted by Windows for this user on this computer. A key is never written anywhere else.
++//! API keys, encrypted for this user on this computer: by Windows itself, elsewhere with a random key that only this
++//! user can read and that lies outside the data folder. A key is never written anywhere else.
+ use crate::veri::*;
+ use base64::{Engine, engine::general_purpose::STANDARD};
+ use std::{collections::BTreeMap, path::Path};
+@@ -24,13 +25,51 @@ fn crypt(data: &[u8], protect: bool) -> Res<Vec<u8>> {
+     }
+ }
+ 
+-/// Only the tests run here; the released program is for Windows.
++/// What the window says about how a key is kept.
++#[cfg(windows)]
++pub const KEPT: &str = "Anahtarı Windows bu bilgisayara şifreler";
++#[cfg(not(windows))]
++pub const KEPT: &str = "Anahtar bu bilgisayarda şifreli durur";
++
++/// The secret of this user: 32 random bytes in a file only the user can read. It is not in the data folder, so a copy
++/// of that folder opens nothing.
++#[cfg(not(windows))]
++fn secret() -> Res<Vec<u8>> {
++    use std::{fs, io::Write, os::unix::fs::OpenOptionsExt};
++    let folder = if cfg!(test) { std::env::temp_dir().join(format!("can-ai-kasa-{}", std::process::id())) } else { crate::veri::home().join(".local/share/can-ai") };
++    let place = folder.join("kasa.anahtar");
++    if let Ok(found) = fs::read(&place) {
++        if found.len() != 32 {
++            bail!("Kasa anahtarı bozuk: {}. Bu dosyayı silip API anahtarlarını yeniden gir", place.display());
++        }
++        return Ok(found);
++    }
++    fs::create_dir_all(&folder)?;
++    let mut fresh = vec![0; 32];
++    getrandom::fill(&mut fresh).map_err(|e| stop(e.to_string()))?;
++    let temp = folder.join(format!("kasa.{}.yeni", std::process::id()));
++    fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&temp)?.write_all(&fresh)?;
++    // a link fails when another thread was first; then its secret counts
++    let first = fs::hard_link(&temp, &place).is_ok();
++    let _ = fs::remove_file(&temp);
++    if first { Ok(fresh) } else { Ok(fs::read(&place)?) }
++}
++
++/// AES-256-GCM: 12 random bytes, 16 bytes of proof that nobody changed it, then the data.
+ #[cfg(not(windows))]
+-fn crypt(data: &[u8], _: bool) -> Res<Vec<u8>> {
+-    if std::env::var_os("CAN_AI_KASA_DENEME").is_none() && !cfg!(test) {
+-        bail!("API anahtarı saklama yalnız Windows'ta var");
++fn crypt(data: &[u8], protect: bool) -> Res<Vec<u8>> {
++    use openssl::symm::{Cipher, decrypt_aead, encrypt_aead};
++    let (key, cipher) = (secret()?, Cipher::aes_256_gcm());
++    if protect {
++        let (mut nonce, mut proof) = ([0; 12], [0; 16]);
++        getrandom::fill(&mut nonce).map_err(|e| stop(e.to_string()))?;
++        let sealed = encrypt_aead(cipher, &key, Some(&nonce), b"can-ai", data, &mut proof).map_err(|_| stop("Anahtar şifrelenemedi"))?;
++        return Ok([&nonce[..], &proof, &sealed].concat());
+     }
+-    Ok(data.iter().map(|b| b ^ 0x5A).collect())
++    let broken = || stop("Kayıtlı anahtar açılamadı; bu bilgisayarda yeniden gir");
++    let (nonce, rest) = data.split_at_checked(12).ok_or_else(broken)?;
++    let (proof, sealed) = rest.split_at_checked(16).ok_or_else(broken)?;
++    decrypt_aead(cipher, &key, Some(nonce), b"can-ai", sealed, proof).map_err(|_| broken())
+ }
+ 
+ fn load(base: &Path) -> BTreeMap<String, String> {
+@@ -72,6 +111,15 @@ mod tests {
+         put(&base.0, "A", "gizli-anahtar").unwrap();
+         assert!(!std::fs::read_to_string(base.0.join("anahtarlar.json")).unwrap().contains("gizli"));
+         assert_eq!(get(&base.0, "A").unwrap(), "gizli-anahtar");
++        #[cfg(not(windows))]
++        {
++            use std::os::unix::fs::PermissionsExt;
++            let place = std::env::temp_dir().join(format!("can-ai-kasa-{}/kasa.anahtar", std::process::id()));
++            assert_eq!(std::fs::metadata(place).unwrap().permissions().mode() & 0o777, 0o600);
++            let mut changed = crypt(b"abc", true).unwrap();
++            *changed.last_mut().unwrap() ^= 1;
++            assert!(crypt(&changed, false).is_err());
++        }
+         delete(&base.0, "A").unwrap();
+         assert!(get(&base.0, "A").is_err());
+     }
+diff --git a/src/kurulum.rs b/src/kurulum.rs
+index e7b406f..1599b3c 100644
+--- a/src/kurulum.rs
++++ b/src/kurulum.rs
+@@ -192,9 +192,6 @@ fn tools(config: &Config) -> Vec<Tool> {
+ }
+ 
+ fn installer(id: &str, cancel: &AtomicBool) -> Res {
+-    if !cfg!(windows) && std::env::var_os("CAN_AI_KURULUM_DENEME").is_none() {
+-        bail!("Otomatik kurulum yalnız Windows'ta var");
+-    }
+     let run = |exe: &Path, args: &[&str]| {
+         let mut command = s::command(exe, None);
+         command.args(args);
+@@ -206,6 +203,28 @@ fn installer(id: &str, cancel: &AtomicBool) -> Res {
+         }
+         Ok(())
+     };
++    #[cfg(not(windows))]
++    {
++        let bash = s::find_tool("bash").ok_or_else(|| stop("bash bulunamadı"))?;
++        match id {
++            "npm" => return run(&bash, &["-c", NODE_SCRIPT, "node", &own_node().to_string_lossy()]),
++            "claude" | "codex" | "gemini" | "opencode" => {
++                let npm = s::find_tool("npm").ok_or_else(|| stop("önce Node.js kurulmalı"))?;
++                let package = s::PROVIDERS.iter().map(|p| cli(p)).find(|t| t.exe == id).and_then(|t| t.package).unwrap();
++                // into a folder of the user's, so no password is needed
++                return run(&npm, &["install", "-g", "--no-fund", "--no-audit", "--prefix", &own_node().to_string_lossy(), "--allow-scripts=@anthropic-ai/claude-code,opencode-ai", package]);
++            }
++            "agy" => return run(&bash, &["-o", "pipefail", "-c", "curl -fsSL https://antigravity.google/cli/install.sh | bash"]),
++            "git" | "nasm" | "python" => {
++                let ask = s::find_tool("pkexec").ok_or_else(|| stop(format!("terminalde şunu yaz: sudo apt install {id}")))?;
++                let package = if id == "python" { "python3" } else { id };
++                return run(&ask, &["sh", "-c", "apt-get update -q; DEBIAN_FRONTEND=noninteractive apt-get install -y -q \"$1\"", "apt", package]);
++            }
++            "ollama" => bail!("CAN OS'ta Ollama gerekmez: “Yerel model ekle” CAN Asistan'ın modelini kullanır"),
++            _ => bail!("bunu otomatik kuramıyorum"),
++        }
++    }
++    #[cfg(windows)]
+     match id {
+         "claude" | "codex" | "gemini" | "opencode" => {
+             let npm = s::find_tool("npm").ok_or_else(|| stop("önce Node.js kurulmalı"))?;
+@@ -231,6 +250,16 @@ fn installer(id: &str, cancel: &AtomicBool) -> Res {
+     }
+ }
+ 
++/// Node.js and the tools that come with it, in a folder of the user's own.
++#[cfg(not(windows))]
++pub fn own_node() -> PathBuf {
++    home().join(".local/share/can-ai/node")
++}
++
++/// The newest long-term Node.js from its own site, checked against the sums published there.
++#[cfg(not(windows))]
++const NODE_SCRIPT: &str = include_str!("../assets/node-kur.sh");
++
+ fn there(id: &str) -> bool {
+     s::refresh_path();
+     if id == "python" { s::find_python().is_some() } else { s::find_tool(id).is_some() }
+@@ -238,7 +267,12 @@ fn there(id: &str) -> bool {
+ 
+ /// Installs one tool and says how it went. Some installers report an error although the tool is there.
+ fn install_one(id: &str, name: &str, cancel: &AtomicBool, say: &dyn Fn(&str)) -> Res {
+-    say(&format!("{name} kuruluyor. Windows izin isterse Evet de"));
++    let note = match cfg!(windows) {
++        true => " Windows izin isterse Evet de",
++        false if matches!(id, "git" | "nasm" | "python") => " Parolan sorulursa gir",
++        false => "",
++    };
++    say(&format!("{name} kuruluyor.{note}"));
+     let result = installer(id, cancel);
+     if result == Err(Fail::Cancelled) {
+         return result;
+diff --git a/src/main.rs b/src/main.rs
+index 94bd1cf..e2800ab 100644
+--- a/src/main.rs
++++ b/src/main.rs
+@@ -52,10 +52,7 @@ fn main() {
+ }
+ 
+ fn tell(text: &str) {
+-    #[cfg(windows)]
+     pencere::message(text);
+-    #[cfg(not(windows))]
+-    eprintln!("{text}");
+ }
+ 
+ fn start() -> Res {
+@@ -63,7 +60,6 @@ fn start() -> Res {
+     let updated = std::env::args().any(|a| a == guncelle::FLAG);
+     let mut lock = kurulum::only_one(&base)?;
+     if lock.is_none() {
+-        #[cfg(windows)]
+         if !updated && pencere::focus_open_window() {
+             return Ok(());
+         }
+@@ -88,7 +84,7 @@ fn start() -> Res {
+         core.tell(text, true, "");
+     }
+     kurulum::refresh(&core);
+-    if core.lock().config.update_check {
++    if cfg!(windows) && core.lock().config.update_check {
+         guncelle::check_async(&core, true);
+     }
+     show(core)
+@@ -96,10 +92,7 @@ fn start() -> Res {
+ 
+ fn show(core: Arc<motor::Core>) -> Res {
+     let icon = eframe::icon_data::from_png_bytes(include_bytes!("../assets/simge.png")).unwrap_or_default();
+-    #[cfg(windows)]
+     let room = pencere::room().unwrap_or([1280.0, 720.0]);
+-    #[cfg(not(windows))]
+-    let room = [1440.0f32, 920.0];
+     // 32 is the title bar; on a small screen the window fills most of what there is
+     let size = [(room[0] * 0.94).min(1280.0), (room[1] * 0.96 - 32.0).min(840.0)];
+     let options = eframe::NativeOptions {
+diff --git a/src/pencere.rs b/src/pencere.rs
+index 6b2c562..948abef 100644
+--- a/src/pencere.rs
++++ b/src/pencere.rs
+@@ -31,8 +31,8 @@ pub fn hand_over_address(url: &str) -> bool {
+ }
+ 
+ #[cfg(windows)]
+-pub use system::{color_title, focus_open_window, message, registry_path, registry_pythons, room};
+-pub use system::{copied_files, memory_gb, pick_files, pick_folder, pick_folder_supported, shortcut};
++pub use system::{color_title, registry_path, registry_pythons, shortcut};
++pub use system::{copied_files, focus_open_window, message, room, memory_gb, pick_files, pick_folder, pick_folder_supported};
+ 
+ #[cfg(windows)]
+ mod system {
+@@ -274,13 +274,29 @@ mod system {
+     }
+ }
+ 
+-/// The program is made for Windows; this is enough to test it elsewhere.
++/// Linux with an X11 desktop, such as CAN OS.
+ #[cfg(not(windows))]
+ mod system {
+     use super::*;
++    use crate::saglayici as s;
++    use std::process::{Command, Stdio};
++    use x11rb::{connection::Connection, protocol::xproto::*, rust_connection::RustConnection};
++
++    fn quiet(command: &mut Command) -> &mut Command {
++        command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
++    }
+ 
+-    pub fn open(url: &str, _: bool) -> Res<bool> {
+-        std::process::Command::new("xdg-open").arg(url).spawn().map_err(|_| stop("Tarayıcı açılamadı. Linki kopyalayıp kendin aç"))?;
++    pub fn open(url: &str, private: bool) -> Res<bool> {
++        if private {
++            for (name, word) in [("firefox", "--private-window"), ("google-chrome", "--incognito"), ("chromium", "--incognito"), ("brave-browser", "--incognito"), ("falkon", "--private-browsing")] {
++                if let Some(exe) = s::find_tool(name)
++                    && quiet(Command::new(exe).args([word, url])).spawn().is_ok()
++                {
++                    return Ok(true);
++                }
++            }
++        }
++        quiet(Command::new("xdg-open").arg(url)).spawn().map_err(|_| stop("Tarayıcı açılamadı. Linki kopyalayıp kendin aç"))?;
+         Ok(false)
+     }
+ 
+@@ -290,23 +306,80 @@ mod system {
+     }
+ 
+     pub fn pick_folder_supported() -> bool {
+-        false
++        s::find_tool("zenity").is_some()
++    }
++
++    fn zenity(words: &[String]) -> Vec<PathBuf> {
++        let Ok(done) = Command::new("zenity").arg("--file-selection").args(words).stdin(Stdio::null()).stderr(Stdio::null()).output() else { return vec![] };
++        if !done.status.success() {
++            return vec![];
++        }
++        String::from_utf8_lossy(&done.stdout).lines().filter(|l| !l.is_empty()).map(PathBuf::from).filter(|p| p.exists()).collect()
+     }
+ 
+-    pub fn pick_folder(_: &str, _: &str) -> Option<PathBuf> {
+-        None
++    /// Where the window opens: it shows the folder of what it is given, so it gets something that is inside.
++    fn inside(folder: &Path) -> String {
++        let all = std::fs::read_dir(folder).into_iter().flatten().flatten();
++        let first = all.filter(|e| !e.file_name().to_string_lossy().starts_with('.')).map(|e| (!e.path().is_dir(), e.path())).min();
++        format!("--filename={}", first.map_or_else(|| folder.join(""), |(_, p)| p).display())
+     }
+ 
+-    pub fn pick_files(_: &str) -> Vec<PathBuf> {
+-        vec![]
++    pub fn pick_folder(title: &str, start: &str) -> Option<PathBuf> {
++        let start = if Path::new(start).is_dir() { PathBuf::from(start) } else { crate::veri::home() };
++        zenity(&["--directory".into(), format!("--title={title}"), inside(&start)]).pop()
+     }
+ 
++    pub fn pick_files(title: &str) -> Vec<PathBuf> {
++        zenity(&["--multiple".into(), "--separator=\n".into(), format!("--title={title}"), inside(&crate::veri::home())])
++    }
++
++    /// Files that were copied in the file manager.
+     pub fn copied_files() -> Vec<PathBuf> {
+-        vec![]
++        arboard::Clipboard::new().and_then(|mut c| c.get().file_list()).unwrap_or_default()
+     }
+ 
+-    pub fn shortcut() -> Res {
+-        bail!("Kısayol yalnız Windows'ta var")
++    pub fn message(text: &str) {
++        eprintln!("{text}");
++        let _ = quiet(Command::new("zenity").args(["--info", "--no-markup", "--width=420", &format!("--title={}", crate::TITLE), &format!("--text={text}")])).status();
++    }
++
++    fn numbers(x: &RustConnection, window: Window, name: &str) -> Option<Vec<u32>> {
++        let atom = x.intern_atom(true, name.as_bytes()).ok()?.reply().ok()?.atom;
++        let found = x.get_property(false, window, atom, AtomEnum::ANY, 0, 4096).ok()?.reply().ok()?;
++        found.value32().map(Iterator::collect)
++    }
++
++    /// Brings the window of the program that is already open to the front.
++    pub fn focus_open_window() -> bool {
++        fn show() -> Option<()> {
++            let (x, number) = x11rb::connect(None).ok()?;
++            let root = x.setup().roots[number].root;
++            let window = numbers(&x, root, "_NET_CLIENT_LIST")?.into_iter().find(|w| {
++                let class = x.get_property(false, *w, AtomEnum::WM_CLASS, AtomEnum::STRING, 0, 64).ok().and_then(|c| c.reply().ok());
++                class.is_some_and(|c| c.value.split(|b| *b == 0).any(|part| part == b"can-ai"))
++            })?;
++            let atom = x.intern_atom(false, b"_NET_ACTIVE_WINDOW").ok()?.reply().ok()?.atom;
++            let event = ClientMessageEvent::new(32, window, atom, [2, 0, 0, 0, 0]);
++            x.send_event(false, root, EventMask::SUBSTRUCTURE_REDIRECT | EventMask::SUBSTRUCTURE_NOTIFY, event).ok()?.check().ok()
++        }
++        show().is_some()
++    }
++
++    /// The part of the main screen that the panel leaves free, in the units windows are measured in.
++    pub fn room() -> Option<[f32; 2]> {
++        let (x, number) = x11rb::connect(None).ok()?;
++        let screen = &x.setup().roots[number];
++        let area = numbers(&x, screen.root, "_NET_WORKAREA").filter(|a| a.len() >= 4);
++        let (mut wide, mut high) = area.map_or((screen.width_in_pixels as f32, screen.height_in_pixels as f32), |a| (a[2] as f32, a[3] as f32));
++        // the work area covers all screens together; the window belongs on the first one
++        if let Some(main) = x11rb::protocol::randr::get_monitors(&x, screen.root, true).ok().and_then(|m| m.reply().ok()).and_then(|m| m.monitors.into_iter().max_by_key(|m| m.primary)) {
++            (wide, high) = (wide.min(main.width as f32), high.min(main.height as f32));
++        }
++        let texts = x.get_property(false, screen.root, AtomEnum::RESOURCE_MANAGER, AtomEnum::STRING, 0, 65_536).ok()?.reply().ok()?;
++        let texts = String::from_utf8_lossy(&texts.value).into_owned();
++        let dots = texts.lines().find_map(|l| l.strip_prefix("Xft.dpi:")?.trim().parse::<f32>().ok()).unwrap_or(96.0);
++        let scale = (dots / 96.0).max(1.0);
++        Some([wide / scale, high / scale])
+     }
+ }
+ 
+diff --git a/src/saglayici.rs b/src/saglayici.rs
+index f284c34..4612f3f 100644
+--- a/src/saglayici.rs
++++ b/src/saglayici.rs
+@@ -132,6 +132,12 @@ fn wide_path() -> String {
+             }
+         }
+     }
++    #[cfg(not(windows))]
++    {
++        let home = home();
++        have.insert(0, crate::kurulum::own_node().join("bin"));
++        have.extend([".local/bin", ".opencode/bin", ".npm-global/bin", ".bun/bin"].iter().map(|t| home.join(t)));
++    }
+     let mut seen = HashSet::new();
+     have.retain(|p| seen.insert(p.to_string_lossy().trim_end_matches(['\\', '/']).to_lowercase()) && p.is_dir());
+     env::join_paths(have).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default()
+@@ -804,7 +810,7 @@ fn failure(agent: &Agent, detail: &str) -> Fail {
+ /// One headless turn. The prompt goes through standard input, so the length limits of Windows don't apply.
+ pub fn ask(a: &Ask, hear: &mut dyn FnMut(Live)) -> Res<(String, String)> {
+     if matches!(a.agent.provider.as_str(), "yerel" | "uyumlu" | "zincir") {
+-        return in_turn(a.agent, &a.keys, hear, |one, key, hear| {
++        return in_turn(a.agent, &a.keys, &a.cancel, hear, |one, key, hear| {
+             let keys = vec![(one.id.clone(), key.to_owned())];
+             // OpenCode keeps the conversation of the source that held it; another one hears everything again
+             ask_tool(&Ask { agent: one, keys, prompt: a.prompt.clone(), cwd: a.cwd.clone(), extra: a.extra.clone(), session: a.session.clone(), cancel: a.cancel.clone(), files: a.files.clone(), base: a.base.clone(), ..*a }, hear)
+@@ -1374,9 +1380,13 @@ pub fn sources(agent: &Agent) -> impl Iterator<Item = (&Source, Agent)> {
+ 
+ /// Asks the sources of an agent one after the other until one of them answers. Only an agent with several sources has a
+ /// next one; every other agent stops at its first failure.
+-fn in_turn<T>(agent: &Agent, keys: &Keys, hear: &mut dyn FnMut(Live), mut ask: impl FnMut(&Agent, &str, &mut dyn FnMut(Live)) -> Res<T>) -> Res<T> {
++fn in_turn<T>(agent: &Agent, keys: &Keys, cancel: &AtomicBool, hear: &mut dyn FnMut(Live), mut ask: impl FnMut(&Agent, &str, &mut dyn FnMut(Live)) -> Res<T>) -> Res<T> {
+     // a model on this computer is of no use while the program that runs it is closed
+-    let ready = |one: &Agent| if one.provider == "yerel" { yerel::wake().map(|_| ()) } else { Ok(()) };
++    let ready = |one: &Agent| match one.provider.as_str() {
++        "yerel" => yerel::wake().map(|_| ()),
++        "uyumlu" if yerel::is_shared(&one.address) => yerel::wake_shared(cancel),
++        _ => Ok(()),
++    };
+     if agent.provider != "zincir" {
+         return ready(agent).and_then(|()| ask(agent, key_of(keys, &agent.id), hear));
+     }
+@@ -1418,7 +1428,7 @@ fn in_turn<T>(agent: &Agent, keys: &Keys, hear: &mut dyn FnMut(Live), mut ask: i
+ /// One API answer. A stop request is honoured at once; the call itself may
+ /// still finish at the provider.
+ pub fn generate(base: &Path, agent: &Agent, talk: &[Turn], max_tokens: u32, keys: &Keys, cancel: &AtomicBool, hear: &mut dyn FnMut(Live)) -> Res<String> {
+-    in_turn(agent, keys, hear, |one, key, hear| {
++    in_turn(agent, keys, cancel, hear, |one, key, hear| {
+         let (talk, missed) = dosya::pack_talk(base, one, talk)?;
+         missed.into_iter().for_each(|m| hear(Live::Missed(m)));
+         if matches!(one.provider.as_str(), "yerel" | "uyumlu") {
+@@ -1527,6 +1537,18 @@ fn stream(agent: &Agent, talk: &[Said], key: &str, cancel: &AtomicBool, hear: &m
+         }
+         (yerel::address() + "/api/chat", body)
+     } else {
++        if yerel::is_shared(&agent.address)
++            && let Some(room) = yerel::shared_room()
++        {
++            // its room is small and it refuses what does not fit, so old messages go first
++            let size = |talk: &[Said]| talk.iter().map(|(_, t, _)| t.chars().count() / 3 + 8).sum::<usize>() + room / 4;
++            while size(&talk) > room && talk.len() > 2 {
++                talk.remove(1);
++            }
++            if size(&talk) > room {
++                bail!("{}: bu iş yerel modele fazla uzun. Daha kısa yaz ya da başka bir ajan seç", agent.name);
++            }
++        }
+         (agent.address.clone() + "/chat/completions", json!({"model": agent.model, "stream": true}))
+     };
+     let mut body = body;
+@@ -1625,6 +1647,11 @@ pub fn host_of(address: &str) -> String {
+ 
+ /// The models an API of the usual form names. An empty list is no mistake: some servers have none to give.
+ pub fn compatible_models(address: &str, key: &str) -> Res<Vec<Model>> {
++    if yerel::is_shared(address) {
++        // its name is known without taking it into memory
++        let name = yerel::shared_model()?;
++        return Ok(vec![Model { value: name.clone(), name, note: "Bu bilgisayarda, internetsiz".into(), ..Default::default() }]);
++    }
+     let bearer = format!("Bearer {key}");
+     let headers: &[(&str, &str)] = if key.is_empty() { &[] } else { &[("Authorization", &bearer)] };
+     let (code, text) = fetch(&format!("{address}/models"), headers, None, 25)?;
+diff --git a/src/yerel.rs b/src/yerel.rs
+index e6c59a7..eb12f14 100644
+--- a/src/yerel.rs
++++ b/src/yerel.rs
+@@ -172,6 +172,74 @@ pub fn delete(name: &str) -> Res {
+     Ok(())
+ }
+ 
++// ---- the model of CAN Asistan ------------------------------------------------------------------------------------
++
++/// Where CAN OS offers the one model that CAN Asistan uses, so that no second one takes memory.
++pub const SHARED: &str = "http://127.0.0.1:8080/v1";
++
++/// CAN OS brings this; it chooses the model for the hardware, starts it, and ends it when nobody asks anything.
++fn starter() -> Option<std::path::PathBuf> {
++    s::find_tool("canos-yerel-motor")
++}
++
++pub fn has_shared() -> bool {
++    starter().is_some()
++}
++
++pub fn is_shared(address: &str) -> bool {
++    address == SHARED && has_shared()
++}
++
++/// The name of the model, without loading it.
++pub fn shared_model() -> Res<String> {
++    let exe = starter().ok_or_else(|| stop("CAN Asistan'ın motoru bulunamadı"))?;
++    let mut command = s::command(&exe, None);
++    command.arg("--model");
++    let done = s::quick(command, 0.3)?;
++    let name = done.out.trim();
++    if done.code != 0 || name.is_empty() {
++        bail!("Bilgisayarda model yok. CAN Asistan'ı açıp “Model indir” de, sonra yeniden dene");
++    }
++    Ok(name.into())
++}
++
++fn shared_up() -> bool {
++    s::fetch(&SHARED.replace("/v1", "/health"), &[], None, 2).is_ok_and(|(code, _)| code == 200)
++}
++
++/// Loads the model when it is not in memory and waits until it answers.
++pub fn wake_shared(cancel: &AtomicBool) -> Res {
++    if shared_up() {
++        return Ok(());
++    }
++    let exe = starter().ok_or_else(|| stop("CAN Asistan'ın motoru bulunamadı"))?;
++    let mut command = s::command(&exe, None);
++    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
++    let mut child = command.spawn().map_err(|e| stop(format!("Yerel model başlatılamadı: {e}")))?;
++    for _ in 0..1200 {
++        if cancel.load(Ordering::Relaxed) {
++            s::kill_tree(&mut child);
++            return Err(Fail::Cancelled);
++        }
++        if shared_up() {
++            thread::spawn(move || child.wait()); // takes note of its end, whenever that is
++            return Ok(());
++        }
++        if child.try_wait().is_ok_and(|end| end.is_some()) {
++            bail!("Yerel model açılamadı. Bellek yetmiyor olabilir; CAN Asistan'da daha küçük bir model seç");
++        }
++        thread::sleep(Duration::from_millis(200));
++    }
++    s::kill_tree(&mut child);
++    bail!("Yerel model çok uzun sürede açılmadı")
++}
++
++/// How many tokens a conversation with it may have.
++pub fn shared_room() -> Option<usize> {
++    let (_, text) = s::fetch(&SHARED.replace("/v1", "/props"), &[], None, 3).ok()?;
++    serde_json::from_str::<Value>(&text).ok()?["default_generation_settings"]["n_ctx"].as_u64().map(|n| n as usize)
++}
++
+ pub fn room() -> Room {
+     let mut room = Room { ram_gb: crate::pencere::memory_gb(), ..Default::default() };
+     let tool = s::find_tool("nvidia-smi").or_else(|| Some(Path::new("C:\\Windows\\System32\\nvidia-smi.exe").to_owned()).filter(|p| p.is_file()));
+diff --git a/assets/node-kur.sh b/assets/node-kur.sh
+new file mode 100644
+index 0000000..608208d
+--- /dev/null
++++ b/assets/node-kur.sh
+@@ -0,0 +1,20 @@
++set -eu
++place=$1
++case $(uname -m) in
++  x86_64) kind=x64 ;;
++  aarch64) kind=arm64 ;;
++  *) echo "Bu islemci icin hazir Node.js yok" >&2; exit 1 ;;
++esac
++site=https://nodejs.org/dist
++work=$(mktemp -d)
++trap 'rm -rf "$work"' EXIT
++curl -fsSL -o "$work/index" "$site/index.json"
++version=$(grep -v '"lts":false' "$work/index" | grep -o -m1 '"version":"v[0-9.]*"' | cut -d'"' -f4)
++[ -n "$version" ] || { echo "Node.js surumu ogrenilemedi" >&2; exit 1; }
++name=node-$version-linux-$kind.tar.xz
++curl -fsSL -o "$work/$name" "$site/$version/$name"
++curl -fsSL "$site/$version/SHASUMS256.txt" | grep -F "  $name" > "$work/sums"
++(cd "$work" && sha256sum -c --quiet sums) || { echo "Inen Node.js dosyasi bozuk" >&2; exit 1; }
++mkdir -p "$place"
++tar -xJf "$work/$name" -C "$place" --strip-components=1 --exclude='*/include' --exclude='*/share/doc'
++"$place/bin/node" --version

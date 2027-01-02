@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=CAN-Dark
+Comment=CAN OS gece laciverdi ve turuncu tema (Arc-Dark temelli, tools/make_theme.py ile uretilir)
+
+[X-GNOME-Metatheme]
+GtkTheme=CAN-Dark
+IconTheme=Papirus-Dark
+MetacityTheme=Arc-Dark

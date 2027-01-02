@@ -1,0 +1,5 @@
+#!/bin/sh
+# Diske kurulu sistem: yükseltmeden sonra iki açılış üst üste masaüstüne (ya da giriş ekranına) ulaşamazsa yükseltme geri alınır.
+# Sayacı yukselt.sh koyar, canos-saglam.service siler.
+S=/var/lib/canos/deneme; n=$(cat $S); G=${CANOS_GERI:-/usr/local/sbin/canos-geri-al}
+case $n in 0|1) echo $((n+1)) > $S; sync;; *) rm -f $S; sync; [ -x "$G" ] && exec "$G" --evet --acilis;; esac

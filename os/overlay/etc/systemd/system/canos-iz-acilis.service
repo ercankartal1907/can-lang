@@ -1,0 +1,10 @@
+[Unit]
+Description=CAN OS: açılış kaydı
+After=canos-kayit.service
+
+[Service]
+Type=oneshot
+ExecStart=-/usr/lib/canos/iz acilis
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle

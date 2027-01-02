@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python3 /opt/oyun-merkezi/oyun_merkezi.py

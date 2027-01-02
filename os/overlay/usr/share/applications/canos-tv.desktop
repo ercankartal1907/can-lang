@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CAN TV
+Comment=M3U/M3U8 listeleri ve yayın bağlantılarıyla televizyon
+Exec=can-tv %f
+X-CANOS-Sinif=can_tv.py
+Icon=video-television
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;
+MimeType=audio/x-mpegurl;application/x-mpegurl;application/vnd.apple.mpegurl;audio/mpegurl;

@@ -1,0 +1,28 @@
+#!/bin/sh
+# Oturum açılışı: 3.11 kısayollarını bir kez ekler (kullanıcının aynı tuşa verdiği iş varsa dokunmaz), sonra pano bekçisine dönüşür.
+I="$HOME/.config/can-os/kisayol-311"
+if [ ! -e "$I" ]; then
+  k() { xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$1" >/dev/null 2>&1 || xfconf-query -c xfce4-keyboard-shortcuts -p "/commands/custom/$1" -n -t string -s "$2"; }
+  k '<Super>v' canos-pano-liste && k '<Shift><Super>t' canos-yazi-al && mkdir -p "${I%/*}" && : > "$I"
+fi
+# Windows'takiyle aynı tuşlar (3.12.1), yine bir kez ve kullanıcının seçtiği tuşa dokunmadan
+I="$HOME/.config/can-os/kisayol-3121"
+if [ ! -e "$I" ]; then
+  k() { xfconf-query -c xfce4-keyboard-shortcuts -p "/$1" >/dev/null 2>&1 || xfconf-query -c xfce4-keyboard-shortcuts -p "/$1" -n -t string -s "$2"; }
+  k 'commands/custom/<Super>e' thunar; k 'commands/custom/<Super>r' 'xfce4-appfinder -c'; k 'commands/custom/<Super>l' 'sh -c "grep -q boot=casper /proc/cmdline || exec xflock4"'
+  k 'commands/custom/<Super>i' xfce4-settings-manager; k 'commands/custom/<Super>idotless' xfce4-settings-manager; k 'commands/custom/<Shift><Super>s' 'xfce4-screenshooter -r'
+  k 'commands/custom/<Primary><Shift>Escape' xfce4-taskmanager
+  # pencere yöneticisi her iş için tek tuş tanır: eski varsayılan tuş kaldırılır (kullanıcı başka işe verdiyse kalır)
+  e() { [ "$(xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/$1" 2>/dev/null)" = "$2" ] && xfconf-query -c xfce4-keyboard-shortcuts -p "/xfwm4/custom/$1" -r; }
+  e '<Primary><Alt>d' show_desktop_key; e '<Alt>F10' maximize_window_key; e '<Alt>F9' hide_window_key; e '<Super>KP_Left' tile_left_key; e '<Super>KP_Right' tile_right_key
+  k 'xfwm4/custom/<Super>d' show_desktop_key; k 'xfwm4/custom/<Super>Up' maximize_window_key; k 'xfwm4/custom/<Super>Down' hide_window_key
+  k 'xfwm4/custom/<Super>Left' tile_left_key; k 'xfwm4/custom/<Super>Right' tile_right_key && mkdir -p "${I%/*}" && : > "$I"
+  # Windows tuşu basılınca değil bırakılınca menüyü açsın; yoksa Win+D, Win+ok gibi birleşimler çalışmıyor
+  q="xfconf-query -c xfce4-keyboard-shortcuts -p"
+  [ "$($q /commands/custom/Super_L 2>/dev/null)" = xfce4-popup-whiskermenu ] && $q /commands/custom/Super_L -r
+  case "$($q '/commands/custom/<Primary>Escape' 2>/dev/null)" in ""|"xfdesktop --menu") $q '/commands/custom/<Primary>Escape' -n -t string -s xfce4-popup-whiskermenu;; esac
+fi
+canos-kisayol-11
+# yalnız başına Win = Ctrl+Esc = menü (yaklaşık 1 MB)
+xfconf-query -c xfce4-keyboard-shortcuts -p /commands/custom/Super_L >/dev/null 2>&1 || xcape -e 'Super_L=Control_L|Escape'
+exec canos-pano

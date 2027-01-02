@@ -1,0 +1,8 @@
+[Unit]
+Description=CAN OS: internet saati gelince bilgisayarın saatini düzelt
+
+[Path]
+PathExists=/run/systemd/timesync/synchronized
+
+[Install]
+WantedBy=paths.target

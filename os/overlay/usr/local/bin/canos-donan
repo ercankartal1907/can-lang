@@ -1,0 +1,9 @@
+#!/bin/sh
+# Ctrl+Alt+End: öndeki pencereyi zorla kapatır (donan oyun ya da program). Masaüstüne ve görev çubuğuna dokunmaz.
+P=$(xprop -root _NET_ACTIVE_WINDOW | grep -o '0x[0-9a-f]*' | head -1); [ -n "$P" ] && [ "$P" != 0x0 ] || exit 0
+case "$(xprop -id "$P" _NET_WM_WINDOW_TYPE)" in *_DESKTOP*|*_DOCK*) exit 0;; esac
+n=$(xprop -id "$P" _NET_WM_PID | grep -o '[0-9]*$'); a=
+[ -n "$n" ] && [ "$(stat -c %u "/proc/$n" 2>/dev/null)" = "$(id -u)" ] && a=$(cat "/proc/$n/comm")
+case "$a" in "") xkill -id "$P" >/dev/null 2>&1;; xfwm4|xfce4-panel|xfdesktop|xfce4-session) exit 0;;
+*) kill "$n"; i=0; while [ -d "/proc/$n" ] && [ $i -lt 20 ]; do sleep .1; i=$((i+1)); done; [ ! -d "/proc/$n" ] || kill -9 "$n";; esac
+notify-send -i process-stop "Pencere kapatıldı" "${a:-Yanıt vermeyen program} zorla kapatıldı."

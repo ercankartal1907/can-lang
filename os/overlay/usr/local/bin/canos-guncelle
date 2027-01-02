@@ -1,0 +1,34 @@
+#!/bin/bash
+# Sistemi güncelle: İndirilenler'de yeni bir CAN OS yükseltme dosyası varsa onu önerir, yoksa güvenlik ve program güncellemelerini kurar.
+. /etc/can-os/surum 2>/dev/null
+IND=$(xdg-user-dir DOWNLOAD 2>/dev/null); [ -d "$IND" ] || IND="$HOME"
+# USB'den açılan sistem: USB silinmeden güncellenir (/usr/lib/canos/surum)
+if grep -q boot=casper /proc/cmdline; then
+  F=$(ls -v "$IND"/CAN_OS_Guncelle_*.canos 2>/dev/null | tail -1); S=${F##*_Guncelle_}; S=${S%.canos}
+  if [ -n "$F" ] && [[ "$S" =~ ^[0-9.]+$ ]] && [ "$S" != "$CANOS_SURUM" ] && [ "$(printf '%s\n%s\n' "$S" "$CANOS_SURUM" | sort -V | tail -1)" = "$S" ] &&
+     zenity --question --no-markup --title="CAN OS Güncelleme" --width=420 --ok-label="Güncelle" --cancel-label="Şimdi değil" \
+       --text="İndirilenler klasöründe CAN OS $S bulundu.
+
+USB silinmez; dosyaların, Wi-Fi kayıtların ve ayarların kalır.
+Güncelleme bitene kadar USB'yi çıkarma. Yeni sürüm açılmazsa eskisi kendiliğinden geri gelir."; then
+    H=$(mktemp)
+    { sudo /usr/lib/canos/surum kur "$F" 2>"$H" || echo "$?" > "$H.hata"; } | sed -u 's/^\([0-9]\+\) \(.*\)/\1\n# \2 (%\1)/' |
+      zenity --progress --title="CAN OS $S" --text="Hazırlanıyor" --width=420 --auto-close --no-cancel
+    if [ -e "$H.hata" ]; then zenity --error --no-markup --width=420 --title="CAN OS Güncelleme" --text="$(sed 's/^HATA: //' "$H")"
+    else zenity --question --no-markup --width=420 --title="CAN OS Güncelleme" --ok-label="Yeniden başlat" --cancel-label="Sonra" --text="CAN OS $S hazır. Bilgisayar yeniden başlayınca açılır." && xfce4-session-logout --reboot; fi
+    rm -f "$H" "$H.hata"; exit 0
+  fi
+  F=
+else F=$(ls -v "$IND"/CAN_OS_Yukselt_*.run 2>/dev/null | tail -1); fi
+if [ -n "$F" ]; then
+  S=${F##*_Yukselt_}; S=${S%.run}
+  if [[ "$S" =~ ^[0-9.]+$ ]] && [ "$S" != "$CANOS_SURUM" ] && [ "$(printf '%s\n%s\n' "$S" "$CANOS_SURUM" | sort -V | tail -1)" = "$S" ] &&
+     zenity --question --no-markup --title="CAN OS Güncelleme" --width=420 --ok-label="Yükselt" --cancel-label="Şimdi değil" \
+       --text="İndirilenler klasöründe CAN OS $S yükseltmesi bulundu.
+
+Dosyaların silinmez, istersen geri alabilirsin.
+Kurmadan önce dosyanın imzasına bakılır."; then
+    exec xfce4-terminal --title="CAN OS $S yükseltmesi" -x bash -c 'sudo canos-yukselt "$1"; echo; echo "Kapatmak için Enter tuşuna bas."; read -r x' _ "$F"
+  fi
+fi
+exec xfce4-terminal --title="CAN OS Güncelleme" -x sh -c 'sudo apt-get update && sudo apt-get -y dist-upgrade && printf "\nGüncelleme bitti.\n" || printf "\nGüncelleme tamamlanamadı. İnterneti kontrol et.\n"; echo "Kapatmak için Enter tuşuna bas."; read x'

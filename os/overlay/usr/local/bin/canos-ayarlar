@@ -1,0 +1,461 @@
+#!/usr/bin/python3 -I
+"""CAN OS Ayarlar: bütün ayarlar tek pencerede. canos-ayarlar [sayfa]   (sistem, ag, bluetooth, gorunum, pencere, uygulama, oyun, hesap, saat, cihaz, guncelleme)
+Yalnız açıkken çalışır. Bilgisayarda olmayan donanımın sayfası ve satırı gösterilmez."""
+import glob, os, re, shutil, subprocess, sys, threading
+import gi
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+sys.path.insert(0, "/usr/lib/python3/dist-packages")
+import canos_ortak
+
+SYS = os.environ.get("CANOS_SYS", "/sys")
+CSS = b"""
+.ayarlar { background-image: none; background-color: #0e1326; }
+.ayarlar .yan { background-color: #0b0f1d; border-right: 1px solid #1d2444; }
+.ayarlar .yan list, .ayarlar .icerik list { background-color: transparent; }
+.ayarlar .yan row { border-radius: 8px; padding: 9px 12px; margin: 1px 10px; color: #dfe3f0; transition: background 120ms; }
+.ayarlar .yan row label, .ayarlar .yan row:selected label { color: #dfe3f0; background: none; }
+.ayarlar .yan row:hover { background-color: rgba(255,255,255,.06); }
+.ayarlar .yan row:selected { background-color: rgba(255,255,255,.10); box-shadow: inset 3px 0 0 #ff8c24; }
+.ayarlar .sayfa-ad { font-size: 25px; font-weight: 700; }
+.ayarlar .grup { font-weight: 600; font-size: 12px; color: #a9b1c9; margin-top: 10px; }
+.ayarlar .satir { background-color: #171d38; border: 1px solid #222a50; border-radius: 9px; padding: 12px 16px; }
+.ayarlar button.satir { background-image: none; box-shadow: none; }
+.ayarlar button.satir:hover { background-color: #1e2647; border-color: #38427a; }
+.ayarlar .ad { font-size: 14px; }
+.ayarlar .alt { font-size: 12px; color: #98a0b8; }
+.ayarlar .hap { background-color: #171d38; border: 1px solid #222a50; border-radius: 12px; padding: 16px; }
+"""
+
+
+def calis(*k, sure=6):
+    try:
+        r = subprocess.run(k, capture_output=True, text=True, timeout=sure, stdin=subprocess.DEVNULL)
+        return r.stdout.strip() if r.returncode == 0 else ""
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def ac(*k):
+    try:
+        subprocess.Popen(k, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    except OSError:
+        pass
+
+
+def arka(f, *a):
+    threading.Thread(target=f, args=a, daemon=True).start()
+
+
+def var(*k):
+    return all(shutil.which(x) for x in k)
+
+
+def xf(kanal, ad, deger=None, tur=None):
+    k = ("xfconf-query", "-c", kanal, "-p", ad)
+    return calis(*k) if deger is None else calis(*k, "-n", "-t", tur, "-s", str(deger))
+
+
+def oku(yol):
+    try:
+        with open(yol, encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return ""
+
+
+wifi_var = lambda: bool(glob.glob(f"{SYS}/class/net/*/wireless") + glob.glob(f"{SYS}/class/net/*/phy80211"))
+bt_var = lambda: bool(glob.glob(f"{SYS}/class/bluetooth/hci*"))
+pil_var = lambda: any(oku(d + "/type") == "Battery" and oku(d + "/scope") != "Device" for d in glob.glob(f"{SYS}/class/power_supply/*"))   # farenin pili sayılmaz
+CANLI = os.path.isdir("/run/casper") or "boot=casper" in oku("/proc/cmdline")
+
+
+# ---- satırlar ----
+class Sayfa:
+    def __init__(self, uyg, kimlik, ad, simge):
+        self.uyg, self.kimlik, self.ad, self.simge, self.satirlar = uyg, kimlik, ad, simge, []
+        self.kutu = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, margin=28, margin_end=32)
+        b = Gtk.Label(label=ad, xalign=0, margin_bottom=8); b.get_style_context().add_class("sayfa-ad")
+        self.kutu.pack_start(b, False, False, 0)
+
+    def grup(self, ad):
+        e = Gtk.Label(label=ad, xalign=0, margin_bottom=2); e.get_style_context().add_class("grup")
+        self.kutu.pack_start(e, False, False, 0)
+
+    def _satir(self, simge, ad, alt, sag, tikla=None, kap=None):
+        ic = Gtk.Box(spacing=16)
+        r = Gtk.Image.new_from_icon_name(simge, Gtk.IconSize.LARGE_TOOLBAR); r.set_pixel_size(20)
+        ic.pack_start(r, False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=1, valign=Gtk.Align.CENTER)
+        a = Gtk.Label(label=ad, xalign=0); a.get_style_context().add_class("ad")
+        y.pack_start(a, False, False, 0)
+        e = Gtk.Label(label=alt or "", xalign=0, no_show_all=not alt, wrap=True, max_width_chars=60); e.get_style_context().add_class("alt")
+        y.pack_start(e, False, False, 0)
+        ic.pack_start(y, True, True, 0)
+        if sag:
+            sag.set_valign(Gtk.Align.CENTER); ic.pack_end(sag, False, False, 0)
+        if tikla:
+            d = Gtk.Button(); d.add(ic); d.connect("clicked", lambda _b: tikla())
+            ic.pack_end(Gtk.Image.new_from_icon_name("go-next-symbolic", Gtk.IconSize.MENU), False, False, 0)
+        else:
+            d = Gtk.Box(); d.pack_start(ic, True, True, 0)
+        d.get_style_context().add_class("satir")
+        (kap or self.kutu).pack_start(d, False, False, 0)
+        self.satirlar.append((ad, alt or "", d, simge))
+        e.d = d
+        return e
+
+    def git(self, simge, ad, alt, *komut, gerek=None):
+        if var(gerek or komut[0]):
+            self._satir(simge, ad, alt, None, lambda: ac(*komut))
+
+    def anahtar(self, simge, ad, alt, oku_f, yaz_f):
+        s = Gtk.Switch(); s.kilit = True
+        e = self._satir(simge, ad, alt, s)
+
+        def degis(_s, _p):
+            if not s.kilit:
+                arka(yaz_f, s.get_active())
+
+        def goster(v):
+            s.kilit = True; s.set_active(bool(v)); s.kilit = False
+        s.connect("notify::active", degis)
+        self.uyg.oku(oku_f, goster)
+        return e
+
+    def secim(self, simge, ad, alt, secenekler, oku_f, yaz_f):
+        """secenekler: [(kimlik, yazı)]"""
+        c = Gtk.ComboBoxText(); c.kilit = True
+        for k, y in secenekler:
+            c.append(k, y)
+
+        def degis(_c):
+            if not c.kilit and c.get_active_id() is not None:
+                arka(yaz_f, c.get_active_id())
+
+        def goster(v):
+            c.kilit = True
+            if v and not c.set_active_id(v):
+                c.append(v, v if not v.isdigit() else f"{v} dakika"); c.set_active_id(v)
+            c.kilit = False
+        c.connect("changed", degis)
+        self.uyg.oku(oku_f, goster)
+        return self._satir(simge, ad, alt, c)
+
+    def dugmeler(self, simge, ad, alt, *cift):
+        k = Gtk.Box(spacing=6)
+        for y, f in cift:
+            b = Gtk.Button(label=y); b.connect("clicked", lambda _b, f=f: arka(f)); k.pack_start(b, False, False, 0)
+        return self._satir(simge, ad, alt, k)
+
+
+# ---- sayfalar ----
+def sistem(s):
+    ust = Gtk.Box(spacing=18); ust.get_style_context().add_class("hap")
+    r = Gtk.Image.new_from_icon_name("canos", Gtk.IconSize.DIALOG); r.set_pixel_size(64); ust.pack_start(r, False, False, 0)
+    b = Gtk.Label(xalign=0, wrap=True, selectable=False); b.set_ellipsize(Pango.EllipsizeMode.NONE); ust.pack_start(b, True, True, 0)
+    s.kutu.pack_start(ust, False, False, 0)
+
+    def bilgi():
+        ci = oku("/proc/cpuinfo"); m = re.search(r"model name\s*:\s*(.+)", ci)
+        islemci = re.sub(r"\((R|TM)\)|CPU|\d+-Core Processor|@.*", "", m[1]).strip() if m else "?"
+        ram = round(int(re.search(r"MemTotal:\s+(\d+)", oku("/proc/meminfo"))[1]) / 1048576)
+        kart = calis("sh", "-c", "lspci 2>/dev/null | grep -Ei 'vga|3d|display' | sed 's/.*: //'")
+        kart = " + ".join(re.sub(r".*\[([^\]]+)\].*", r"\1", k) if "[" in k else k.replace(" Corporation", "") for k in (re.sub(r" \(rev .*", "", x) for x in kart.splitlines()[:2]))
+        surum = re.search(r"CANOS_SURUM=(.*)", oku("/etc/can-os/surum"))
+        t = f"<b><big>{GLib.markup_escape_text(oku('/sys/class/dmi/id/product_name') or 'Bu bilgisayar')}</big></b>\nCAN OS {surum[1] if surum else ''}\n"
+        return t + GLib.markup_escape_text(f"{islemci}, {ram} GB RAM" + (f"\n{kart}" if kart else ""))
+    s.uyg.oku(bilgi, b.set_markup)
+    s.grup("Ekran")
+    s.git("video-display-symbolic", "Çözünürlük ve ekran düzeni", "Yenileme hızı, ikinci ekran", "xfce4-display-settings")
+    s.dugmeler("zoom-in-symbolic", "Yazı ve simge boyutu", "Çözünürlük aynı kalır, görüntü net olur", ("Küçült", lambda: calis("canos-ekran", "kucult", sure=20)),
+               ("Normal", lambda: calis("canos-ekran", "normal", sure=20)), ("Büyüt", lambda: calis("canos-ekran", "buyut", sure=20)))
+    s.dugmeler("view-refresh-symbolic", "En yüksek ekran hızı", "Ekranın destekliyorsa daha akıcı olur, önce sorar", ("Hızlandır", lambda: calis("canos-ekran", "hizlan", sure=60)))
+    hizli = hizli_yol()
+    if hizli:
+        s.anahtar("night-light-symbolic", "Gece ışığı", "Ekranı sıcak renge çevirir", lambda: xf("xfce4-panel", hizli + "/night-light") == "true",
+                  lambda v: xf("xfce4-panel", hizli + "/night-light", str(v).lower(), "bool"))
+    s.grup("Ses ve bildirim")
+    if var("pactl"):
+        s.secim("audio-speakers-symbolic", "Ses çıkışı", "Sesin geleceği yer", [], lambda: calis("pactl", "get-default-sink"), lambda v: calis("pactl", "set-default-sink", v))
+        cb = [w for w in s.satirlar[-1][2].get_children()[0].get_children() if isinstance(w, Gtk.ComboBoxText)][0]
+
+        def cikislar():
+            adlar, ad = [], None
+            for x in calis("env", "LC_ALL=C.UTF-8", "pactl", "list", "sinks").splitlines():
+                if x.startswith("\tName: "): ad = x[7:]
+                elif x.startswith("\tDescription: ") and ad: adlar.append((ad, x[14:]))
+            return adlar, calis("pactl", "get-default-sink")
+
+        def doldur(v):
+            cb.kilit = True; cb.remove_all()
+            for k, y in v[0]: cb.append(k, y if len(y) < 38 else y[:36] + "…")
+            cb.set_active_id(v[1]); cb.kilit = False
+        s.uyg.oku(cikislar, doldur)
+    s.anahtar("notifications-disabled-symbolic", "Rahatsız etme", "Bildirimler ekrana çıkmaz", lambda: xf("xfce4-notifyd", "/do-not-disturb") == "true",
+              lambda v: xf("xfce4-notifyd", "/do-not-disturb", str(v).lower(), "bool"))
+    s.git("preferences-system-notifications-symbolic", "Bildirim ayarları", "Yeri, süresi, uygulamalar", "xfce4-notifyd-config")
+    s.grup("Güç")
+    P, dak = "/xfce4-power-manager/", [("0", "Hiç"), ("5", "5 dakika"), ("10", "10 dakika"), ("15", "15 dakika"), ("30", "30 dakika"), ("60", "1 saat")]
+    for ek, ad in ((("ac", "Fişteyken ekranı kapat"), ("battery", "Pildeyken ekranı kapat")) if pil_var() else (("ac", "Ekranı kapat"),)):
+        s.secim("display-brightness-symbolic", ad, "Bilgisayara dokunulmayınca", dak, lambda ek=ek: xf("xfce4-power-manager", f"{P}dpms-on-{ek}-off") or {"ac": "15", "battery": "10"}[ek],
+                lambda v, ek=ek: xf("xfce4-power-manager", f"{P}dpms-on-{ek}-off", v, "uint"))
+    s.git("battery-good-symbolic" if pil_var() else "system-shutdown-symbolic", "Güç ayarları", "Uyku, güç düğmesi" + (", kapak ve pil" if pil_var() else ""), "xfce4-power-manager-settings")
+    s.grup("Hakkında")
+    s.git("computer-symbolic", "Bilgisayarı test et", "İnternet, ses, ekran kartı ve RAM tek sayfada", "canos-hakkinda")
+
+
+def hizli_yol():
+    m = re.search(r"^(/plugins/plugin-\d+)\s+canos-hizli$", calis("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-lv"), re.M)
+    return m[1] if m else None
+
+
+def ag(s):
+    if wifi_var():
+        s.anahtar("network-wireless-symbolic", "Wi-Fi", "Ağ seçmek için görev çubuğunun sağındaki ağ simgesine tıkla", lambda: calis("nmcli", "radio", "wifi") == "enabled",
+                  lambda v: calis("nmcli", "radio", "wifi", "on" if v else "off"))
+    e = s._satir("network-wired-symbolic", "Bağlantı", " ", None)
+
+    def bag():
+        l = [x.split(":") for x in calis("nmcli", "-t", "-f", "TYPE,STATE,CONNECTION", "device").splitlines()]
+        l = [f"{'Wi-Fi' if x[0] == 'wifi' else 'Kablolu ağ'}: {x[2]}" for x in l if x[0] in ("wifi", "ethernet") and x[1].startswith("connected")]
+        return ", ".join(l) or "İnternete bağlı değil"
+    s.uyg.oku(bag, e.set_text)
+    s.git("network-workgroup-symbolic", "Kayıtlı ağlar ve VPN", "Parola, sabit IP, DNS", "nm-connection-editor")
+    s.git("phone-symbolic", "Telefon bağlantısı", "Telefonla dosya ve yazı alıp ver", "canos-telefon")
+
+
+def bluetooth(s):
+    s.anahtar("bluetooth-active-symbolic", "Bluetooth", None, lambda: "Powered: yes" in calis("bluetoothctl", "show"),
+              lambda v: (v and calis("rfkill", "unblock", "bluetooth"), calis("bluetoothctl", "power", "on" if v else "off")))
+    s.git("list-add-symbolic", "Aygıt ekle", "Kulaklık, kumanda, telefon", "blueman-manager")
+
+
+def gorunum(s):
+    s.grup("Masaüstü görünümü")
+    kap = Gtk.Box(spacing=12, homogeneous=True); s.kutu.pack_start(kap, False, False, 0)
+    ilk = None
+    s.uyg.gor = {}
+    for k, ad, alt in (("yeni", "Yeni", "Ortalı görev çubuğu, tek panelde hızlı ayarlar"), ("klasik", "Klasik", "CAN OS 3.12'deki görev çubuğu ve menü")):
+        d = Gtk.RadioButton.new_from_widget(ilk)
+        ilk = ilk or d
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, margin_start=8)
+        a = Gtk.Label(label=ad, xalign=0); a.get_style_context().add_class("ad"); y.pack_start(a, False, False, 0)
+        e = Gtk.Label(label=alt, xalign=0, wrap=True, max_width_chars=30); e.get_style_context().add_class("alt"); y.pack_start(e, False, False, 0)
+        d.add(y); d.get_style_context().add_class("satir"); kap.pack_start(d, True, True, 0); s.uyg.gor[k] = d
+        s.satirlar.append((ad + " görünüm", alt, d, "preferences-desktop-theme"))
+    s.uyg.gor_kilit = True
+
+    def sec(d, k):
+        if d.get_active() and not s.uyg.gor_kilit:
+            arka(lambda: (calis("canos-gorunum", k, sure=30), GLib.idle_add(s.uyg.yenile, "gorunum")))
+    for k, d in s.uyg.gor.items():
+        d.connect("toggled", sec, k)
+
+    def goster(v):
+        s.uyg.gor_kilit = True; s.uyg.gor.get(v, ilk).set_active(True); s.uyg.gor_kilit = False
+    s.uyg.oku(lambda: calis("canos-gorunum", "durum"), goster)
+    s.grup("Kişiselleştirme")
+    s.git("preferences-desktop-wallpaper", "Arka plan", "Hazır resimler, saate göre değişen takım, kendi resmin", "canos-arkaplan")
+    A = re.search(r"^(/plugins/plugin-21)\s+separator$", calis("xfconf-query", "-c", "xfce4-panel", "-p", "/plugins", "-lv"), re.M)
+    if A:
+        s.secim("view-continuous-symbolic", "Görev çubuğu hizası", "Başlat düğmesi ve simgeler", [("true", "Ortada"), ("false", "Solda")],
+                lambda: xf("xfce4-panel", "/plugins/plugin-21/expand"), lambda v: xf("xfce4-panel", "/plugins/plugin-21/expand", v, "bool"))
+    s.secim("view-restore-symbolic", "Görev çubuğunu gizle", "Fare kenara gelince çıkar", [("0", "Hiç"), ("1", "Pencere üstüne gelince"), ("2", "Her zaman")],
+            lambda: xf("xfce4-panel", "/panels/panel-1/autohide-behavior") or "0", lambda v: xf("xfce4-panel", "/panels/panel-1/autohide-behavior", v, "uint"))
+    s.anahtar("weather-clear-night-symbolic", "Gölge ve saydamlık", "Kapatınca zayıf bilgisayar biraz hızlanır", lambda: xf("xfwm4", "/general/use_compositing") != "false",
+              lambda v: xf("xfwm4", "/general/use_compositing", str(v).lower(), "bool"))
+    s.anahtar("media-playback-start-symbolic", "Açılış animasyonları", "CAN pencerelerinin yumuşak belirmesi", canos_ortak.animasyon_acik, animasyon)
+    s.git("preferences-desktop-theme", "Tema, simge ve yazı tipi", "Gelişmiş görünüm ayarları", "xfce4-appearance-settings")
+    s.git("user-desktop", "Masaüstü simgeleri", None, "xfdesktop-settings")
+    s.git("preferences-desktop-keyboard-shortcuts-symbolic", "Düğmelerim", "Kendi düğmeni yap, birkaç işi tek tıkla yaptır", "canos-dugme")
+
+
+def animasyon(v):
+    import json
+    os.makedirs(canos_ortak.KULLANICI, exist_ok=True)
+    try:
+        a = canos_ortak.ayar("gorunum.json")
+    except SystemExit:
+        a = {}
+    a["animasyon"] = bool(v)
+    with open(os.path.join(canos_ortak.KULLANICI, "gorunum.json"), "w") as f:
+        json.dump(a, f)
+
+
+def pencere(s):
+    s.anahtar("view-dual-symbolic", "Kenara sürükleyince yerleştir", "Pencereyi yana ya da köşeye götürünce yarım ya da çeyrek ekran olur", lambda: xf("xfwm4", "/general/tile_on_move") != "false",
+              lambda v: xf("xfwm4", "/general/tile_on_move", str(v).lower(), "bool"))
+    s.git("view-grid-symbolic", "Pencere düzenleri", "Win+Z: etkin pencere için hazır yerleşim seç", "canos-yerlestir")
+    s.anahtar("object-flip-horizontal-symbolic", "Kenarlara yapış", "Taşırken pencere ekranın ve diğer pencerelerin kenarına oturur", lambda: xf("xfwm4", "/general/snap_to_border") != "false",
+              lambda v: [xf("xfwm4", f"/general/{k}", str(v).lower(), "bool") for k in ("snap_to_border", "snap_to_windows")])
+    s.secim("focus-windows-symbolic", "Sanal masaüstü sayısı", "Ctrl+Alt+ok tuşlarıyla geçilir", [(str(i), str(i)) for i in range(1, 5)], lambda: xf("xfwm4", "/general/workspace_count"),
+            lambda v: xf("xfwm4", "/general/workspace_count", v, "int"))
+    s.git("preferences-desktop-keyboard-shortcuts", "Klavye kısayolları", "Pencere tuşları", "xfwm4-settings")
+    s.git("applications-system-symbolic", "Gelişmiş pencere ayarları", None, "xfwm4-tweaks-settings")
+
+
+def uygulama(s):
+    s.git("canos-magaza", "Uygulama Mağazası", "Program kur ve kaldır", "canos-magaza")
+    s.git("preferences-desktop-default-applications", "Varsayılan uygulamalar", "Hangi dosyayı hangi program açsın", "xfce4-mime-settings")
+    s.git("media-playback-start-symbolic", "Açılışta çalışanlar", "Bilgisayar açılınca başlayan programlar", "xfce4-session-settings")
+
+
+def oyun(s):
+    I = os.path.join(GLib.get_user_cache_dir(), "canos-oyun-an")
+    if var("canos-oyun-an"):
+        s.anahtar("applications-games-symbolic", "Oyun modu", "Bildirimler susar, bellek oyuna kalır. Oyun açılınca kendiliğinden de açılır", lambda: os.path.exists(I),
+                  lambda v: calis("canos-oyun-an", "basla" if v else "bitir", sure=15))
+    s.git("applications-games", "Oyun Merkezi", "Oyunlar, kare sınırı, FSR, çözünürlük", "oyun-merkezi")
+    s.git("nvidia-settings", "NVIDIA ayarları", None, "nvidia-settings")
+    s.git("input-gaming-symbolic", "Oyun kumandası", "Bluetooth ile kumanda ekle", "blueman-manager") if bt_var() else None
+
+
+def hesap(s):
+    s._satir("avatar-default-symbolic", GLib.get_real_name() if GLib.get_real_name() not in ("", "Unknown") else GLib.get_user_name(), "Kullanıcı adı: " + GLib.get_user_name(), None)
+    if not CANLI:
+        s.git("dialog-password-symbolic", "Parolanı değiştir", "Terminalde sorar, yazarken harf görünmez", "xfce4-terminal", "--title=Parola değiştir", "-x", "sh", "-c",
+              "passwd; echo; echo Kapatmak için Enter tuşuna bas.; read x")
+    s.git("system-lock-screen-symbolic", "Ekranı kilitle", "Win+L", "xflock4")
+
+
+def saat(s):
+    e = s._satir("preferences-system-time-symbolic", "Saat", " ", None)
+    s.uyg.oku(lambda: calis("date", "+%H:%M, %d %B %Y %A"), e.set_text)
+    s.anahtar("emblem-synchronizing-symbolic", "Saati internetten al", None, lambda: calis("timedatectl", "show", "-p", "NTP", "--value") == "yes",
+              lambda v: calis("timedatectl", "set-ntp", "true" if v else "false", sure=60))
+    s.secim("mark-location-symbolic", "Saat dilimi", None, [(z, z.replace("_", " ")) for z in calis("timedatectl", "list-timezones").split()],
+            lambda: calis("timedatectl", "show", "-p", "Timezone", "--value"), lambda v: calis("timedatectl", "set-timezone", v, sure=60))
+    s.git("input-keyboard-symbolic", "Klavye dili", "Türkçe Q, F ve diğerleri", "xfce4-keyboard-settings")
+
+
+def cihaz(s):
+    s.git("input-mouse-symbolic", "Fare ve dokunmatik yüzey", "Hız, kaydırma yönü, dokunarak tıklama", "xfce4-mouse-settings")
+    s.git("input-keyboard-symbolic", "Klavye ve kısayollar", "Kendi kısayolunu ekle", "xfce4-keyboard-settings")
+    s.git("printer-symbolic", "Yazıcılar", None, "system-config-printer")
+    s.git("drive-removable-media-symbolic", "Takılan diskler ve USB", "Takınca ne olsun", "thunar-volman-settings")
+    s.git("drive-harddisk-symbolic", "Diskler", "Boyut, biçimlendirme, sağlık", "gnome-disks")
+
+
+def guncelleme(s):
+    m = re.search(r"CANOS_SURUM=(.*)", oku("/etc/can-os/surum"))
+    s._satir("canos", "CAN OS " + (m[1] if m else ""), "Güvenlik güncellemeleri kendiliğinden kurulur", None)
+    s.git("help-about-symbolic", "Ne değişti?", "Bu sürümle gelen yenilikler", "canos-yenilik")
+    s.git("system-software-update", "Sistemi güncelle", "İndirilenler'deki yeni sürümü ve program güncellemelerini kurar", "canos-guncelle")
+    if os.path.isdir("/run/canos/kayit/surum"):
+        s.git("edit-undo-symbolic", "Önceki sürüme dön", "Dosyaların kalır, sonraki açılışta eski sürüm gelir", "canos-onceki")
+    s.git("folder-download-symbolic", "Yedekleme", "Belgelerini ve resimlerini USB'ye kopyala, geri yükle", "canos-yedek")
+
+
+SAYFALAR = [("sistem", "Sistem", "video-display-symbolic", sistem, None), ("ag", "Ağ ve internet", "network-wireless-symbolic", ag, None),
+            ("bluetooth", "Bluetooth", "bluetooth-active-symbolic", bluetooth, bt_var), ("gorunum", "Kişiselleştirme", "preferences-desktop-wallpaper-symbolic", gorunum, None),
+            ("pencere", "Pencereler", "view-dual-symbolic", pencere, None), ("uygulama", "Uygulamalar", "view-app-grid-symbolic", uygulama, None),
+            ("oyun", "Oyun", "applications-games-symbolic", oyun, None), ("cihaz", "Cihazlar", "input-mouse-symbolic", cihaz, None),
+            ("hesap", "Hesap", "avatar-default-symbolic", hesap, None), ("saat", "Saat ve dil", "preferences-system-time-symbolic", saat, None),
+            ("guncelleme", "Güncelleme ve yedek", "emblem-synchronizing-symbolic", guncelleme, None)]
+
+
+class Ayarlar(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="org.canos.Ayarlar", flags=Gio.ApplicationFlags.HANDLES_COMMAND_LINE)
+        self.p = None
+
+    def do_command_line(self, k):
+        a = k.get_arguments()[1:]
+        if not self.p:
+            self.kur()
+        if a:
+            self.sec(a[0])
+        self.p.present()
+        return 0
+
+    def oku(self, f, goster):
+        """f arka planda okunur, sonuç arayüze verilir: pencere beklemeden açılır."""
+        arka(lambda: GLib.idle_add(lambda v=f(): (goster(v), False)[1]))
+
+    def kur(self):
+        ek = Gdk.Display.get_default().get_primary_monitor() or Gdk.Display.get_default().get_monitor(0)
+        wa = ek.get_workarea()
+        self.p = p = Gtk.ApplicationWindow(application=self, title="Ayarlar", icon_name="canos", default_width=min(1010, wa.width - 40), default_height=min(700, wa.height - 60),
+                                           window_position=Gtk.WindowPosition.CENTER)
+        canos_ortak.tema_uygula(p); p.get_style_context().add_class("ayarlar")
+        c = Gtk.CssProvider(); c.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(Gdk.Screen.get_default(), c, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        ana = Gtk.Box(); p.add(ana)
+        yan = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, width_request=250); yan.get_style_context().add_class("yan")
+        self.ara = Gtk.SearchEntry(placeholder_text="Ayar bul", margin=12, margin_bottom=2)
+        self.ara.connect("search-changed", self.aranan)
+        yan.pack_start(self.ara, False, False, 0)
+        self.liste = Gtk.ListBox(selection_mode=Gtk.SelectionMode.BROWSE)
+        k = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER); k.add(self.liste); yan.pack_start(k, True, True, 0)
+        ana.pack_start(yan, False, False, 0)
+        self.yigin = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120 if canos_ortak.animasyon_acik() else 0)
+        self.yigin.get_style_context().add_class("icerik"); ana.pack_start(self.yigin, True, True, 0)
+        self.acik, self.satir = {}, {}
+        for kimlik, ad, simge, f, kosul in SAYFALAR:
+            if kosul and not kosul():
+                continue
+            r = Gtk.ListBoxRow(); r.kimlik = kimlik
+            b = Gtk.Box(spacing=14); i = Gtk.Image.new_from_icon_name(simge, Gtk.IconSize.MENU); i.set_pixel_size(18)
+            b.pack_start(i, False, False, 0); b.pack_start(Gtk.Label(label=ad, xalign=0), True, True, 0)
+            r.add(b); self.liste.add(r); self.satir[kimlik] = r
+        self.liste.connect("row-selected", lambda _l, r: r and self.goster(r.kimlik))
+        self.bul = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5, margin=28); self._sar("ara", self.bul)
+        p.connect("key-press-event", lambda _w, e: e.keyval == Gdk.KEY_f and e.state & Gdk.ModifierType.CONTROL_MASK and (self.ara.grab_focus(), True)[1])
+        p.show_all()
+        self.sec("sistem"); self.satir["sistem"].grab_focus()
+
+    def _sar(self, ad, kutu):
+        k = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER); k.add(kutu); k.show_all(); self.yigin.add_named(k, ad)
+        return k
+
+    def hazirla(self, kimlik):
+        if kimlik not in self.acik:                    # sayfa ilk bakışta kurulur
+            _, ad, simge, f, _ = next(x for x in SAYFALAR if x[0] == kimlik)
+            s = Sayfa(self, kimlik, ad, simge); f(s); s.kap = self._sar(kimlik, s.kutu); self.acik[kimlik] = s
+        return self.acik[kimlik]
+
+    def goster(self, kimlik):
+        self.hazirla(kimlik); self.yigin.set_visible_child_name(kimlik)
+
+    def sec(self, kimlik):
+        if kimlik in self.satir:
+            self.liste.select_row(self.satir[kimlik]); self.goster(kimlik)
+
+    def yenile(self, kimlik):
+        s = self.acik.pop(kimlik, None)
+        if s:
+            s.kap.destroy()
+        self.sec(kimlik)
+        return False
+
+    def aranan(self, e):
+        cevir = str.maketrans("ıİşŞçÇğĞöÖüÜ", "iissccggoouu")
+        duz = lambda t: t.translate(cevir).lower()
+        t = duz(e.get_text().strip())
+        if not t:
+            r = self.liste.get_selected_row()
+            return self.goster(r.kimlik if r else "sistem")
+        for c in self.bul.get_children():
+            c.destroy()
+        n = 0
+        for kimlik in self.satir:
+            s = self.hazirla(kimlik)
+            for ad, alt, d, simge in s.satirlar:
+                if all(x in duz(f"{ad} {alt} {s.ad}") for x in t.split()):
+                    b = Gtk.Button(); b.get_style_context().add_class("satir")
+                    k = Gtk.Box(spacing=16); i = Gtk.Image.new_from_icon_name(simge, Gtk.IconSize.LARGE_TOOLBAR); i.set_pixel_size(20); k.pack_start(i, False, False, 0)
+                    y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+                    y.pack_start(Gtk.Label(label=ad, xalign=0), False, False, 0)
+                    l = Gtk.Label(label=s.ad, xalign=0); l.get_style_context().add_class("alt"); y.pack_start(l, False, False, 0)
+                    k.pack_start(y, True, True, 0); b.add(k)
+                    b.connect("clicked", lambda _b, kk=kimlik, w=d: (self.ara.set_text(""), self.sec(kk), w.child_focus(Gtk.DirectionType.TAB_FORWARD)))
+                    self.bul.pack_start(b, False, False, 0); n += 1
+        if not n:
+            self.bul.pack_start(Gtk.Label(label="Sonuç yok", xalign=0), False, False, 0)
+        self.bul.show_all(); self.yigin.set_visible_child_name("ara")
+
+
+GLib.set_prgname("canos-ayarlar")
+sys.exit(Ayarlar().run(sys.argv))

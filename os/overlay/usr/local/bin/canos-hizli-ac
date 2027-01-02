@@ -1,0 +1,4 @@
+#!/bin/sh
+# Win+A: Hızlı Ayarlar (klasik görünümde ses ve ağ ayrı simgelerdedir, bu yüzden Ayarlar açılır)
+[ "$(canos-gorunum durum)" = yeni ] && exec gdbus call --session --dest org.xfce.Panel --object-path /org/xfce/Panel --method org.xfce.Panel.PluginEvent canos-hizli popup '<false>' >/dev/null 2>&1
+exec canos-ayarlar

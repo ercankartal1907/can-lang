@@ -1,0 +1,7 @@
+# Yalnız "Hız ve Görüntü"de işlemci hızlandırma açıldıysa bağlanır; ayarı yazar ve biter.
+[Unit]
+Description=CAN OS: secilen islemci ayari
+ConditionPathExists=/var/lib/canos/hiz/islemci.json
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/canos/hiz-kapi acilis

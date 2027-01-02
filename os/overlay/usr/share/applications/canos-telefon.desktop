@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Telefon Bağlantısı
+Comment=Telefonla dosya ve yazı alıp ver (yalnız ev ağında)
+Exec=canos-telefon
+Icon=phone
+Terminal=false
+Categories=Network;Utility;
+Keywords=telefon;foto aktar;qr;karekod;phone;

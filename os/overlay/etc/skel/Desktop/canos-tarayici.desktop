@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CAN Tarayıcı
+Exec=canos-tarayici %U
+Icon=internet-web-browser
+Terminal=false
+Categories=Network;
+Comment=İnternette gez (Firefox ile çalışır, Mozilla'yla resmî bağı yoktur)

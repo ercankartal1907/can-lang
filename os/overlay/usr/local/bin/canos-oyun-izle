@@ -1,0 +1,11 @@
+#!/bin/sh
+# Steam açıkken çalışan oyunu bulur ve oyun güç modunu (gamemode) açar. Oyun kapanınca gamemode kendisi bırakır.
+exec 9>"${XDG_RUNTIME_DIR:-/tmp}/canos-oyun-izle.kilit"; flock -n 9 || exit 0
+command -v gamemoded >/dev/null || exit 0
+sleep 20; GORULEN=" "
+while pgrep -u "$(id -u)" -x steam >/dev/null; do
+  for p in $(pgrep -u "$(id -u)" -f 'SteamLaunch AppId='); do
+    case "$GORULEN" in *" $p "*) ;; *) gamemoded -r"$p" >/dev/null 2>&1; GORULEN="$GORULEN$p ";; esac
+  done
+  sleep 5
+done

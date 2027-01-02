@@ -1,0 +1,32 @@
+---
+componentName:  canos
+welcomeStyleCalamares:   true
+welcomeExpandingLogo:   true
+windowExpanding:    normal
+windowSize: 900px,560px
+windowPlacement: center
+sidebar: widget
+navigation: widget
+strings:
+    productName:         "CAN OS"
+    shortProductName:    "CAN OS"
+    version:             "3.20.0"
+    shortVersion:        "3.20.0"
+    versionedName:       "CAN OS 3.20.0"
+    shortVersionedName:  "CAN OS 3.20.0"
+    bootloaderEntryName: "CAN OS"
+    productUrl:          "https://claude.ai"
+    supportUrl:          "https://claude.ai"
+    knownIssuesUrl:      "https://claude.ai"
+    releaseNotesUrl:     "https://claude.ai"
+images:
+    productLogo:         "logo.png"
+    productIcon:         "icon.png"
+    productWelcome:      "welcome.png"
+style:
+   SidebarBackground:        "#0b1226"
+   SidebarText:              "#FFFFFF"
+   SidebarTextCurrent:       "#0b1226"
+   SidebarBackgroundCurrent: "#ff8c24"
+slideshow:               "show.qml"
+slideshowAPI: 2

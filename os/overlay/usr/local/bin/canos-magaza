@@ -1,0 +1,137 @@
+#!/usr/bin/python3
+"""Uygulama Mağazası: seçilmiş uygulamaları Ubuntu deposundan tek düğmeyle kurar. Pencere kapanınca hiçbir şey çalışmaz.
+Liste: /etc/can-os/magaza.json. Kurma işini parola sorarak /usr/lib/canos/magaza-kur yapar."""
+import os, shutil, subprocess, threading
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gio, GLib, Gtk, Pango
+import canos_ortak
+
+KUR = "/usr/lib/canos/magaza-kur"
+
+
+def kurulular():
+    r = subprocess.run(["dpkg-query", "-W", "-f", "${Package} ${db:Status-Status}\n${Package}:${Architecture} ${db:Status-Status}\n"], capture_output=True, text=True).stdout
+    return {s.split()[0] for s in r.splitlines() if s.endswith(" installed")}
+
+
+def masaustu(paket):
+    """Uygulamanın menü dosyası; "Aç" düğmesi bunu başlatır. Bazı uygulamaların dosyası -data/-common paketindedir."""
+    try:
+        with open(f"/var/lib/canos-magaza/{paket}") as f: adaylar = [paket] + [p for p in f.read().split() if p.startswith(paket.split("-")[0])]
+    except OSError: adaylar = [paket]
+    for p in adaylar:
+        r = subprocess.run(["dpkg", "-L", p], capture_output=True, text=True).stdout
+        for s in r.splitlines():
+            if s.startswith("/usr/share/applications/") and s.endswith(".desktop"):
+                try: d = Gio.DesktopAppInfo.new_from_filename(s)
+                except TypeError: continue
+                if d and not d.get_nodisplay(): return d
+    return None
+
+
+def boy(mb): return f"{mb / 1000:.1f} GB".replace(".", ",") if mb >= 1000 else f"{mb} MB"
+
+
+def etiket(t, *sinif, **k):
+    e = Gtk.Label(label=t, xalign=0, ellipsize=Pango.EllipsizeMode.END, **k)
+    for s in sinif: e.get_style_context().add_class(s)
+    return e
+
+
+class Magaza(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Uygulama Mağazası", icon_name="canos-magaza", default_width=720, default_height=620)
+        self.set_position(Gtk.WindowPosition.CENTER); canos_ortak.tema_uygula(self); self.connect("delete-event", self.kapat)
+        self.liste = canos_ortak.ayar("magaza.json")["uygulamalar"]; self.kurulu = kurulular(); self.mesgul = None; self.satirlar = {}
+        dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=18); self.add(dis)
+        dis.pack_start(etiket("Uygulama Mağazası", "baslik"), False, False, 0)
+        canli = os.path.exists("/run/casper") or os.path.isdir("/cdrom/casper")
+        n = etiket("USB'den çalışıyorsun: kurduğun uygulama bellekte yer tutar ve bilgisayar kapanınca silinir." if canli else "Uygulamalar Ubuntu deposundan gelir ve güncellemeleri kendiliğinden alır.", "soluk")
+        n.set_line_wrap(True); n.set_ellipsize(Pango.EllipsizeMode.NONE); dis.pack_start(n, False, False, 0)
+        self.ara = Gtk.SearchEntry(placeholder_text="Ara: video, çizim, oyun…"); self.ara.connect("search-changed", lambda _e: self.lb.invalidate_filter()); dis.pack_start(self.ara, False, False, 0)
+        self.lb = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE); self.lb.set_filter_func(self.suz); self.lb.set_header_func(self.bolum)
+        k = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True); k.add(self.lb); dis.pack_start(k, True, True, 0)
+        self.cubuk = Gtk.ProgressBar(show_text=True, no_show_all=True); dis.pack_start(self.cubuk, False, False, 0)
+        for u in self.liste: self.lb.add(self.satir(u))
+
+    def satir(self, u):
+        r = Gtk.ListBoxRow(activatable=False); r.u = u; h = Gtk.Box(spacing=12, margin=8); r.add(h)
+        h.pack_start(Gtk.Image(icon_name=u["simge"], pixel_size=40) if Gtk.IconTheme.get_default().has_icon(u["simge"]) else Gtk.Image(icon_name="application-x-executable", pixel_size=40), False, False, 0)
+        y = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, valign=Gtk.Align.CENTER); h.pack_start(y, True, True, 0)
+        y.pack_start(etiket(u["ad"], "deger"), False, False, 0); y.pack_start(etiket(f"{u['aciklama']} · yaklaşık {boy(u['mb'])}", "soluk"), False, False, 0)
+        r.d = Gtk.Box(spacing=6, valign=Gtk.Align.CENTER); h.pack_end(r.d, False, False, 0); self.satirlar[u["paket"]] = r; self.dugmeler(r); return r
+
+    def dugmeler(self, r):
+        for c in r.d.get_children(): c.destroy()
+        var = r.u["paket"] in self.kurulu
+        for ad, sinif, f in ((("Aç", "ana", self.ac), ("Kaldır", "ayar", self.kaldir)) if var else (("Kur", "ana", self.kur),)):
+            b = Gtk.Button(label=ad, sensitive=not self.mesgul or ad == "Aç"); b.get_style_context().add_class(sinif); b.connect("clicked", lambda _b, f=f: f(r.u)); r.d.pack_start(b, False, False, 0)
+        r.d.show_all()
+
+    def suz(self, r):
+        a = self.ara.get_text().strip().replace("I", "ı").replace("İ", "i").lower()
+        return all(k in " ".join(str(v) for v in r.u.values()).replace("I", "ı").replace("İ", "i").lower() or k in r.u["ad"].lower() for k in a.split())
+
+    def bolum(self, r, once):
+        yeni = r.u["bolum"] if not once or once.u["bolum"] != r.u["bolum"] else None
+        r.set_header(etiket(yeni, "altbaslik", margin_top=14, margin_start=8, visible=True) if yeni else None)
+
+    def sor(self, baslik, m, tamam):
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.QUESTION, text=baslik, secondary_text=m)
+        d.add_button("Vazgeç", 0); d.add_button(tamam, 1); c = d.run(); d.destroy(); return c == 1
+
+    def hata(self, m):
+        d = Gtk.MessageDialog(transient_for=self, modal=True, message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.CLOSE, text=m); d.run(); d.destroy()
+
+    def ac(self, u):
+        d = masaustu(u["paket"])
+        if d: d.launch([], None)
+        else: self.hata(f"{u['ad']} menüden açılabilir.")
+
+    def kur(self, u):
+        bos = shutil.disk_usage("/").free // 10**6
+        if bos < u["mb"] * 1.6 + 500: return self.hata(f"Yeterli yer yok. {u['ad']} için yaklaşık {boy(int(u['mb'] * 1.6 + 500))} boş yer gerekir, {boy(bos)} var.")
+        self.baslat("kur", u)
+
+    def kaldir(self, u):
+        if self.sor(f"{u['ad']} kaldırılsın mı?", "Bu uygulamayla yaptığın dosyalar silinmez.", "Kaldır"): self.baslat("kaldir", u)
+
+    def baslat(self, is_, u):
+        self.mesgul = u["paket"]; self.durum(f"{u['ad']}: başlıyor", 0)
+        for r in self.satirlar.values(): self.dugmeler(r)
+        threading.Thread(target=self.calis, args=(is_, u), daemon=True).start()
+
+    def durum(self, t, o=None):
+        self.cubuk.show(); self.cubuk.set_text(t)
+        if o is not None: self.cubuk.set_fraction(min(1, max(0, o)))
+
+    def calis(self, is_, u):
+        son = ""
+        try:
+            p = subprocess.Popen(["pkexec", KUR, is_, u["paket"]], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+            for s in p.stdout:
+                s = s.strip(); b = s.split(":")
+                if b[0] in ("dlstatus", "pmstatus") and len(b) > 2:
+                    try: o = float(b[2]) / 100
+                    except ValueError: continue
+                    GLib.idle_add(self.durum, f"{u['ad']}: " + ("indiriliyor" if b[0] == "dlstatus" else "kuruluyor" if is_ == "kur" else "kaldırılıyor"), o / 2 if b[0] == "dlstatus" else (.5 + o / 2 if is_ == "kur" else o))
+                elif s.startswith("durum: "): GLib.idle_add(self.durum, s[7:])
+                elif s: son = s
+            p.wait()
+            if p.returncode in (126, 127) and not son: son = "vazgec"
+        except OSError as e: son = f"hata: {e}"
+        GLib.idle_add(self.bitti, u, son)
+
+    def bitti(self, u, son):
+        self.mesgul = None; self.kurulu = kurulular(); self.cubuk.hide()
+        for r in self.satirlar.values(): self.dugmeler(r)
+        if son not in ("bitti", "vazgec"): self.hata(f"{u['ad']}: " + (son[6:] if son.startswith("hata: ") else "işlem yarıda kaldı."))
+
+    def kapat(self, *_):
+        if self.mesgul: self.hata("Kurulum sürüyor, bitince kapatabilirsin."); return True
+        Gtk.main_quit()
+
+
+if __name__ == "__main__":
+    Magaza().show_all(); Gtk.main()

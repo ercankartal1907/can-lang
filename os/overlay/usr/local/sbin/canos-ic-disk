@@ -1,0 +1,29 @@
+#!/bin/sh
+# canos-ic-disk durum | yaz | koru
+# Canlı oturumda bilgisayarın kendi disklerini yazmaya açar ya da yeniden korur (bkz. /etc/udev/rules.d/63-canos-ic-disk.rules).
+# "yaz" o açılış boyunca geçerlidir; bir sonraki USB açılışında diskler yine korunur.
+A=/run/canos/ic-disk-acik
+icler() { # kuralla aynı seçim: USB'ye bağlı olmayan diskler ve bölümleri, SD kart değil
+  for b in /sys/class/block/*; do
+    n=${b##*/}
+    case $n in sd*|nvme*|vd*|hd*|xvd*|mmcblk*) ;; *) continue;; esac
+    case $n in mmcblk*boot*|mmcblk*rpmb) continue;; esac
+    case "$(readlink -f "$b")" in */usb*) continue;; esac
+    case $n in mmcblk*) d=$(readlink -f "$b"); [ -f "$b/partition" ] && d=${d%/*}; [ "$(cat "$d/device/type" 2>/dev/null)" = SD ] && continue;; esac
+    echo "$n"
+  done
+}
+case ${1:-durum} in
+durum)
+  grep -qw boot=casper /proc/cmdline || { echo "Kurulu sistem: iç diskler korunmuyor."; exit 0; }
+  for n in $(icler); do [ -f /sys/class/block/$n/partition ] && continue; printf '%s\t%s\n' "$n" "$([ "$(blockdev --getro /dev/$n)" = 1 ] && echo korunuyor || echo yazılabilir)"; done ;;
+yaz|koru)
+  [ "$(id -u)" = 0 ] || exec sudo "$0" "$@"
+  mkdir -p /run/canos
+  if [ "$1" = yaz ]; then : > $A; o=--setrw; else rm -f $A; o=--setro; fi
+  # önce diskin kendisi, sonra bölümleri: bölümün ro bayrağı diskinkinden ayrı tutulur
+  for n in $(icler); do [ -f /sys/class/block/$n/partition ] || blockdev $o /dev/$n; done
+  for n in $(icler); do [ -f /sys/class/block/$n/partition ] && blockdev $o /dev/$n; done
+  [ "$1" = yaz ] && echo "İç diskler bu açılış boyunca yazılabilir." || echo "İç diskler yeniden korunuyor." ;;
+*) echo "canos-ic-disk durum | yaz | koru" >&2; exit 2 ;;
+esac

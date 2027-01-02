@@ -1,0 +1,2 @@
+#!/bin/sh
+exec env PYTHONPATH=/opt/can python3 -c "from can.studio import main; main()" "$@"

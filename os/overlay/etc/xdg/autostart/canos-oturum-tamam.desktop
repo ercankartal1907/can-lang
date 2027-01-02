@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS masaüstü denetimi
+Exec=/usr/local/bin/canos-oturum-tamam
+OnlyShowIn=XFCE;
+NoDisplay=true

@@ -1,0 +1,10 @@
+[Unit]
+Description=CAN OS: tarayıcıyı önden oku (yalnız USB'den açılışta)
+ConditionPathExists=/cdrom/casper/onoku
+ConditionKernelCommandLine=!toram
+
+[Service]
+Type=simple
+ExecStart=/usr/lib/canos/onoku
+Nice=19
+IOSchedulingClass=idle

@@ -1,0 +1,121 @@
+{
+  "policies": {
+    "RequestedLocales": [
+      "tr"
+    ],
+    "DisableTelemetry": true,
+    "DisableFirefoxStudies": true,
+    "DisablePocket": true,
+    "DontCheckDefaultBrowser": true,
+    "NoDefaultBookmarks": true,
+    "OverrideFirstRunPage": "",
+    "OverridePostUpdatePage": "",
+    "FirefoxHome": {
+      "SponsoredTopSites": false,
+      "SponsoredPocket": false,
+      "SponsoredStories": false,
+      "Pocket": false,
+      "Stories": false,
+      "Snippets": false
+    },
+    "UserMessaging": {
+      "WhatsNew": false,
+      "ExtensionRecommendations": false,
+      "FeatureRecommendations": false,
+      "SkipOnboarding": true,
+      "MoreFromMozilla": false,
+      "FirefoxLabs": false
+    },
+    "Preferences": {
+      "dom.ipc.processCount": {
+        "Value": 2,
+        "Status": "default"
+      },
+      "dom.ipc.processPrelaunch.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "browser.tabs.unloadOnLowMemory": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.sessionhistory.max_total_viewers": {
+        "Value": 2,
+        "Status": "default"
+      },
+      "browser.ml.chat.enabled": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.ml.chat.page": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.ml.chat.sidebar": {
+        "Value": true,
+        "Status": "default"
+      },
+      "browser.ml.chat.hideLocalhost": {
+        "Value": false,
+        "Status": "default"
+      },
+      "browser.ml.chat.provider": {
+        "Value": "http://localhost:8099",
+        "Status": "default"
+      },
+      "browser.ml.chat.maxLength": {
+        "Value": 24000,
+        "Status": "default"
+      },
+      "browser.ml.chat.prompt.prefix": {
+        "Value": "%selection|6000%",
+        "Status": "default"
+      },
+      "browser.ml.chat.prompts.0": {
+        "Value": "{\"label\": \"Sayfayı özetle\", \"value\": \"[ozetle] %pageUrl%\", \"targeting\": \"contentType == 'page'\"}",
+        "Status": "default"
+      },
+      "browser.ml.chat.prompts.1": {
+        "Value": "{\"label\": \"Sayfayı Türkçeye çevir\", \"value\": \"[cevir] %pageUrl%\", \"targeting\": \"contentType == 'page'\"}",
+        "Status": "default"
+      },
+      "browser.ml.chat.prompts.3": {
+        "Value": "{\"label\": \"Türkçeye çevir\", \"value\": \"[cevir]\", \"targeting\": \"contentType != 'page'\"}",
+        "Status": "default"
+      },
+      "browser.ml.chat.prompts.4": {
+        "Value": "{\"label\": \"Açıkla\", \"value\": \"[acikla]\", \"targeting\": \"contentType != 'page'\"}",
+        "Status": "default"
+      },
+      "browser.ml.chat.prompts.5": {
+        "Value": "{\"label\": \"Özetle\", \"value\": \"[ozetle]\", \"targeting\": \"contentType != 'page'\"}",
+        "Status": "default"
+      },
+      "browser.smartwindow.enabled": {
+        "Value": false,
+        "Status": "default"
+      },
+      "browser.ml.linkPreview.enabled": {
+        "Value": false,
+        "Status": "default"
+      }
+    },
+    "Homepage": {
+      "URL": "file:///usr/share/canos/baslangic/index.html",
+      "StartPage": "homepage",
+      "Locked": false
+    },
+    "EnableTrackingProtection": {
+      "Value": true,
+      "Locked": false,
+      "Category": "strict"
+    },
+    "ExtensionSettings": {
+      "uBlock0@raymondhill.net": {
+        "installation_mode": "normal_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/uBlock0@raymondhill.net/latest.xpi",
+        "private_browsing": true
+      }
+    }
+  }
+}

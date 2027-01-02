@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yedekleme
+Comment=Dosyalarını USB belleğe kopyala, geri yükle
+Exec=canos-yedek
+Icon=drive-removable-media
+Terminal=false
+Categories=System;
+Keywords=yedek;yedekle;geri yukle;usb;backup;

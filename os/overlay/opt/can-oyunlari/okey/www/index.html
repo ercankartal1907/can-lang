@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<title>Okey</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Segoe UI', sans-serif; color: #fff; background: #1d6b35; }
+  #status { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 15px; white-space: nowrap; }
+  .player { position: absolute; text-align: center; width: 140px; transform: translateX(-50%); }
+  .player .box { background: rgba(0,0,0,0.35); border-radius: 10px; padding: 8px 6px; border: 2px solid transparent; }
+  .player.active .box { border-color: #ffd54a; }
+  .player .name { font-weight: bold; }
+  .player .cnt { font-size: 12px; opacity: 0.8; }
+  #center { position: absolute; top: 42%; left: 50%; transform: translate(-50%, -50%); display: flex; gap: 30px; align-items: center; }
+  .pile { text-align: center; font-size: 12px; opacity: 0.9; }
+  .tile { width: 50px; height: 70px; border-radius: 6px; background: #f7f3e6; display: inline-flex; align-items: center; justify-content: center; font-weight: bold; font-size: 24px; box-shadow: 0 3px 0 #bdb49a; user-select: none; }
+  .tile.small { width: 40px; height: 56px; font-size: 18px; }
+  .tile.sel { transform: translateY(-14px); outline: 3px solid #ffd54a; cursor: pointer; }
+  .tile.clickable { cursor: pointer; }
+  #rackWrap { position: absolute; bottom: 80px; left: 50%; transform: translateX(-50%); background: #6b4220; padding: 12px; border-radius: 12px; }
+  #rack { display: flex; gap: 6px; align-items: flex-end; }
+  #buttons { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); display: flex; gap: 8px; }
+  button { background: #f0c24a; border: none; color: #222; font-weight: bold; padding: 9px 14px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+  button:disabled { opacity: 0.4; cursor: default; }
+</style>
+</head>
+<body>
+<div id="status"></div>
+
+<div class="player" id="p1" style="left:12%; top:30%;"><div class="box"><div class="name">Ali</div><div class="cnt"></div></div></div>
+<div class="player" id="p2" style="left:50%; top:10%;"><div class="box"><div class="name">Zeynep</div><div class="cnt"></div></div></div>
+<div class="player" id="p3" style="left:88%; top:30%;"><div class="box"><div class="name">Nazlı</div><div class="cnt"></div></div></div>
+<div class="player" id="p0" style="left:50%; top:78%; display:none;"></div>
+
+<div id="center">
+  <div class="pile"><div id="deck"></div>deste</div>
+  <div class="pile"><div id="discard"></div>atılan</div>
+  <div class="pile"><div id="ind"></div>gösterge · okey</div>
+</div>
+
+<div id="rackWrap"><div id="rack"></div></div>
+
+<div id="buttons">
+  <button id="bDraw">Çek (D)</button>
+  <button id="bTake">Atılanı al (P)</button>
+  <button id="bDiscard">At (X)</button>
+  <button id="bSortC">Renk sırası (S)</button>
+  <button id="bSortN">Sayı sırası (N)</button>
+</div>
+<script>
+  const COLORS = ['sari', 'mavi', 'siyah', 'kirmizi'];
+  const HEX = { sari: '#c99300', mavi: '#2563eb', siyah: '#111111', kirmizi: '#dc2626', joker: '#7c3aed' };
+  const $ = id => document.getElementById(id);
+
+  // 106 taş: 4 renk x 1-13 x 2 + 2 sahte joker
+  const deck = [];
+  for (const c of COLORS) for (let r = 0; r < 2; r++) for (let n = 1; n <= 13; n++) deck.push({ n, c });
+  deck.push({ n: 0, c: 'joker', joker: true }, { n: 0, c: 'joker', joker: true });
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  const gi = deck.findIndex(t => !t.joker);
+  const [indicator] = deck.splice(gi, 1);
+  const okey = { n: indicator.n === 13 ? 1 : indicator.n + 1, c: indicator.c };
+
+  const hand = deck.splice(0, 14);          // sen
+  const bots = [deck.splice(0, 14), deck.splice(0, 14), deck.splice(0, 14)];
+  const discard = [];
+  let sortMode = 'color';
+  let turn = 0;          // 0 = sen, 1-3 = botlar
+  let phase = 'draw';    // draw | discard
+  let msg = '';
+  let over = false;
+
+  function isWild(t) { return t.joker || (t.c === okey.c && t.n === okey.n); }
+
+  // taşların bir kısmı grup (3+ aynı renk ardışık ya da 3-4 farklı renk aynı sayı) olabiliyor mu
+  function canWin(tiles) {
+    if (tiles.length % 3 !== 0) return false;
+    const cnt = {};
+    COLORS.forEach(c => cnt[c] = Array(14).fill(0));
+    let w = 0;
+    for (const t of tiles) {
+      if (isWild(t)) w++; else cnt[t.c][t.n]++;
+    }
+    function take(c, n) {
+      if (cnt[c][n] > 0) { cnt[c][n]--; return 'n'; }
+      if (w > 0) { w--; return 'w'; }
+      return null;
+    }
+    function undo(c, n, src) { if (src === 'n') cnt[c][n]++; else w++; }
+    function tryGroup(keys) {
+      const used = [];
+      for (const [c, n] of keys) {
+        const s = take(c, n);
+        if (!s) { used.reverse().forEach(u => undo(u[0], u[1], u[2])); return false; }
+        used.push([c, n, s]);
+      }
+      if (solve()) return true;
+      used.reverse().forEach(u => undo(u[0], u[1], u[2]));
+      return false;
+    }
+    function solve() {
+      let ci = -1, ni = -1;
+      outer: for (let a = 0; a < COLORS.length; a++)
+        for (let n = 1; n <= 13; n++) if (cnt[COLORS[a]][n] > 0) { ci = a; ni = n; break outer; }
+      if (ci < 0) return w % 3 === 0;
+      const c = COLORS[ci];
+      // seri: aynı renk, ni'den başlayan 3+ uzunluk
+      for (let L = 3; ni + L - 1 <= 13; L++) {
+        const keys = [];
+        for (let k = 0; k < L; k++) keys.push([c, ni + k]);
+        if (tryGroup(keys)) return true;
+      }
+      // set: aynı sayı, 3 veya 4 renk
+      const rest = COLORS.slice(ci + 1);
+      for (let x = 0; x < rest.length; x++) for (let y = x + 1; y < rest.length; y++) {
+        if (tryGroup([[c, ni], [rest[x], ni], [rest[y], ni]])) return true;
+        for (let z = y + 1; z < rest.length; z++)
+          if (tryGroup([[c, ni], [rest[x], ni], [rest[y], ni], [rest[z], ni]])) return true;
+      }
+      return false;
+    }
+    return solve();
+  }
+
+  // bot için tek taşın değeri: çevresindeki eşleşme sayısı
+  function score(t, h) {
+    if (isWild(t)) return 99;
+    let s = 0;
+    for (const o of h) {
+      if (o === t || isWild(o)) continue;
+      if (o.n === t.n && o.c !== t.c) s += 2;
+      else if (o.c === t.c && Math.abs(o.n - t.n) === 1) s += 2;
+      else if (o.c === t.c && Math.abs(o.n - t.n) === 2) s += 1;
+    }
+    return s;
+  }
+
+  function tileEl(t, small, extra) {
+    const d = document.createElement('div');
+    d.className = 'tile' + (small ? ' small' : '') + (extra ? ' ' + extra : '');
+    d.textContent = t.joker ? 'J' : t.n;
+    d.style.color = t.joker ? HEX.joker : HEX[t.c];
+    return d;
+  }
+
+  function sortHand() {
+    hand.sort((a, b) => sortMode === 'color'
+      ? (rankC(a) - rankC(b)) || (a.n - b.n)
+      : (rankN(a) - rankN(b)) || (rankC(a) - rankC(b)));
+  }
+  function rankC(t) { return t.joker ? 9 : COLORS.indexOf(t.c); }
+  function rankN(t) { return t.joker ? 99 : t.n; }
+
+  function render() {
+    const who = turn === 0 ? 'sen' : 'bot ' + turn;
+    $('status').textContent = over ? msg : `sıra: ${who} · ${msg}`;
+
+    [1, 2, 3].forEach(i => {
+      const p = $('p' + i);
+      p.classList.toggle('active', turn === i && !over);
+      p.querySelector('.cnt').textContent = bots[i - 1].length + ' taş';
+    });
+    $('p0').querySelector && 0;
+
+    $('deck').textContent = deck.length;
+    $('discard').innerHTML = '';
+    if (discard.length) $('discard').appendChild(tileEl(discard[discard.length - 1], true));
+    $('ind').innerHTML = '';
+    $('ind').appendChild(tileEl(indicator, true));
+    $('ind').insertAdjacentHTML('beforeend', `<div>okey: ${okey.n} ${okey.c}</div>`);
+
+    const rackEl = $('rack');
+    rackEl.innerHTML = '';
+    hand.forEach(t => {
+      const el = tileEl(t, false, (t.sel ? 'sel' : '') + ' clickable');
+      el.onclick = () => { if (!over && turn === 0) { t.sel = !t.sel; render(); } };
+      rackEl.appendChild(el);
+    });
+
+    $('bDraw').disabled = !(turn === 0 && phase === 'draw' && !over);
+    $('bTake').disabled = !(turn === 0 && phase === 'draw' && discard.length > 0 && !over);
+    $('bDiscard').disabled = !(turn === 0 && phase === 'discard' && !over);
+  }
+
+  function endGame(text) { over = true; msg = text; render(); }
+
+  function humanDraw() {
+    if (turn !== 0 || phase !== 'draw' || over) return;
+    if (!deck.length) return endGame('deste bitti, oyun berabere');
+    hand.push(deck.shift());
+    sortHand();
+    if (canWin(hand)) return endGame('kazandın!');
+    phase = 'discard';
+    msg = 'bir taş seç ve at';
+    render();
+  }
+
+  function humanTakeDiscard() {
+    if (turn !== 0 || phase !== 'draw' || !discard.length || over) return;
+    hand.push(discard.pop());
+    sortHand();
+    if (canWin(hand)) return endGame('kazandın!');
+    phase = 'discard';
+    msg = 'atılanı aldın, bir taş at';
+    render();
+  }
+
+  function humanDiscard() {
+    if (turn !== 0 || phase !== 'discard' || over) return;
+    const sel = hand.filter(t => t.sel);
+    if (sel.length !== 1) { msg = 'tam olarak bir taş seç'; return render(); }
+    const t = sel[0];
+    hand.splice(hand.indexOf(t), 1);
+    t.sel = false;
+    discard.push(t);
+    sortHand();
+    nextTurn(1);
+  }
+
+  function nextTurn(next) {
+    turn = next;
+    phase = 'draw';
+    render();
+    if (turn !== 0) setTimeout(() => botPlay(turn), 700);
+    else { msg = 'sıra sende'; render(); }
+  }
+
+  function botPlay(i) {
+    if (over) return;
+    if (!deck.length && !discard.length) return endGame('deste bitti, berabere');
+    const h = bots[i - 1];
+
+    // çek: atılan işine yarıyorsa al, yoksa desteden çek
+    let drawn;
+    const top = discard[discard.length - 1];
+    if (top && !isWild(top) && score(top, h) >= 2) {
+      drawn = discard.pop();
+    } else if (deck.length) {
+      drawn = deck.shift();
+    } else {
+      drawn = discard.pop();
+    }
+    h.push(drawn);
+
+    if (canWin(h)) return endGame(`bot ${i} kazandı`);
+
+    // at: en az eşleşmesi olan taş (wild hiç atılmaz)
+    let worst = null, worstScore = Infinity;
+    for (const t of h) {
+      if (isWild(t)) continue;
+      const s = score(t, h);
+      if (s < worstScore) { worstScore = s; worst = t; }
+    }
+    if (!worst) worst = h[0];
+    h.splice(h.indexOf(worst), 1);
+    discard.push(worst);
+    msg = `bot ${i} attı`;
+
+    const nextBot = i % 3 + 1;
+    if (i === 3) nextTurn(0);
+    else { turn = i + 1; phase = 'draw'; render(); setTimeout(() => botPlay(turn), 700); }
+  }
+
+  $('bDraw').onclick = humanDraw;
+  $('bTake').onclick = humanTakeDiscard;
+  $('bDiscard').onclick = humanDiscard;
+  $('bSortC').onclick = () => { sortMode = 'color'; sortHand(); render(); };
+  $('bSortN').onclick = () => { sortMode = 'number'; sortHand(); render(); };
+
+  addEventListener('keydown', e => {
+    const k = e.key.toLowerCase();
+    if (k === 's') $('bSortC').onclick();
+    else if (k === 'n') $('bSortN').onclick();
+    else if (k === 'd') humanDraw();
+    else if (k === 'p') humanTakeDiscard();
+    else if (k === 'x') humanDiscard();
+  });
+
+  sortHand();
+  msg = 'hazır, sıra sende';
+  render();
+</script>
+<button type="button" onclick="window.close()" style="position:fixed;left:10px;top:10px;z-index:9;border:0;border-radius:10px;padding:7px 10px;background:rgba(0,0,0,.45);color:#fff;font:600 12px system-ui;cursor:pointer;opacity:.8">✕ Çık</button></body>
+</html>

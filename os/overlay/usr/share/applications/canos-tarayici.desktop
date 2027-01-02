@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CAN Tarayıcı
+Exec=canos-tarayici %U
+X-CANOS-Sinif=firefox;falkon;epiphany
+Icon=internet-web-browser
+Terminal=false
+Categories=Network;
+Comment=İnternette gez (Firefox ile çalışır, Mozilla'yla resmî bağı yoktur)
+Keywords=tarayici;internet;ınternet;web;firefox;falkon;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;

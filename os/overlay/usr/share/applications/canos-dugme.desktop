@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Düğmelerim
+Exec=canos-dugme
+Icon=preferences-desktop-keyboard-shortcuts
+Terminal=false
+StartupWMClass=canos-dugme
+Categories=Utility;Settings;
+Comment=Kendi düğmeni yap: birkaç işi tek tıkla yaptır
+Keywords=düğme;dugme;buton;kısayol;kisayol;otomatik;tek tık;makro;

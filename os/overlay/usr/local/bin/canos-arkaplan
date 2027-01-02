@@ -1,0 +1,144 @@
+#!/usr/bin/env python3
+"""Arka plan galerisi: resme tiklayinca masaustu hemen degisir. Pencere kapaninca hicbir sey calismaz."""
+import os, subprocess, sys
+
+GUN = "/usr/share/backgrounds/canos"
+GALERI = "/usr/share/backgrounds/canos-galeri"
+SABIT = os.path.expanduser("~/.config/can-os/duvar-sabit")      # varsa canos-duvar saate gore degistirmez
+ADLAR = {"kuzey-isiklari": "Kuzey ışıkları", "uzay": "Uzay", "sehir": "Şehir", "deniz": "Deniz", "orman": "Orman",
+         "kumul": "Kumullar", "dalga": "Dalga", "sade": "Sade", "canos-sabah": "Sabah", "canos-gun": "Gündüz",
+         "canos-aksam": "Akşam", "canos-gece": "Gece"}
+
+
+def xf(*a):
+    return subprocess.run(["xfconf-query", "-c", "xfce4-desktop", *a], capture_output=True, text=True).stdout
+
+
+def anahtarlar():
+    k = [s for s in xf("-l").split() if s.endswith("/last-image")]
+    for s in subprocess.run(["xrandr", "--query"], capture_output=True, text=True).stdout.splitlines():
+        if " connected" in s:                                    # yeni takilan ekranin kaydi henuz olmayabilir
+            y = f"/backdrop/screen0/monitor{s.split()[0]}/workspace0/last-image"
+            if y not in k:
+                k.append(y)
+    return k
+
+
+def simdiki():
+    if not os.path.exists(SABIT):
+        for s in anahtarlar():
+            if xf("-p", s).startswith(GUN + "/"):
+                return "saat"
+    for s in reversed(anahtarlar()):
+        r = xf("-p", s).strip()
+        if r and not r.endswith("/canos.png"):
+            return r
+    return "saat"
+
+
+def uygula(resim):
+    """resim: dosya yolu ya da 'saat' (gunun saatine gore)"""
+    saat = resim == "saat"
+    os.makedirs(os.path.dirname(SABIT), exist_ok=True)
+    if saat:
+        if os.path.exists(SABIT):
+            os.remove(SABIT)
+        resim = GUN + "/canos-gun.jpg"
+    else:
+        open(SABIT, "w").close()
+    for k in anahtarlar():
+        xf("-n", "-p", k, "-t", "string", "-s", resim)
+        xf("-n", "-p", k.replace("last-image", "image-style"), "-t", "int", "-s", "5")
+    if saat:
+        subprocess.run(["canos-duvar", "--bir-kez"])
+
+
+def pencere():
+    import gi
+    gi.require_version("Gtk", "3.0")
+    from gi.repository import GdkPixbuf, GLib, Gtk
+    from canos_ortak import tema_uygula
+    p = Gtk.Window(title="Arka plan", icon_name="preferences-desktop-wallpaper", default_width=780, default_height=600)
+    p.set_position(Gtk.WindowPosition.CENTER)
+    tema_uygula(p)
+    p.connect("destroy", Gtk.main_quit)
+    dis = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin=18)
+    p.add(dis)
+    kutu = Gtk.FlowBox(homogeneous=True, max_children_per_line=6, min_children_per_line=2, row_spacing=8, column_spacing=8,
+                       selection_mode=Gtk.SelectionMode.SINGLE, activate_on_single_click=True, valign=Gtk.Align.START)
+    kutu.get_style_context().add_class("galeri")
+    kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True)
+    kay.add(kutu)
+    dis.pack_start(kay, True, True, 0)
+
+    def ekle(yol, ad, resim):
+        ic = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, margin=6)
+        ic.pack_start(Gtk.Image.new_from_pixbuf(GdkPixbuf.Pixbuf.new_from_file_at_scale(resim, 208, 117, False)), False, False, 0)
+        ic.pack_start(Gtk.Label(label=ad), False, False, 0)
+        c = Gtk.FlowBoxChild()
+        c.yol = yol
+        c.add(ic)
+        kutu.add(c)
+        return c
+
+    secili = simdiki()
+    liste = [("saat", "Günün saatine göre", GUN + "/canos-aksam.jpg")]
+    for d in (GALERI, GUN):
+        for f in sorted(os.listdir(d)) if os.path.isdir(d) else []:
+            ad, uz = os.path.splitext(f)
+            if uz == ".jpg":
+                liste.append((os.path.join(d, f), ADLAR.get(ad, ad), os.path.join(d, f)))
+    if secili not in [s[0] for s in liste] and os.path.isfile(secili):
+        liste.append((secili, "Kendi resmim", secili))
+    isaretli = None
+    for s in liste:
+        try:
+            c = ekle(*s)
+        except GLib.Error:
+            continue
+        if s[0] == secili:
+            isaretli = c
+    kutu.connect("child-activated", lambda _k, c: uygula(c.yol))
+
+    def kendi(_d):
+        s = Gtk.FileChooserNative(title="Resim seç", transient_for=p, action=Gtk.FileChooserAction.OPEN, accept_label="Seç", cancel_label="Vazgeç")
+        r = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_PICTURES)
+        if r:
+            s.set_current_folder(r)
+        f = Gtk.FileFilter()
+        f.set_name("Resimler")
+        f.add_pixbuf_formats()
+        s.add_filter(f)
+        if s.run() == Gtk.ResponseType.ACCEPT:
+            yol = s.get_filename()
+            try:
+                c = ekle(yol, "Kendi resmim", yol)
+            except GLib.Error:
+                h = Gtk.MessageDialog(transient_for=p, modal=True, message_type=Gtk.MessageType.ERROR, buttons=Gtk.ButtonsType.OK, text="Bu resim açılamadı.")
+                h.run()
+                h.destroy()
+            else:
+                c.show_all()
+                kutu.select_child(c)
+                uygula(yol)
+        s.destroy()
+
+    b = Gtk.Button(label="Kendi resmini seç", halign=Gtk.Align.END)
+    b.get_style_context().add_class("ana")
+    b.connect("clicked", kendi)
+    dis.pack_start(b, False, False, 0)
+    p.show_all()
+    if isaretli:                                                 # pencere acilinca odak ilk resme gidip onu secili gosteriyor
+        isaretli.grab_focus()
+        kutu.select_child(isaretli)
+    Gtk.main()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1:                                        # canos-arkaplan saat | RESIM
+        r = sys.argv[1] if sys.argv[1] == "saat" else os.path.abspath(sys.argv[1])
+        if r != "saat" and not os.path.isfile(r):
+            sys.exit("Resim bulunamadı: " + r)
+        uygula(r)
+    else:
+        pencere()

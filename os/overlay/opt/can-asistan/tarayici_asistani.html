@@ -1,0 +1,37 @@
+<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>CAN Asistan</title>
+<style>
+:root{color-scheme:dark}*{box-sizing:border-box}
+body{margin:0;height:100vh;display:flex;flex-direction:column;background:#0b0f1d;color:#e8eaf2;font:15px/1.55 Inter,"Noto Sans",sans-serif}
+#k{flex:1;overflow:auto;padding:16px}#k>div{margin:0 0 14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.s{color:#ff8c24;font-weight:600}.n{color:#98a0b8;font-size:13px}.h{color:#ff9d8a}
+form{display:flex;gap:8px;padding:12px;border-top:1px solid #272e52}
+textarea{flex:1;resize:none;height:44px;padding:10px 12px;border:1px solid #272e52;border-radius:10px;background:#141a33;color:inherit;font:inherit}
+textarea:focus,button:focus-visible{outline:2px solid #ff8c24;outline-offset:1px}
+button{border:0;border-radius:10px;padding:0 16px;min-height:40px;background:#ff8c24;color:#0b0f1d;font:600 14px/1 inherit;cursor:pointer}button:disabled{opacity:.5}
+</style>
+<div id="k" aria-live="polite"><div class="n">Sayfada sağ tıklayıp "Sayfayı özetle" ya da "Sayfayı Türkçeye çevir" de. Bir yazı seçersen yalnız onu alır. Cevap bu bilgisayarda hazırlanır; küçük modeller yanılabilir.</div></div>
+<form id="f"><textarea id="y" placeholder="Bir şey sor" aria-label="Soru"></textarea><button id="g">Sor</button></form>
+<script>
+const k=document.getElementById("k"),y=document.getElementById("y"),g=document.getElementById("g"),AD={ozetle:"Özetle",cevir:"Türkçeye çevir",acikla:"Açıkla"};
+const ekle=(t,c)=>{const d=document.createElement("div");d.textContent=t;if(c)d.className=c;k.append(d);k.scrollTop=k.scrollHeight;return d};
+let q0="";
+async function sor(q,bas=0){
+  q0=q;g.disabled=true;
+  if(!bas){const m=q.match(/\[(\w+)\]/),s=q.match(/<selection>([^]*?)<\/selection>/),p=q.match(/<pageUrl>([^]*?)<\/pageUrl>/);const e=document.createElement("textarea");e.innerHTML=s?s[1]:"";
+    ekle(m?AD[m[1]]+(p?": bu sayfa":": "+e.value.slice(0,120)):q,"s")}
+  const d=ekle("Hazırlanıyor…","n");let c=null;
+  try{
+    const r=await fetch("/sor",{method:"POST",body:JSON.stringify({q,bas})});if(!r.ok)throw 0;
+    const o=r.body.getReader(),t=new TextDecoder();let a="";
+    for(;;){const{done,value}=await o.read();if(done)break;a+=t.decode(value,{stream:true});let i;
+      while((i=a.indexOf("\n"))>=0){const m=JSON.parse(a.slice(0,i));a=a.slice(i+1);
+        if(m.durum)d.textContent=m.durum;if(m.baslik)ekle(m.baslik,"n");if(m.not)ekle(m.not,"n");
+        if(m.yazi){d.remove();c=c||ekle("");const alt=k.scrollHeight-k.scrollTop-k.clientHeight<60;c.textContent+=m.yazi;if(alt)k.scrollTop=k.scrollHeight}
+        if(m.devam){const b=document.createElement("button");b.textContent="Devamını çevir";b.onclick=()=>{b.remove();sor(q0,m.devam)};k.append(b)}
+        if(m.hata)ekle(m.hata,"h")}}
+  }catch(e){ekle("CAN Asistan'a ulaşılamadı.","h")}
+  d.remove();g.disabled=false}
+document.getElementById("f").onsubmit=e=>{e.preventDefault();const t=y.value.trim();if(t&&!g.disabled){y.value="";sor(t)}};
+y.onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();document.getElementById("f").requestSubmit()}};
+const q=new URLSearchParams(location.search).get("q");if(q){history.replaceState(0,"","/");sor(q)}
+</script></html>

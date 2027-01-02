@@ -1,0 +1,16 @@
+#!/bin/sh
+# Klavyenin ses tuşları: canos-ses arti | eksi | sus | mikrofon
+H=@DEFAULT_SINK@
+case "$1" in
+  arti) pactl set-sink-mute $H 0; [ "$(pactl get-sink-volume $H | grep -o '[0-9]*%' | head -1 | tr -d %)" -ge 96 ] && pactl set-sink-volume $H 100% || pactl set-sink-volume $H +5% ;;
+  eksi) pactl set-sink-volume $H -5% ;;
+  sus) pactl set-sink-mute $H toggle ;;
+  mikrofon)
+    pactl set-source-mute @DEFAULT_SOURCE@ toggle
+    case "$(pactl get-source-mute @DEFAULT_SOURCE@)" in *yes*) m="Mikrofon kapalı" i=microphone-sensitivity-muted ;; *) m="Mikrofon açık" i=audio-input-microphone ;; esac
+    exec notify-send -t 1200 -i $i -h string:x-canonical-private-synchronous:mikrofon -h boolean:transient:true "$m" ;;
+  *) echo "Kullanım: canos-ses arti | eksi | sus | mikrofon"; exit 1 ;;
+esac
+s=$(pactl get-sink-volume $H | grep -o '[0-9]*%' | head -1 | tr -d %)
+case "$(pactl get-sink-mute $H)" in *yes*) i=audio-volume-muted m="Ses kapalı" ;; *) m="Ses %$s"; if [ "$s" -gt 66 ]; then i=audio-volume-high; elif [ "$s" -gt 33 ]; then i=audio-volume-medium; else i=audio-volume-low; fi ;; esac
+exec notify-send -t 1200 -i $i -h int:value:"$s" -h string:x-canonical-private-synchronous:volume -h boolean:transient:true "$m"

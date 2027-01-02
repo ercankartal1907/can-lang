@@ -1,0 +1,12 @@
+# Yalnız canlı oturumda: açılış USB'sinin kendi bölümleri masaüstünde ve dosya yöneticisinde görünmez (zaten kullanımdalar, tıklayınca hata verirdi).
+# Temiz açılışta kayıt bölümü görünür, içindeki dosyalara ulaşılabilir. Kurulu sistemde kural bir şey yapmaz.
+ACTION=="remove", GOTO="canos_canli_son"
+SUBSYSTEM!="block", GOTO="canos_canli_son"
+IMPORT{cmdline}="boot"
+ENV{boot}!="casper", GOTO="canos_canli_son"
+ENV{ID_FS_LABEL}=="CANOS|CANOSEFI", ENV{UDISKS_IGNORE}="1"
+ENV{ID_FS_LABEL}!="writable", GOTO="canos_canli_son"
+ENV{UDISKS_NAME}="CAN OS kayıtları"
+IMPORT{cmdline}="persistent"
+ENV{persistent}=="?*", ENV{UDISKS_IGNORE}="1"
+LABEL="canos_canli_son"

@@ -1,0 +1,9 @@
+etc/skel/Desktop/canos-steam.desktop
+etc/skel/Desktop/canos-guncelle.desktop
+etc/skel/Desktop/canos-hakkinda.desktop
+etc/skel/Desktop/canos-can-terminal.desktop
+etc/skel/Desktop/canos-can-studio.desktop
+usr/share/icons/Bibata-Modern-Amber
+usr/share/icons/Bibata-Modern-Classic
+usr/share/icons/Bibata-Original-*
+usr/share/themes/Arc-Lighter*

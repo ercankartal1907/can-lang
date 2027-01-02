@@ -1,0 +1,219 @@
+#!/usr/bin/python3 -I
+"""Hız ve Görüntü penceresinin yönetici kısmı. Pencere açar, satır satır komut verir, pencere kapanınca biter: parola bir kez sorulur.
+Yalnız aşağıdaki komutları bilir. Değiştirmeden önce eski değeri /var/lib/canos/hiz altına yazar, *-geri onu geri koyar.
+  islemci-hizli | islemci-geri | temizle | ram | dns UUID IP,IP | wifi UUID bant|uyku | kuyruk AYGIT UUID INEN GIDEN(kbit) | kuyruk-geri | ag-geri
+Kendi başına: hiz-kapi acilis (açılışta işlemci ayarı), hiz-kapi olay AYGIT up|down (NetworkManager)."""
+import glob, ipaddress, json, os, re, subprocess, sys
+
+KOK = os.environ.get("CANOS_HIZ_KOK", "") if os.geteuid() != 0 or os.environ.get("CANOS_HIZ_TEST") else ""
+DUR = KOK + "/var/lib/canos/hiz"
+CPU = KOK + "/sys/devices/system/cpu"
+BAG = KOK + "/etc/systemd/system/multi-user.target.wants/canos-hiz.service"
+UUID = re.compile(r"[0-9a-fA-F-]{36}")
+os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"; os.environ["LC_ALL"] = "C.UTF-8"
+
+
+class Hata(Exception): pass
+
+
+def calis(*k, zorunlu=True):
+    r = subprocess.run(k, capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=60)
+    if r.returncode and zorunlu: raise Hata((r.stderr or r.stdout).strip().splitlines()[-1:] or k[0])
+    return r.stdout.strip() if not r.returncode else ""
+
+
+def oku(y):
+    try:
+        with open(y) as f: return f.read().strip()
+    except OSError: return ""
+
+
+def yaz(y, d):
+    try:
+        with open(y, "w") as f: f.write(d)
+        return True
+    except OSError: return False
+
+
+def durum(ad):
+    try: return json.loads(oku(f"{DUR}/{ad}.json") or "{}")
+    except ValueError: return {}
+
+
+def sakla(ad, d):
+    os.makedirs(DUR, exist_ok=True); y = f"{DUR}/{ad}.json"
+    if not d:
+        if os.path.exists(y): os.remove(y)
+        return
+    yaz(y + ".yeni", json.dumps(d)); os.replace(y + ".yeni", y)
+
+
+# ---- işlemci ----
+def islemci_hedef():
+    """{dosya: en hızlı değer}, yalnız bilgisayarın sunduğu seçenekler"""
+    h = {}
+    for p in sorted(glob.glob(CPU + "/cpufreq/policy*")):
+        if "performance" in oku(p + "/scaling_available_governors").split(): h[p + "/scaling_governor"] = "performance"
+        elif "performance" in oku(p + "/energy_performance_available_preferences").split(): h[p + "/energy_performance_preference"] = "performance"
+    if oku(CPU + "/intel_pstate/no_turbo") == "1": h[CPU + "/intel_pstate/no_turbo"] = "0"
+    if oku(CPU + "/cpufreq/boost") == "0": h[CPU + "/cpufreq/boost"] = "1"
+    p = KOK + "/sys/firmware/acpi/platform_profile"
+    if "performance" in oku(p + "_choices").split(): h[p] = "performance"
+    return h
+
+
+def islemci_hizli():
+    h = islemci_hedef(); eski = durum("islemci") or {y: oku(y) for y in h}
+    for y in list(h):                                    # EPP, governor değişince kendiliğinden değişir: geri dönüş için o da saklanır
+        e = os.path.dirname(y) + "/energy_performance_preference"
+        if y.endswith("scaling_governor") and oku(e): eski.setdefault(e, oku(e))
+    if not h: raise Hata("bu bilgisayarda değiştirilebilen işlemci ayarı yok")
+    sakla("islemci", eski)
+    for y, d in h.items(): yaz(y, d)
+    if not os.path.lexists(BAG): os.makedirs(os.path.dirname(BAG), exist_ok=True); os.symlink("/etc/systemd/system/canos-hiz.service", BAG)
+    return f"{sum(oku(y) == d for y, d in h.items())}/{len(h)}"
+
+
+def islemci_geri():
+    e = durum("islemci")
+    for y, d in e.items():                               # governor önce: EPP "performance" governor altında yazılamaz
+        if not y.endswith("energy_performance_preference"): yaz(y, d)
+    for y, d in e.items():
+        if y.endswith("energy_performance_preference"): yaz(y, d)
+    sakla("islemci", None)
+    if os.path.lexists(BAG): os.remove(BAG)
+    return ""
+
+
+def temizle():
+    bos = lambda: os.statvfs("/").f_bavail * os.statvfs("/").f_frsize
+    once = bos(); calis("apt-get", "clean", zorunlu=False); calis("journalctl", "--vacuum-size=100M", zorunlu=False)
+    return str(max(0, bos() - once) // 1048576)
+
+
+def ram():
+    """Takılı bellek: [[MB, yazan hız, çalışan hız]] (SMBIOS tür 17)"""
+    try:
+        with open(KOK + "/sys/firmware/dmi/tables/DMI", "rb") as f: b = f.read()
+    except OSError: raise Hata("okunamadı")
+    i, s = 0, []; w = lambda o: int.from_bytes(b[i + o:i + o + 2], "little")
+    while i + 4 <= len(b):
+        n = b[i + 1]
+        if n < 4: break
+        if b[i] == 17 and n >= 0x22 and w(0x0C) not in (0, 0xFFFF):
+            mb = w(0x0C); mb = int.from_bytes(b[i + 0x1C:i + 0x20], "little") if mb == 0x7FFF else mb & 0x7FFF
+            s.append([mb, w(0x15), w(0x20)])
+        i = b.find(b"\0\0", i + n) + 2
+        if i < 2: break
+    return json.dumps(s)
+
+
+# ---- ağ ----
+def aygit_mi(a):
+    if not re.fullmatch(r"[A-Za-z0-9._-]{1,15}", a) or a in (".", "..") or not os.path.isdir("/sys/class/net/" + a): raise Hata("ağ aygıtı yok")
+    return a
+
+
+def uuid_mi(u):
+    if not UUID.fullmatch(u): raise Hata("bağlantı kimliği bozuk")
+    return u
+
+
+def bag_degis(uuid, yeni):
+    """nmcli bağlantı ayarını değiştirir, eskisini bir kez saklar, bağlantıyı yeniler."""
+    d = durum("ag"); e = d.setdefault("bag", {}).setdefault(uuid, {})
+    for a in yeni: e.setdefault(a, calis("nmcli", "-g", a, "connection", "show", uuid))
+    sakla("ag", d); nm_yaz(uuid, yeni)
+
+
+def nm_yaz(uuid, deger):
+    calis("nmcli", "connection", "modify", uuid, *(x for c in deger.items() for x in c)); calis("nmcli", "--wait", "40", "connection", "up", uuid)
+
+
+def dns(uuid, ipler):
+    try: l = [ipaddress.ip_address(x) for x in ipler.split(",")]
+    except ValueError: raise Hata("DNS adresi bozuk")
+    y = {"ipv4.dns": ",".join(str(x) for x in l if x.version == 4), "ipv4.ignore-auto-dns": "yes", "ipv6.ignore-auto-dns": "yes"}
+    bag_degis(uuid_mi(uuid), y); return ""
+
+
+def wifi(uuid, ne):
+    y = {"bant": {"802-11-wireless.band": "a"}, "uyku": {"802-11-wireless.powersave": "2"}}.get(ne)
+    if not y: raise Hata("bilinmeyen Wi-Fi ayarı")
+    bag_degis(uuid_mi(uuid), y); return ""
+
+
+def kuyruk_sil(a):
+    for k in (("qdisc", "del", "dev", a, "root"), ("qdisc", "del", "dev", a, "ingress")): calis("tc", *k, zorunlu=False)
+    calis("ip", "link", "del", "canosifb", zorunlu=False)
+
+
+def kuyruk_kur(a, inen, giden):
+    """CAKE: hat dolunca sırada bekleyen paket birikmesin. Hız, ölçülenin biraz altına alınır ki sıra modemde değil burada oluşsun."""
+    kuyruk_sil(a)
+    try:
+        calis("tc", "qdisc", "replace", "dev", a, "root", "cake", "bandwidth", f"{giden}kbit")
+        calis("ip", "link", "add", "canosifb", "type", "ifb"); calis("ip", "link", "set", "canosifb", "up")
+        calis("tc", "qdisc", "add", "dev", a, "handle", "ffff:", "ingress")
+        calis("tc", "filter", "add", "dev", a, "parent", "ffff:", "protocol", "all", "matchall", "action", "mirred", "egress", "redirect", "dev", "canosifb")
+        calis("tc", "qdisc", "add", "dev", "canosifb", "root", "cake", "bandwidth", f"{inen}kbit", "ingress")
+    except Hata: kuyruk_sil(a); raise
+
+
+def kuyruk(a, uuid, inen, giden):
+    aygit_mi(a); uuid_mi(uuid)
+    if not all(re.fullmatch(r"\d{3,8}", x) for x in (inen, giden)): raise Hata("hız bozuk")
+    kuyruk_kur(a, inen, giden); d = durum("ag"); d["kuyruk"] = {"aygit": a, "uuid": uuid, "inen": inen, "giden": giden}; sakla("ag", d); return ""
+
+
+def kuyruk_geri():
+    d = durum("ag"); k = d.pop("kuyruk", None)
+    if k: kuyruk_sil(k["aygit"])
+    sakla("ag", d); return ""
+
+
+def ag_geri(uuid=None, *alan):
+    """Hepsini, ya da yalnız bir bağlantının verilen alanlarını geri alır."""
+    d = durum("ag")
+    if not uuid: kuyruk_geri(); d = durum("ag")
+    for u, e in list(d.get("bag", {}).items()):
+        if uuid and u != uuid: continue
+        g = {a: v for a, v in e.items() if not alan or a in alan}
+        if g and calis("nmcli", "-g", "connection.uuid", "connection", "show", u, zorunlu=False): nm_yaz(u, g)
+        for a in g: e.pop(a)
+        if not e: d["bag"].pop(u)
+    if not d.get("bag"): d.pop("bag", None)
+    sakla("ag", d); return ""
+
+
+def olay(a, ne):
+    k = durum("ag").get("kuyruk")
+    if not k or k["aygit"] != a or ne not in ("up", "down"): return
+    if ne == "up" and os.environ.get("CONNECTION_UUID") == k["uuid"]: kuyruk_kur(a, k["inen"], k["giden"])
+    else: kuyruk_sil(a)                                  # başka ağda bu evin hız sınırı kalmasın
+
+
+KOMUT = {"islemci-hizli": (islemci_hizli, 0), "islemci-geri": (islemci_geri, 0), "temizle": (temizle, 0), "ram": (ram, 0), "dns": (dns, 2), "wifi": (wifi, 2),
+         "kuyruk": (kuyruk, 4), "kuyruk-geri": (kuyruk_geri, 0), "ag-geri": (ag_geri, None)}
+
+
+def main():
+    a = sys.argv[1:]
+    if a[:1] == ["acilis"]:
+        if durum("islemci") and not any(oku(p + "/online") == "0" for p in glob.glob(KOK + "/sys/class/power_supply/*") if oku(p + "/type") == "Mains"):
+            for y, d in islemci_hedef().items(): yaz(y, d)
+        return
+    if a[:1] == ["olay"] and len(a) == 3: return olay(a[1], a[2])
+    print("hazir", flush=True)
+    for s in sys.stdin:
+        k = s.split()
+        if not k: continue
+        f, n = KOMUT.get(k[0], (None, 0))
+        try:
+            if not f or (n is not None and len(k) - 1 != n): raise Hata("bilinmeyen komut")
+            print("tamam", f(*k[1:]), flush=True)
+        except Hata as h: print("hata", " ".join(h.args[0]) if isinstance(h.args[0], list) else h, flush=True)
+        except Exception as h: print("hata", type(h).__name__, flush=True)
+
+
+main()

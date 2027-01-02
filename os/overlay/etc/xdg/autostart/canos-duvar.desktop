@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS Duvar Kagidi
+Exec=/usr/local/bin/canos-duvar
+OnlyShowIn=XFCE;
+X-GNOME-Autostart-enabled=true
+NoDisplay=true

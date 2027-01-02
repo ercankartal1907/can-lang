@@ -1,0 +1,32 @@
+[Desktop Entry]
+Name=Dosya Gezgini
+Name[tr]=Dosya Gezgini
+Comment=Browse the filesystem with the file manager
+Comment[tr]=Dosya sistemine dosya yöneticisi ile göz atın
+GenericName=File Manager
+GenericName[tr]=Dosya Yöneticisi
+Keywords=file manager;explorer;finder;browser;folders;directory;directories;partitions;drives;network;devices;rename;move;copy;delete;permissions;home;trash;
+Keywords[tr]=dosya yönetici;gezgin;kaşif;explorer;bulucu;bakaç;finder;dizin;dizinler;bölümler;bölümlendirmeler;sürücüler;ağ;aygıtlar;cihazlar;yeniden adlandır;taşı;kopyala;sil;izinler;ev;çöp;çöp kutusu;
+Exec=thunar %U
+Icon=can-dosya-gezgini
+Terminal=false
+StartupNotify=true
+Type=Application
+Categories=System;Core;GTK;FileTools;FileManager;
+MimeType=inode/directory;
+Actions=open-home;open-computer;open-trash;
+
+[Desktop Action open-home]
+Name=Home
+Name[tr]=Ev
+Exec=thunar %U
+
+[Desktop Action open-computer]
+Name=Computer
+Name[tr]=Bilgisayar
+Exec=thunar computer:///
+
+[Desktop Action open-trash]
+Name=Trash
+Name[tr]=Çöp
+Exec=thunar trash:///

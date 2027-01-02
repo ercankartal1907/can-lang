@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Arka Plan
+Exec=canos-arkaplan
+Icon=preferences-desktop-wallpaper
+Terminal=false
+Categories=Settings;DesktopSettings;
+Comment=Masaüstü resmini değiştir
+Keywords=duvar;kağıdı;arkaplan;arka plan;masaüstü;resim;wallpaper;

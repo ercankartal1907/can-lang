@@ -1,0 +1,8 @@
+[Unit]
+Description=CAN OS: bilgisayarın yerel saatini düzelt
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/lib/canos/saat-yaz
+TimeoutStartSec=30

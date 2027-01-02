@@ -1,0 +1,2 @@
+# 48 ekran kartı değişkenlerini kurduktan sonra, oturum açılmadan önce
+[ -x /usr/lib/canos/gl-hazirla ] && /usr/lib/canos/gl-hazirla 2>/dev/null || :

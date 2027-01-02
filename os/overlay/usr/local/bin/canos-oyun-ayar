@@ -1,0 +1,28 @@
+#!/bin/sh
+# Oyunu açan (Steam, Oyun Merkezi, canos-exe) çağırır: oyunun kendi ayarını (kare sınırı, mod, FSR, çözünürlük) kurup oyunu
+# başlatır, kapanınca eski hâle döner ve ölçülen FPS'i saklar. Ayar okunamazsa oyun yine açılır.
+# Oyunun adı CANOS_OYUN'dan, yoksa Steam'in verdiği numaradan gelir.
+ID=${SteamAppId:-$SteamGameId}; OYUN=${CANOS_OYUN:-${ID:+steam-$ID}}; CANOS_KIP=
+[ -n "$OYUN" ] || exec "$@"
+temiz="env -u LD_PRELOAD -u LD_LIBRARY_PATH -u MANGOHUD -u MANGOHUD_CONFIG -u CANOS_OYUN_AILE"
+eval "$($temiz timeout 8 /usr/bin/python3 -I /opt/oyun-merkezi/donanim.py --oyun "$OYUN" 2>/dev/null)"
+eval "$(env -u LD_PRELOAD -u LD_LIBRARY_PATH timeout 4 /usr/bin/python3 -B /opt/oyun-merkezi/fps.py ortam "$OYUN" 2>/dev/null)"
+trap : TERM INT HUP
+AILE="$OYUN.$$"
+if [ -n "$CANOS_KIP" ]; then
+  # Yalnız bu oyun için düşük çözünürlük. Oyun kapanınca ya da çökünce döner; bu betik öldürülürse bekçi döndürür.
+  S="${XDG_RUNTIME_DIR:-/tmp}/canos-oyun-ekran"
+  [ -e "$S" ] || echo "$CANOS_ESKI" > "$S"; echo "$AILE" > "$S.kim"
+  $temiz xrandr $CANOS_KIP 2>/dev/null
+fi
+# Oyunun bütün süreçleri bu işareti taşır: oyunu açıp kapanan başlatıcılar da böyle izlenir
+export CANOS_OYUN_AILE="$AILE"
+# Oyun modunu kullanıcı elle açmışsa (gamemode kapalı, kayıt var) oyundan sonra da açık kalır
+MOD=yok; [ -e "${XDG_CACHE_HOME:-$HOME/.cache}/canos-oyun-an" ] && ! gamemoded -s 2>/dev/null | grep -q "is active" && MOD=acik
+$temiz setsid canos-oyun-an bekci $$ "$AILE" $MOD >/dev/null 2>&1 </dev/null &
+"$@"; R=$?
+case "$OYUN" in steam-*) ;; *) $temiz canos-oyun-an bekle "$AILE" ;; esac
+[ -z "$CANOS_KIP" ] || $temiz canos-oyun-an ekran "$AILE"
+# Steam oyunun kapandığını hemen görsün diye arka planda
+$temiz setsid /usr/bin/python3 -B /opt/oyun-merkezi/fps.py bitti "$OYUN" >/dev/null 2>&1 </dev/null &
+exit $R

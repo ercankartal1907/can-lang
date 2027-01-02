@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Steam
+Exec=canos-steam
+Icon=steam
+Terminal=false
+Categories=Game;
+Comment=Oyun kütüphanesi

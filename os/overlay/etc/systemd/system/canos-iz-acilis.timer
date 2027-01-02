@@ -1,0 +1,9 @@
+[Unit]
+Description=CAN OS: açılış kaydı, açıldıktan biraz sonra
+
+[Timer]
+OnBootSec=150
+AccuracySec=5
+
+[Install]
+WantedBy=timers.target

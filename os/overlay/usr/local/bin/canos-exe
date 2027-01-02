@@ -1,0 +1,98 @@
+#!/usr/bin/python3 -I
+"""Windows programını (.exe, .msi, .bat, .lnk) açar: canos-exe [DOSYA]. Dosya verilmezse "Windows Programları" penceresi açılır.
+Önce programa bakar, eksik parçayı söyler ve kurar; açılmazsa nedenini yazar. Program kapanınca biter."""
+import hashlib, json, os, shutil, subprocess, sys
+sys.path[:0] = ["/opt/canos-windows", "/usr/lib/python3/dist-packages"]
+import incele, kum
+
+
+def soru(*a):
+    import arayuz
+    return arayuz.soru(*a)
+
+
+def parcalar():
+    import canos_ortak
+    return canos_ortak.ayar("windows-parcalari.json")["parcalar"]
+
+
+def bildir(b, m): subprocess.run(["notify-send", "-i", "wine", b, m], stderr=subprocess.DEVNULL)
+
+
+def onden(y, ad):
+    """Çalıştırmadan görülen engeller. False: açma"""
+    b = incele.pe(y)
+    if b is None: soru(f"{ad} açılamıyor", "Dosya bozuk, yarım inmiş ya da çok eski (16 bit) bir program. Yeniden indirmeyi dene.", "Tamam"); return False
+    if b["bit"] not in (32, 64): soru(f"{ad} bu bilgisayar için değil", "ARM işlemcili bilgisayarlar için hazırlanmış. Programın “x64” ya da “64 bit” sürümünü indir.", "Tamam"); return False
+    h = incele.hile_korumasi(y)
+    if h and soru(f"{ad} büyük ihtimalle açılmaz", f"Oyunda {h} hile koruması var. Windows'un çekirdeğine girmek ister, burada o çekirdek yok. Çevrimiçi kısım çalışmayabilir.", "Vazgeç", "Yine de dene") != 1: return False
+    L = parcalar(); iste = []
+    if b["net"] and not incele.kurulu(next(p for p in L if p["kimlik"] == "mono"), kum.C): iste.append(("Bu program .NET Framework ile yazılmış.", next(p for p in L if p["kimlik"] == "mono")))
+    n = None if b["net"] else incele.net_surum(y)
+    if n and not incele.net_kurulu(n, b["bit"], kum.C):
+        import arayuz
+        iste.append((f"Bu program .NET {n[1]} istiyor.", arayuz.net_parcasi(n, b["bit"])))
+    for d in incele.eksikler(y, kum.C, b):
+        p = incele.parca_bul(d, L)
+        if p and not incele.kurulu(p, kum.C) and all(p is not q for _, q in iste): iste.append((f"Program “{d}” dosyasını arıyor, o da {p['ad']} ile gelir.", p))
+    for neden, p in iste:
+        import arayuz
+        if arayuz.iste(ad, neden, p) is None: return False
+    return True
+
+
+def sonra(y, ad, kod, sure, metin):
+    """Açılmayan programın nedeni. True: yeniden dene"""
+    L = parcalar(); eksik = incele.gunluk_oku(metin) if kod else []
+    if eksik:
+        import arayuz
+        p = incele.parca_bul(eksik[0], L)
+        if p and not incele.kurulu(p, kum.C): return arayuz.iste(ad, f"Program “{eksik[0]}” dosyasını arıyor, o da {p['ad']} ile gelir.", p) is not None
+        soru(f"{ad} açılamadı", f"Program kendi dosyasını bulamadı: {', '.join(eksik[:3])}\n\nZip içinden açtıysan önce tümünü bir klasöre çıkar. Tek dosyayı taşıdıysan programın bütün klasörünü getir. Yine olmazsa yeniden kur.", "Tamam"); return False
+    coktu = kod and "start_debugger" in metin
+    if coktu or kod and sure < 15 and y.lower().endswith(".exe"):
+        b = incele.pe(y) or {"dll": []} if os.path.exists(y) else {"dll": []}; vc = next(p for p in L if p["kimlik"] == "vc14")
+        if any(incele.parca_bul(d, [vc]) for d in b["dll"]) and not incele.kurulu(vc, kum.C):
+            import arayuz
+            return arayuz.iste(ad, "Program hata verip kapandı. Visual C++ kullanıyor, Microsoft'un kendi dosyalarıyla açılabilir. Kesin değil.", vc) is not None
+        if coktu: soru(f"{ad} çöktü", "Program çalışırken hata verdi ve kapandı. Yeniden açmayı dene. Hep aynı yerde oluyorsa Wine bu programı henüz tam desteklemiyor, eski ya da “taşınabilir” (portable) bir sürümü açılabilir.", "Tamam"); return False
+        soru(f"{ad} hemen kapandı", f"Program kendini {kod} koduyla kapattı, Wine nedenini söylemedi. Hesap ya da lisans isteyen, Windows'a derinden bağlı programlarda olur. Programın daha eski ya da “taşınabilir” (portable) sürümü açılabilir.", "Tamam")
+    return False
+
+
+def oyun(yol):
+    """Oyun Merkezi'ne eklenmişse oyunun adı (oyunlar.py anahtar ile aynı): çift tıklayınca da kendi ayarıyla açılsın"""
+    try:
+        with open(os.path.expanduser("~/.config/can-os/oyunlar.json"), encoding="utf-8") as f:
+            if yol in (o.get("yol") for o in json.load(f)): return "windows-" + hashlib.sha1(os.path.realpath(yol).encode()).hexdigest()[:12]
+    except (OSError, ValueError, AttributeError): pass
+
+
+def ac(y):
+    win = "\\" in y and not os.path.exists(y)                       # menüdeki kısayol: C:\...
+    if not win: y = os.path.abspath(y)
+    ad = os.path.basename(y.replace("\\", "/") if win else y); ad = ad[:-4] if ad.lower().endswith(".lnk") else ad
+    if not win and not os.path.exists(y): soru(f"{ad} bulunamadı", "Dosya taşınmış ya da silinmiş.", "Tamam"); return 1
+    o = None if win or os.environ.get("CANOS_OYUN") else oyun(y)
+    if o:
+        os.environ["CANOS_OYUN"] = o
+        os.execvp("canos-oyun-ayar", ["canos-oyun-ayar", *(["gamemoderun"] if shutil.which("gamemoderun") else []), sys.argv[0], y])
+    if y.lower().endswith(".exe") and not win and not onden(y, ad): return 1
+    if not kum.hazir():
+        bildir("Windows programı açılıyor", "İlk seferde hazırlık yapılır, biraz sürebilir.")
+        if not kum.hazirla(): soru("Windows klasörü hazırlanamadı", "Diskte yer kalmamış olabilir. Biraz yer açıp yeniden dene.", "Tamam"); return 1
+    while True:
+        kod, sure, metin = kum.calistir(kum.komut(y), None if win else os.path.dirname(y))
+        if metin.startswith("bwrap:"): soru(f"{ad} açılamadı", "Programı ayrı tutan koruma başlatılamadı, güvenlik için açılmadı.\n\n" + metin[:200], "Tamam"); return 1
+        yeni = kum.menu()
+        if yeni: bildir("Program kuruldu", ", ".join(yeni[:3]) + " Başlat menüsünde.")
+        if not sonra(y, ad, kod, sure, metin): return kod
+
+
+def main():
+    if len(sys.argv) > 1: return ac(sys.argv[1])
+    import arayuz
+    arayuz.pencere(lambda y: subprocess.Popen([sys.argv[0], y], start_new_session=True)); return 0
+
+
+sys.exit(main())

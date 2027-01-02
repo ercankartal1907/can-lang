@@ -1,0 +1,16 @@
+#!/bin/sh
+# Son 6 açılış ve kapanışın küçük kaydı: /var/log/canos-acilis. Siyah ekran gibi sorunlarda ne olduğu sonradan okunabilsin.
+K=/var/log/canos-acilis; B=$(date -d "@$(( $(date +%s) - $(cut -d. -f1 /proc/uptime) ))" +%Y%m%d-%H%M)
+if [ -d /run/canos/kayit/iz ]; then K=/run/canos/kayit/iz; [ -L /var/log/canos-acilis ] || ln -s $K /var/log/canos-acilis; else mkdir -p $K; fi; chmod 750 $K
+{ echo "== $1 $(date) uptime $(cut -d' ' -f1 /proc/uptime)"; cat /proc/cmdline /etc/can-os/surum
+  if [ "$1" = acilis ]; then
+    systemd-analyze; systemd-analyze blame --no-pager | head -25; cat /run/canos/zaman 2>/dev/null; systemctl --failed --no-legend
+    lspci -nnk -d ::0300; lspci -nnk -d ::0302; ls -l /dev/dri
+    for f in /var/log/lightdm/lightdm.log /var/log/lightdm/x-0.log; do echo "== $f"; tail -n 80 $f; done
+    for f in /var/log/Xorg.0.log /var/log/Xorg.0.log.old; do echo "== $f"; head -c 90000 $f; echo; tail -c 6000 $f; done
+    echo "== dmesg"; dmesg | grep -iE 'nvidia|i915|xe |drm|usb-storage|uas|i/o error|ext4|squashfs|simplefb' | tail -n 150
+  fi
+  echo "== günlük"; if [ "$1" = acilis ]; then journalctl -b -p warning -o short-monotonic --no-pager -q | tail -n 150; else journalctl -b -o short-monotonic --no-pager -q | tail -n 260; fi
+} 2>&1 | gzip > "$K/$B-$1.gz"
+ls -1t $K/*.gz | tail -n +13 | xargs -r rm -f
+[ "$K" = /var/log/canos-acilis ] || sync -f $K

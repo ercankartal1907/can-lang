@@ -1,0 +1,1 @@
+libpcsclite1 libnl-3-200 libnl-genl-3-200 libnl-route-3-200 libdbus-glib-1-2 libevdev2 libupower-glib3 vkbasalt wpasupplicant firmware-sof-signed alsa-ucm-conf systemd-timesyncd rtkit thermald xfce4-appfinder xfce4-taskmanager xcape earlyoom

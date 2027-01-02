@@ -1,0 +1,8 @@
+#!/bin/sh
+# earlyoom bir programı kapatınca çağırır (EARLYOOM_NAME); masaüstündeki kullanıcıya söyler
+for s in $(loginctl list-sessions --no-legend | awk '{print $1}'); do
+  [ "$(loginctl show-session "$s" -p Class --value)" = user ] && [ -n "$(loginctl show-session "$s" -p Display --value)" ] || continue
+  u=$(loginctl show-session "$s" -p Name --value); i=$(id -u "$u")
+  runuser -u "$u" -- env DBUS_SESSION_BUS_ADDRESS="unix:path=/run/user/$i/bus" timeout 10 notify-send -u critical -i process-stop "Bellek doldu, ${EARLYOOM_NAME:-bir program} kapatıldı" "Bilgisayar donmasın diye en çok RAM kullanan program kapandı."
+  break
+done

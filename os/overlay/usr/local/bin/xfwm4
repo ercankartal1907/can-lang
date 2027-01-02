@@ -1,0 +1,6 @@
+#!/bin/sh
+# Pencere yoneticisini hafif cizim yoluyla (XPresent) acar: OpenGL kitapliklarini yuklemez, ~45 MB RAM kazandirir.
+# NVIDIA'nin kapali surucusunde XPresent sorun cikarabildigi icin orada varsayilan yol kalir.
+[ -e /proc/driver/nvidia/version ] || set -- --vblank=xpresent "$@"
+# Kendi 2x buyutmesini yalniz acilista yapar; cerceve ve baslik boyunu her an canos-ekran verir.
+GDK_SCALE=1 exec /usr/bin/xfwm4 "$@"

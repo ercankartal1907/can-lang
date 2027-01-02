@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Güzelleştirerek oynat
+Exec=canos-guzel video %F
+Icon=mpv
+Terminal=false
+NoDisplay=true
+MimeType=video/mp4;video/x-matroska;video/webm;video/quicktime;video/x-msvideo;video/mpeg;video/mp2t;

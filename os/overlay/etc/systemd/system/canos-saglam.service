@@ -1,0 +1,9 @@
+[Unit]
+Description=CAN OS: bu açılış sağlam
+Before=canos-kayit-ara.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/lib/canos/surum saglam
+ExecStart=-/bin/rm -f /var/lib/canos/deneme

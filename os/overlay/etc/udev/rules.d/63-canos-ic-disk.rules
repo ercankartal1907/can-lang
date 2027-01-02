@@ -1,0 +1,14 @@
+# Yalnız canlı oturumda (USB'den açılış): bilgisayarın kendi diskleri salt okunur olur, Windows ya da BitLocker'lı
+# diske yanlışlıkla hiçbir şey yazılmaz. Okumak serbest. USB bellekler, USB diskler ve SD kartlar yazılabilir kalır.
+# Kilidi "CAN OS'u Kur" açar; elle: sudo canos-ic-disk yaz. Kurulu sistemde kural bir şey yapmaz.
+ACTION!="add|change", GOTO="canos_ic_son"
+SUBSYSTEM!="block", GOTO="canos_ic_son"
+IMPORT{cmdline}="boot"
+ENV{boot}!="casper", GOTO="canos_ic_son"
+KERNEL!="sd*|nvme*|vd*|hd*|xvd*|mmcblk*", GOTO="canos_ic_son"
+KERNEL=="mmcblk*boot*|mmcblk*rpmb", GOTO="canos_ic_son"
+SUBSYSTEMS=="usb", GOTO="canos_ic_son"
+KERNEL=="mmcblk*", ATTRS{type}=="SD", GOTO="canos_ic_son"
+TEST=="/run/canos/ic-disk-acik", GOTO="canos_ic_son"
+RUN+="/usr/sbin/blockdev --setro /dev/%k"
+LABEL="canos_ic_son"

@@ -1,0 +1,16 @@
+#!/bin/sh
+# Telefon Bağlantısı penceresi açıkken güvenlik duvarında tek kapı açar: yalnız yerel ağdan, yalnız verilen kapı.
+# Pencere kapanınca ya da çökünce standart girdi biter ve kural silinir. Kural kalıcı değildir.
+PATH=/usr/sbin:/usr/bin:/sbin:/bin; export PATH
+case "$1" in ''|*[!0-9]*) exit 2;; esac
+[ "$1" -ge 20000 ] && [ "$1" -le 60999 ] || exit 2
+AYGIT=$(ip -4 route show default | sed -n 's/.* dev \([^ ]*\).*/\1/p' | head -n 1)
+AG=$(ip -4 route show dev "$AYGIT" scope link proto kernel 2>/dev/null | awk '{print $1}' | grep -E '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)' | head -n 1)
+[ -n "$AG" ] || { echo "hata: ev ağı bulunamadı"; exit 1; }
+KURAL="INPUT -i $AYGIT -s $AG -p tcp --dport $1 -m comment --comment canos-telefon -j ACCEPT"
+sil() { iptables -w 5 -D $KURAL 2>/dev/null; }
+trap 'sil; exit 0' TERM INT HUP
+iptables -w 5 -I $KURAL || { echo "hata: güvenlik duvarı ayarlanamadı"; exit 1; }
+echo acik
+cat >/dev/null
+sil

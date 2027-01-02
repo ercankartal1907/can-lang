@@ -1,0 +1,62 @@
+#!/usr/bin/python3
+"""Web tabanli CAN oyununu acar: canos-web-oyun KIMLIK KLASOR SAYFA
+Oyun klasorunu yalniz bu bilgisayardan erisilen kucuk bir sunucuyla verir, sekmesiz tam ekran pencerede acar.
+Port kimlikten hesaplanir; kayitlar (localStorage) adrese bagli oldugu icin oyun kayitlari boylece kaybolmaz.
+F11 tam ekrani acar/kapatir. Oyun window.close() cagirinca ya da pencere kapaninca her sey biter."""
+import functools, http.server, os, sys, threading, urllib.parse, zlib
+
+# Chromium'un eski ekran karti kara listesi WebGL'i bosuna kapatmasin
+os.environ["QTWEBENGINE_CHROMIUM_FLAGS"] = "--ignore-gpu-blocklist " + os.environ.get("QTWEBENGINE_CHROMIUM_FLAGS", "")
+from PyQt5.QtCore import Qt, QUrl
+from PyQt5.QtGui import QIcon, QKeySequence
+from PyQt5.QtWebEngineWidgets import QWebEnginePage, QWebEngineProfile, QWebEngineSettings, QWebEngineView
+from PyQt5.QtWidgets import QApplication, QShortcut
+
+
+class Sunucu(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      ".js": "text/javascript", ".mjs": "text/javascript", ".wasm": "application/wasm"}
+
+    def log_message(self, *a):
+        pass
+
+
+class Sayfa(QWebEnginePage):
+    def acceptNavigationRequest(self, url, tur, ana):     # oyun penceresi internette gezinmez
+        return url.host() == "127.0.0.1" or url.scheme() in ("blob", "data", "about")
+
+
+def main():
+    kimlik, klasor, sayfa = sys.argv[1:4]
+    port = 20000 + zlib.crc32(kimlik.encode()) % 12000
+    try:
+        s = http.server.ThreadingHTTPServer(("127.0.0.1", port), functools.partial(Sunucu, directory=klasor))
+    except OSError:
+        sys.exit("Oyun zaten açık.")
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+
+    app = QApplication([kimlik])
+    app.setApplicationName("can-oyun-" + kimlik)
+    profil = QWebEngineProfile(kimlik)                    # kayitlar ~/.local/share altinda, oyuna ozel
+    profil.setHttpCacheType(QWebEngineProfile.NoCache)    # dosyalar zaten diskte; ikinci kopya tutma
+    p = Sayfa(profil)
+    p.settings().setAttribute(QWebEngineSettings.PlaybackRequiresUserGesture, False)
+    p.windowCloseRequested.connect(app.quit)
+    p.featurePermissionRequested.connect(lambda u, o: p.setFeaturePermission(
+        u, o, QWebEnginePage.PermissionGrantedByUser if o == QWebEnginePage.MouseLock else QWebEnginePage.PermissionDeniedByUser))
+    p.titleChanged.connect(lambda t: v.setWindowTitle(t))
+    v = QWebEngineView()
+    v.setPage(p)
+    v.setContextMenuPolicy(Qt.NoContextMenu)
+    v.setWindowIcon(QIcon.fromTheme("applications-games"))
+    v.resize(1280, 720)
+    QShortcut(QKeySequence("F11"), v, lambda: v.showNormal() if v.isFullScreen() else v.showFullScreen())
+    v.load(QUrl(f"http://127.0.0.1:{port}/{urllib.parse.quote(sayfa)}"))
+    v.showFullScreen()
+    app.exec_()
+    s.shutdown()
+    v.setPage(None)
+    del v, p, profil                                      # bu sirayla: sayfa, sonra profil (kaydi diske yazar)
+
+
+main()

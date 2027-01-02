@@ -1,0 +1,14 @@
+# 3.3'ten sonra eklenen paketler; yukseltme eksik olanlari kurar
+arc-theme papirus-icon-theme fonts-inter bibata-cursor-theme fonts-noto-color-emoji
+python3-pyqt5.qtwebengine mpv gamemode
+xfce4-power-manager light-locker ufw systemd-zram-generator powermgmt-base
+ffmpeg python3-pil python3-numpy python3-lxml python3-typing-extensions
+tesseract-ocr tesseract-ocr-tur libnotify-bin xclip lxpolkit
+vkbasalt mangohud qrencode iptables
+# Donanim: NetworkManager, cekirdek ve ses paketlerinin "onerilen" diye biraktigi, onlarsiz calismayan parcalar.
+# Sirayla: Wi-Fi, Intel dizustu sesi (2), saatin internetten alinmasi, sesin takilmamasi, Intel islemcinin isinma denetimi
+wpasupplicant firmware-sof-signed alsa-ucm-conf systemd-timesyncd rtkit thermald
+# Win+R, Ctrl+Shift+Esc ve tek basina Win tusu
+xfce4-appfinder xfce4-taskmanager xcape
+# RAM dolunca sistemi donduran programı kapatır
+earlyoom

@@ -1,0 +1,1 @@
+can_macro_*.gguf model dosyani buraya kopyala

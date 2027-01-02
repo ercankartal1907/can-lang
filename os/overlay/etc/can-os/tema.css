@@ -1,0 +1,48 @@
+/* CAN OS uygulamalarinin ortak gorunumu (Oyun Merkezi, karsilama). GTK 3 CSS.
+   Kendi temani icin bu dosyayi ~/.config/can-os/tema.css yoluna kopyalayip degistir; o dosya one gecer.
+   Gecisler (transition) yalniz renk/golge gibi ucuz ozelliklere uygulanir. */
+@define-color zemin #0b0f1d;
+@define-color kutu #141a33;
+@define-color kutu_ustunde #1c2347;
+@define-color cerceve #272e52;
+@define-color vurgu #ff8c24;
+@define-color vurgu_yazi #0b0f1d;
+@define-color yazi #e8eaf2;
+@define-color soluk #98a0b8;
+
+.canos { background-image: linear-gradient(160deg, #121836 0%, #0b0f1d 55%, #090c18 100%); background-color: @zemin; color: @yazi; }
+.canos .baslik { font-size: 26px; font-weight: 800; letter-spacing: .3px; }
+.canos .altbaslik { color: @vurgu; font-weight: 700; font-size: 11px; letter-spacing: 2px; }
+.canos .soluk { color: @soluk; }
+.canos .deger { font-size: 15px; font-weight: 600; }
+.canos .serit { background-image: linear-gradient(to bottom, #1a2142, #141a33); border: 1px solid @cerceve; border-radius: 16px; padding: 14px 20px; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+.canos .kart, .canos .is {
+  background-image: linear-gradient(to bottom, #1a2142, #131830); border: 1px solid @cerceve; border-radius: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.35); padding: 0; color: @yazi; text-shadow: none;
+  transition: border-color 180ms ease-out, box-shadow 240ms ease-out, background 180ms ease-out; }
+.canos .is { padding: 14px 18px; }
+.canos .kart:hover, .canos .kart:focus, .canos .is:hover, .canos .is:focus {
+  border-color: @vurgu; background-image: linear-gradient(to bottom, #232b55, #181e3b); box-shadow: 0 12px 30px alpha(@vurgu, .28), 0 0 0 1px alpha(@vurgu, .35); }
+.canos .kart:active, .canos .is:active { box-shadow: 0 2px 8px alpha(@vurgu, .3); }
+.canos .kapak { background-image: linear-gradient(160deg, #36427a, #1a2042); border-radius: 15px 15px 0 0; }
+.canos .harf { font-size: 54px; font-weight: 800; color: alpha(@vurgu, .85); }
+.canos .mod button { background-image: none; background-color: #0b0f1d; border: 1px solid #2a3050; box-shadow: none; padding: 7px 16px; color: #c3c9dc; text-shadow: none; transition: all 180ms ease-out; }
+.canos .mod button:hover { border-color: alpha(@vurgu, .7); color: #fff; }
+.canos .mod button:checked { background-image: linear-gradient(to bottom, #ffa24d, #ff8c24); color: @vurgu_yazi; font-weight: 700; border-color: @vurgu; box-shadow: 0 4px 14px alpha(@vurgu, .35); }
+.canos .ana { background-image: linear-gradient(to bottom, #ffa24d, #ff8c24); color: @vurgu_yazi; border: 1px solid #e67a14; box-shadow: 0 4px 14px alpha(@vurgu, .30); text-shadow: none; font-weight: 800; padding: 9px 22px; border-radius: 12px;
+  transition: box-shadow 900ms ease-in-out, background 160ms ease-out; }
+.canos .ana.nefes { box-shadow: 0 6px 30px alpha(@vurgu, .75), 0 0 0 5px alpha(@vurgu, .18); }
+.canos .ana:hover { background-image: linear-gradient(to bottom, #ffb166, #ff9a3c); box-shadow: 0 8px 26px alpha(@vurgu, .6); }
+.canos .ayar { background-image: none; background-color: alpha(@zemin, .8); color: @yazi; border: none; border-radius: 10px; box-shadow: none; padding: 6px; min-width: 0; min-height: 0; transition: background 160ms ease-out; }
+.canos .ayar:hover, .canos .ayar:focus { background-color: @vurgu; color: @vurgu_yazi; }
+.canos .adim { background-color: @vurgu; border-radius: 4px; min-width: 28px; min-height: 4px; }
+popover.canos { border: 1px solid @cerceve; border-radius: 14px; }
+popover.canos button { background-image: none; background-color: @zemin; color: @yazi; border: 1px solid #2a3050; box-shadow: none; text-shadow: none; }
+popover.canos button:hover, popover.canos button:focus { border-color: @vurgu; }
+popover.canos button:disabled { color: @soluk; }
+/* Arka plan galerisi: secili resmin cevresi */
+.canos .galeri flowboxchild { border: 2px solid transparent; border-radius: 12px; padding: 0; transition: border-color 180ms ease-out; }
+.canos .galeri flowboxchild:hover { border-color: @cerceve; }
+.canos .galeri flowboxchild:selected { border-color: @vurgu; background-color: @kutu_ustunde; color: @yazi; }
+
+/* Liste (Uygulama Mağazası, Yedekleme, Telefon) */
+.canos list, .canos list row { background: transparent; color: #e8ebf5; }

@@ -1,0 +1,11 @@
+[Unit]
+Description=CAN OS: USB kaydı, 5 dakikada bir
+ConditionPathIsDirectory=/run/canos/kayit/upper
+
+[Timer]
+OnBootSec=3min
+OnUnitInactiveSec=5min
+AccuracySec=20
+
+[Install]
+WantedBy=timers.target

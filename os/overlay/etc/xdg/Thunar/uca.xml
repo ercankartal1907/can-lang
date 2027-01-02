@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<actions>
+<action>
+	<icon>utilities-terminal</icon>
+	<name>Open Terminal Here</name>
+	<name xml:lang="tr">Terminal'de aç</name>
+	<unique-id>canos-ucbirim</unique-id>
+	<command>exo-open --working-directory %f --launch TerminalEmulator</command>
+	<patterns>*</patterns>
+	<startup-notify/>
+	<directories/>
+</action>
+<action>
+	<icon>preferences-desktop-wallpaper</icon>
+	<name>Arka planı değiştir</name>
+	<unique-id>canos-arkaplan</unique-id>
+	<command>canos-arkaplan</command>
+	<description>Hazır resimlerden ya da kendi resimlerinden seç</description>
+	<patterns>Desktop;Masaüstü</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>zoom-in</icon>
+	<name>Ekranı büyüt</name>
+	<unique-id>canos-buyut</unique-id>
+	<command>canos-ekran buyut</command>
+	<description>Yazıları, simgeleri ve pencereleri büyütür, çözünürlük değişmez</description>
+	<patterns>Desktop;Masaüstü</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>zoom-out</icon>
+	<name>Ekranı küçült</name>
+	<unique-id>canos-kucult</unique-id>
+	<command>canos-ekran kucult</command>
+	<description>Yazıları, simgeleri ve pencereleri küçültür, çözünürlük değişmez</description>
+	<patterns>Desktop;Masaüstü</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>zoom-original</icon>
+	<name>Normal boyut</name>
+	<unique-id>canos-normal</unique-id>
+	<command>canos-ekran normal</command>
+	<description>Bu ekran için önerilen boyuta döner</description>
+	<patterns>Desktop;Masaüstü</patterns>
+	<directories/>
+</action>
+<action>
+	<icon>applications-graphics</icon>
+	<name>Resmi güzelleştir</name>
+	<unique-id>canos-guzel-resim</unique-id>
+	<command>canos-guzel resim %F</command>
+	<description>Büyütür ve netleştirir, özgün dosya kalır</description>
+	<patterns>*</patterns>
+	<image-files/>
+</action>
+<action>
+	<icon>mpv</icon>
+	<name>Güzelleştirerek oynat</name>
+	<unique-id>canos-guzel-video</unique-id>
+	<command>canos-guzel video %F</command>
+	<description>Oynatırken netleştirir, dosya değişmez</description>
+	<patterns>*</patterns>
+	<video-files/>
+</action>
+</actions>

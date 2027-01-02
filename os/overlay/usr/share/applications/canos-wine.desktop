@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Windows Programları
+Exec=canos-exe %f
+Icon=wine
+Terminal=false
+Categories=System;
+Comment=.exe aç, eksik parçaları kur, Windows programlarını kaldır
+Keywords=windows;wındows;wine;wıne;exe;kur;directx;net;visual;
+MimeType=application/vnd.microsoft.portable-executable;application/x-msdownload;application/x-dosexec;application/x-ms-dos-executable;application/x-msi;

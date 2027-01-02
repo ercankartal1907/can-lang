@@ -1,0 +1,3 @@
+#!/bin/sh
+[ ! -e "$HOME/.config/can-os/tv-guzel" ] || export CAN_TV_MPV_EKSTRA="$CAN_TV_MPV_EKSTRA $(canos-guzel tv-arg 2>/dev/null)"
+exec python3 /opt/can-tv/can_tv.py "$@"

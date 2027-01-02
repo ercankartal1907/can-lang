@@ -1,0 +1,4 @@
+#!/bin/sh
+# Ayar yapılmadıysa hiçbir şey çalıştırmaz
+[ -e /var/lib/canos/hiz/ag.json ] || exit 0
+exec /usr/lib/canos/hiz-kapi olay "$1" "$2"

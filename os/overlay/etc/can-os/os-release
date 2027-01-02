@@ -1,0 +1,7 @@
+PRETTY_NAME="CAN OS"
+NAME="CAN OS"
+VERSION_ID="3.20.0"
+VERSION="3.20.0 (Linux)"
+ID=canos
+ID_LIKE="ubuntu debian"
+HOME_URL="https://claude.ai"

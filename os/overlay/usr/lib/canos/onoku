@@ -1,0 +1,8 @@
+#!/bin/sh
+# Masaüstü geldikten sonra, USB boştayken tarayıcının dosyalarını önden okur (casper/onoku, tools/hizli_acilis.sh).
+# Okunan yer önbellektir: başka program isterse bellek hemen geri verilir.
+S=/cdrom/casper/filesystem.squashfs; L=/cdrom/casper/onoku
+i=0; until pgrep -x xfdesktop >/dev/null || [ $i -ge 90 ]; do sleep 1; i=$((i+1)); done; sleep 4
+[ "$(awk '/^MemAvailable/{print int($2/1024)}' /proc/meminfo)" -gt 1800 ] || exit 0
+while read -r a b u; do [ "$a" = tarayici ] && dd if=$S of=/dev/null bs=1M skip="$b" count="$u" status=none; done < $L
+exit 0

@@ -1,0 +1,57 @@
+#!/usr/bin/python3 -I
+"""Uygulama Mağazası'nın yönetici parçası: yalnız /etc/can-os/magaza.json listesindeki paketleri kurar ya da kaldırır.
+magaza-kur kur|kaldir PAKET   (ilerleme satırları: apt Status-Fd biçimi, sonda "bitti" ya da "hata: ...")"""
+import json, os, re, subprocess, sys, time
+
+LISTE, KAYIT, GUNLUK = "/etc/can-os/magaza.json", "/var/lib/canos-magaza", "/var/log/canos-magaza.log"
+ORTAM = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LANG": "C.UTF-8", "DEBIAN_FRONTEND": "noninteractive", "NEEDRESTART_MODE": "l"}
+APT = ["apt-get", "-y", "-o", "DPkg::Lock::Timeout=180", "-o", "Dpkg::Options::=--force-confold"]
+
+
+def bit(m): print("hata: " + m, flush=True); sys.exit(1)
+
+
+def dene(*k, on):
+    """Kurmadan önce sorar: hangi paketler eklenir (Inst) ya da gider (Remv)?"""
+    r = subprocess.run(["apt-get", "-s", *k], env=ORTAM, capture_output=True, text=True)
+    return set(re.findall(rf"^{on} (\S+)", r.stdout, re.M)) if r.returncode == 0 else None
+
+
+def apt(*k):
+    with open(GUNLUK, "a") as g:
+        g.write(f"\n== {time.ctime()} {' '.join(k)}\n"); g.flush()
+        return subprocess.run([*APT, "-o", "APT::Status-Fd=3", *k], env=ORTAM, stdin=subprocess.DEVNULL, stdout=g, stderr=g, pass_fds=(3,)).returncode
+
+
+def main():
+    if len(sys.argv) != 3 or sys.argv[1] not in ("kur", "kaldir"): bit("kullanım: magaza-kur kur|kaldir PAKET")
+    is_, p = sys.argv[1:]
+    with open(LISTE, encoding="utf-8") as f: izinli = {u["paket"] for u in json.load(f)["uygulamalar"]}
+    if p not in izinli: bit("bu uygulama listede yok")
+    os.dup2(1, 3); os.makedirs(KAYIT, exist_ok=True); kayit = f"{KAYIT}/{p}"
+    if is_ == "kur":
+        try: eski = time.time() - max(os.stat(d).st_mtime for d in ("/var/lib/apt/periodic/update-success-stamp", "/var/lib/apt/lists/partial") if os.path.exists(d)) > 86400
+        except ValueError: eski = True
+        if eski or dene("install", p, on="Inst") is None:
+            print("durum: Liste yenileniyor", flush=True); apt("update")
+        yeni = dene("install", p, on="Inst")
+        if yeni is None: bit("bulunamadı. İnternet bağlantısını denetle")
+        giden = dene("install", p, on="Remv")
+        if giden: bit("başka programları kaldırmak gerekiyor, vazgeçildi: " + " ".join(sorted(giden))[:200])
+        if apt("install", p): bit("kurulamadı. İnterneti ve boş yeri denetle (ayrıntı: " + GUNLUK + ")")
+        apt("clean")
+        with open(kayit, "w") as f: f.write("\n".join(sorted(yeni | {p})))
+    else:
+        try: kurulan = set(open(kayit).read().split()) | {p}
+        except OSError: kurulan = {p}
+        # Uygulamayla gelenler de gider; ama biri başka bir programa gerekliyse yalnız uygulama kaldırılır
+        for k in ([p, *sorted(kurulan - {p})], [p]):
+            g = dene("remove", *k, on="Remv")
+            if g and g <= kurulan: break
+        else: bit("başka programlar buna bağlı olduğu için kaldırılmadı")
+        if apt("remove", *k): bit("kaldırılamadı (ayrıntı: " + GUNLUK + ")")
+        if os.path.exists(kayit): os.remove(kayit)
+    print("bitti", flush=True)
+
+
+main()

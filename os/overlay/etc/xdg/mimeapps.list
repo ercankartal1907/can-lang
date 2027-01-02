@@ -1,0 +1,13 @@
+[Default Applications]
+application/vnd.microsoft.portable-executable=canos-wine.desktop
+application/x-msdownload=canos-wine.desktop
+application/x-dosexec=canos-wine.desktop
+application/x-ms-dos-executable=canos-wine.desktop
+application/x-msi=canos-wine.desktop
+audio/x-mpegurl=canos-tv.desktop
+application/x-mpegurl=canos-tv.desktop
+application/vnd.apple.mpegurl=canos-tv.desktop
+audio/mpegurl=canos-tv.desktop
+text/html=canos-tarayici.desktop
+x-scheme-handler/http=canos-tarayici.desktop
+x-scheme-handler/https=canos-tarayici.desktop

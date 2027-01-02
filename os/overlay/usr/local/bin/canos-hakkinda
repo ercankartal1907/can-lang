@@ -1,0 +1,3 @@
+#!/bin/sh
+# Sistem bilgisi ve tek düğmeli bilgisayar testi (--yazi: uçbirimde)
+exec python3 /opt/oyun-merkezi/bilgisayar_testi.py "$@"

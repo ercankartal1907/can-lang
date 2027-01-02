@@ -1,0 +1,20 @@
+[
+ {"surum": "3.20", "baslik": "Görünüm ve programlar", "maddeler": [
+  {"simge": "wine", "ad": "Windows programları açılıyor", "yazi": ".exe dosyasına çift tıkla. Eksik parçayı söyler, istersen kurar. Her program açılmayabilir.", "komut": ["canos-exe"]},
+  {"simge": "preferences-desktop-keyboard-shortcuts", "ad": "Kendi düğmeni yap", "yazi": "Birkaç işi tek düğmede topla: uygulama aç, sesi ayarla, bilgisayarı kapat.", "komut": ["canos-dugme"]},
+  {"simge": "preferences-desktop-theme", "ad": "Windows'a daha yakın görünüm", "yazi": "Yeni pencereler, sarı klasörler, tanıdık adlar. Eskisi Ayarlar'da duruyor.", "komut": ["canos-ayarlar", "gorunum"]}]},
+ {"surum": "3.20", "baslik": "Sağlamlık", "birlikte": true, "maddeler": [
+  {"simge": "system-software-update", "ad": "USB silinmeden güncelleme", "yazi": "Dosyaların, Wi-Fi kayıtların ve ayarların kalır. Yeni sürüm açılmazsa eskisi geri gelir.", "komut": ["canos-ayarlar", "guncelleme"]},
+  {"simge": "edit-undo", "ad": "Kendini toparlıyor", "yazi": "Sistem iki kez açılamazsa son çalışan hâline döner, belgelerin kalır."},
+  {"simge": "process-stop", "ad": "Donan program sistemi kilitlemiyor", "yazi": "RAM dolunca en çok yer kaplayan program kapanır. Donan pencereyi sen kapatmak istersen: Ctrl+Alt+End."},
+  {"simge": "drive-harddisk", "ad": "Windows diskin korunuyor", "yazi": "USB'den açınca bilgisayarın kendi diskine yanlışlıkla bir şey yazılmaz."}]},
+ {"surum": "3.20", "baslik": "Oyun, asistan ve hız", "birlikte": true, "maddeler": [
+  {"simge": "applications-games", "ad": "Her oyuna ayrı ayar", "yazi": "Windows ve CAN oyunlarında da var. Oyun çökse bile ekran eski hâline döner.", "komut": ["oyun-merkezi"]},
+  {"simge": "canos", "ad": "CAN Asistan modelini kendisi seçer", "yazi": "Bilgisayarına sığan en iyisini önerir, belleğin azalınca yer açar.", "komut": ["can-asistan"]},
+  {"simge": "utilities-system-monitor", "ad": "Yük altında daha akıcı", "yazi": "Arkada ağır bir iş varken fare ve pencereler önce gelir."},
+  {"simge": "utilities-system-monitor", "ad": "Boşta biraz daha hafif", "yazi": "Kullanılmayan birkaç parça artık bellekte beklemiyor."}]},
+ {"surum": "3.14", "maddeler": [
+  {"simge": "drive-removable-media", "ad": "USB hatırlıyor", "yazi": "Wi-Fi şifresi, dosyalar ve ayarlar kapatınca silinmez."},
+  {"simge": "utilities-system-monitor", "ad": "Neden yavaş?", "yazi": "Bilgisayarı ve interneti ölçer, yavaşlatanı söyler, düzeltir.", "komut": ["canos-hiz"]},
+  {"simge": "multimedia-photo-viewer", "ad": "Resim ve video güzelleştirme", "yazi": "Resme ya da videoya sağ tıkla.", "komut": ["canos-hiz", "goruntu"]}]}
+]

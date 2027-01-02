@@ -1,0 +1,10 @@
+#!/bin/sh
+# Kurulumun sonunda: Calamares yedek açılış yerine (EFI/BOOT) imzasız dosya koyuyor. Oraya da imzalı takım konur,
+# Secure Boot açıkken bazı bilgisayarların kullandığı bu yol da çalışsın.
+for s in /boot/efi/EFI/CAN*/shimx64.efi; do
+  [ -f "$s" ] || exit 0
+  d=${s%/*}; h=$(ls -d /boot/efi/EFI/[Bb][Oo][Oo][Tt] | head -1)
+  cp "$s" "$h/BOOTX64.EFI" && cp "$d/grubx64.efi" "$d/mmx64.efi" "$h/"
+  [ -e /boot/efi/EFI/ubuntu/grub.cfg ] || { mkdir -p /boot/efi/EFI/ubuntu; cp "$d/grub.cfg" /boot/efi/EFI/ubuntu/; }
+  exit 0
+done

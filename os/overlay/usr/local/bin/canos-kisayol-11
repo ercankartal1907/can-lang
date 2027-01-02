@@ -1,0 +1,18 @@
+#!/bin/sh
+# Donan pencereyi zorla kapat (3.16); eski kullanıcıya da bir kez eklenir
+D="$HOME/.config/can-os/kisayol-316"
+[ -e "$D" ] || { xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>End' >/dev/null 2>&1 || xfconf-query -c xfce4-keyboard-shortcuts -p '/commands/custom/<Primary><Alt>End' -n -t string -s canos-donan; mkdir -p "${D%/*}" && : > "$D"; }
+# Yeni görünümün kısayolları, kullanıcı başına bir kez (canos-kisayol çağırır). Kullanıcının o tuşa kendi verdiği iş varsa dokunmaz.
+I="$HOME/.config/can-os/kisayol-11"; [ -e "$I" ] && exit 0
+P=/commands/custom
+xf() { xfconf-query -c xfce4-keyboard-shortcuts "$@" 2>/dev/null; }
+# k TUS KOMUT [değiştirilebilecek eski varsayılan]
+k() { e=$(xf -p "$P/$1"); [ -z "$e" ] || [ "$e" = "$3" ] || return 0; xf -p "$P/$1" -n -t string -s "$2"; }
+# Yalnız başına Win = Ctrl+Esc (canos-kisayol içindeki xcape); eski sürümde Super_L
+k '<Primary>Escape' canos-baslat-ac xfce4-popup-whiskermenu
+[ "$(xf -p $P/Super_L)" != xfce4-popup-whiskermenu ] || k Super_L canos-baslat-ac xfce4-popup-whiskermenu
+k '<Super>i' canos-ayarlar xfce4-settings-manager; k '<Super>idotless' canos-ayarlar xfce4-settings-manager
+k '<Super>z' canos-yerlestir
+k '<Super>a' canos-hizli-ac
+k XF86AudioRaiseVolume 'canos-ses arti'; k XF86AudioLowerVolume 'canos-ses eksi'; k XF86AudioMute 'canos-ses sus'; k XF86AudioMicMute 'canos-ses mikrofon'
+mkdir -p "${I%/*}" && : > "$I"

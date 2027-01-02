@@ -1,0 +1,28 @@
+{
+ "aciklama": "Windows programlarının isteyebileceği parçalar. Adresler yalnız yapımcının kendi sitesi. dll: bu dosya eksikse parça önerilir (sondaki * her şey).",
+ "parcalar": [
+  {"kimlik": "mono", "ad": ".NET Framework (Wine Mono)", "aciklama": "Eski ve orta yaşlı .NET programları", "mb": 50, "sahip": "WineHQ", "dll": ["mscoree.dll"], "var": ["windows/mono/mono-2.0"],
+   "dosya": [{"url": "https://dl.winehq.org/wine/wine-mono/10.4.1/wine-mono-10.4.1-x86.msi", "sha256": "071f4b2887e1c97a11d791ff3d65be9429eed6dec4c2708888bfd546ba358e23"}]},
+  {"kimlik": "vc14", "ad": "Visual C++ (2015 ve sonrası)", "aciklama": "Çoğu yeni program ve oyun", "mb": 40, "sahip": "Microsoft", "dll": ["msvcp140*", "vcruntime140*", "concrt140.dll", "vccorlib140.dll", "vcomp140.dll", "vcamp140.dll", "mfc140*", "mfcm140*"],
+   "var": ["windows/system32/mfc140u.dll", "windows/syswow64/mfc140u.dll"],
+   "dosya": [{"url": "https://aka.ms/vc14/vc_redist.x86.exe"}, {"url": "https://aka.ms/vc14/vc_redist.x64.exe"}]},
+  {"kimlik": "vc12", "ad": "Visual C++ 2013", "aciklama": "2013-2016 arası programlar", "mb": 14, "sahip": "Microsoft", "dll": ["msvcp120*", "msvcr120*", "vccorlib120.dll", "vcomp120.dll", "mfc120*", "mfcm120*"],
+   "var": ["windows/system32/mfc120u.dll", "windows/syswow64/mfc120u.dll"],
+   "dosya": [{"url": "https://download.microsoft.com/download/0/5/6/056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x86.exe", "sha256": "89f4e593ea5541d1c53f983923124f9fd061a1c0c967339109e375c661573c17"},
+             {"url": "https://download.microsoft.com/download/0/5/6/056dcda9-d667-4e27-8001-8a0c6971d6b1/vcredist_x64.exe", "sha256": "20e2645b7cd5873b1fa3462b99a665ac8d6e14aae83ded9d875fea35ffdd7d7e"}]},
+  {"kimlik": "vc11", "ad": "Visual C++ 2012", "aciklama": "2012-2014 arası programlar", "mb": 14, "sahip": "Microsoft", "dll": ["msvcp110*", "msvcr110*", "vccorlib110.dll", "vcomp110.dll", "mfc110*", "mfcm110*"],
+   "var": ["windows/system32/mfc110u.dll", "windows/syswow64/mfc110u.dll"],
+   "dosya": [{"url": "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x86.exe", "sha256": "b924ad8062eaf4e70437c8be50fa612162795ff0839479546ce907ffa8d6e386"},
+             {"url": "https://download.microsoft.com/download/1/6/B/16B06F60-3B20-4FF2-B699-5E9B7962F9AE/VSU_4/vcredist_x64.exe", "sha256": "681be3e5ba9fd3da02c09d7e565adfa078640ed66a0d58583efad2c1e3cc4064"}]},
+  {"kimlik": "vc10", "ad": "Visual C++ 2010", "aciklama": "2010-2012 arası programlar", "mb": 15, "sahip": "Microsoft", "dll": ["msvcp100*", "msvcr100*", "vcomp100.dll", "mfc100*", "mfcm100*"],
+   "var": ["windows/system32/mfc100u.dll", "windows/syswow64/mfc100u.dll"],
+   "dosya": [{"url": "https://download.microsoft.com/download/5/B/C/5BC5DBB3-652D-4DCE-B14A-475AB85EEF6E/vcredist_x86.exe", "sha256": "31d32fa39d52cac9a765a43660431f7a127eee784b54b2f5e2af3e2b763a1af8"},
+             {"url": "https://download.microsoft.com/download/A/8/0/A80747C3-41BD-45DF-B505-E9710D2744E0/vcredist_x64.exe", "sha256": "2fddbc3aaaab784c16bc673c3bae5f80929d5b372810dbc28649283566d33255"}]},
+  {"kimlik": "vc9", "ad": "Visual C++ 2008", "aciklama": "2008-2010 arası programlar", "mb": 10, "sahip": "Microsoft", "dll": ["mfc90*", "mfcm90*", "msvcp90.dll", "msvcm90.dll", "msvcr90.dll"],
+   "var": ["windows/winsxs/*_microsoft.vc90.mfc_*"],
+   "dosya": [{"url": "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x86.exe"}, {"url": "https://download.microsoft.com/download/5/D/8/5D8C65CB-C849-4025-8E95-C3966CAFD8AE/vcredist_x64.exe"}]},
+  {"kimlik": "gecko", "ad": "Program içi web sayfası (Wine Gecko)", "aciklama": "Penceresinde web sayfası ya da yardım gösteren eski programlar", "mb": 100, "sahip": "WineHQ", "dll": [], "var": ["windows/system32/gecko/2.47.4", "windows/syswow64/gecko/2.47.4"],
+   "dosya": [{"url": "https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86.msi", "sha256": "26cecc47706b091908f7f814bddb074c61beb8063318e9efc5a7f789857793d6"},
+             {"url": "https://dl.winehq.org/wine/wine-gecko/2.47.4/wine-gecko-2.47.4-x86_64.msi", "sha256": "e590b7d988a32d6aa4cf1d8aa3aa3d33766fdd4cf4c89c2dcc2095ecb28d066f"}]}
+ ]
+}

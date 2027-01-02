@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Uygulama Mağazası
+Comment=Seçilmiş uygulamaları tek düğmeyle kur
+Exec=canos-magaza
+Icon=canos-magaza
+Terminal=false
+Categories=System;
+Keywords=magaza;program kur;uygulama;indir;store;

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=CAN Terminal
+Exec=xfce4-terminal --title="CAN Terminal" -e "sh -c 'echo CAN dili: can --help; exec bash'"
+Icon=utilities-terminal
+Terminal=false
+Categories=Development;
+Comment=CAN dili komut satırı
+Keywords=can termınal;komut;

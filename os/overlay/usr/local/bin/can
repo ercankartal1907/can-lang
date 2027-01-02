@@ -1,0 +1,3 @@
+#!/bin/sh
+# CAN programlama dili (Python surumu)
+exec env PYTHONPATH=/opt/can python3 -m can "$@"

@@ -1,0 +1,25 @@
+# scripts/casper bunu yükler (bkz. hooks/canos-canli). USB'den açılışı kısaltan iki iş; ikisi de olmazsa sistem eski yoldan açılır.
+zaman() { mkdir -p /run/canos; read _u _ < /proc/uptime; echo "$_u $1" >> /run/canos/zaman; }
+
+# Canlı oturumun kullanıcısı ISO yapılırken hazırlanır. Açılışta yeniden kurmak (debconf + adduser) onlarca küçük program çalıştırıyordu.
+# Hesap dosyaları ISO'dakiyle aynı değilse dokunulmaz, casper kendi yolundan kurar.
+canos_kullanici() {
+  if ! grep -q "^$USERNAME:" /root/etc/passwd; then
+    for _d in passwd group shadow gshadow; do cmp -s /canos/taban-$_d /root/etc/$_d || return 1; done
+    (cd /root && cpio -i < /canos/kullanici.cpio) >/dev/null 2>&1
+    grep -q "^$USERNAME:" /root/etc/passwd && grep -q "^$USERNAME:" /root/etc/shadow && [ -d "/root/home/$USERNAME/Desktop" ] || return 1
+  fi
+  : > /conf/canos-hizli
+}
+
+# Açılışta okunan dosyalar squashfs'in başında, kullanılma sırasıyla durur (tools/hizli_acilis.sh). Burada arka planda düz okunur:
+# USB, işlemci çalışırken boş durmaz. casper/onoku satırları: ad başlangıç_MB uzunluk_MB
+canos_onoku() {
+  _s=$1/casper/filesystem.squashfs; [ -z "$TORAM" ] && [ -f "$1/casper/onoku" ] || return 0
+  [ "$(awk '/^MemTotal/{print int($2/1024)}' /proc/meminfo)" -gt 3000 ] || return 0
+  _n=; for _k in /sys/bus/pci/devices/*; do case "$(cat "$_k/vendor") $(cat "$_k/class")" in "0x10de 0x03"*) _n=1;; esac; done
+  while read -r _a _b _u; do
+    case $_a in tarayici) continue;; nvidia) [ -n "$_n" ] && ! grep -qw nomodeset /proc/cmdline || continue;; esac
+    dd if="$_s" of=/dev/null bs=1M skip="$_b" count="$_u" </dev/null >/dev/null 2>&1 3<&- 4<&- 6>&- 7>&- &
+  done < "$1/casper/onoku"
+}

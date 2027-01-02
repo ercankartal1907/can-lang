@@ -1,0 +1,18 @@
+#!/bin/sh
+# Canlı oturumun makineye bağlı ayarları. Her açılışta yeniden yazılır: aynı USB başka bilgisayara takılabilir.
+[ "$1" = prereqs ] && exit 0
+# Saat: Windows donanım saatini yerel saatle tutar. Karar systemd başlamadan verilmeli; sonradan verilirse çekirdek
+# internet saatini donanıma UTC yazar ve Windows geri kalır. USB olmayan bir diskte Windows bölümü varsa yerel, yoksa UTC.
+udevadm settle
+S=UTC
+for b in /sys/class/block/*; do
+  case "$(readlink -f "$b")" in */usb*|*/virtual/*) continue;; esac
+  case "$(udevadm info -q property -p "$b" 2>/dev/null)" in
+    *ID_FS_TYPE=ntfs*|*ID_FS_TYPE=BitLocker*|*ID_PART_ENTRY_TYPE=e3c9e316-0b5c-4db8-817d-f92df00215ae*) S=LOCAL;; esac
+done
+printf '0.0 0 0\n0\n%s\n' $S > /root/etc/adjtime
+# Canlı oturumda arka planda paket listesi indirilmesin: açılışın hemen ardından işlemciyi, belleği ve interneti tutuyordu
+mkdir -p /run/systemd/system; for b in apt-daily.timer apt-daily-upgrade.timer; do ln -sf /dev/null /run/systemd/system/$b; done
+# Bellekteki üst kat, canos-kayit'ın okuyabilmesi için görünür kalsın
+if [ -d /run/canos/kayit/upper ]; then mkdir -p /run/canos/ust; mount --bind /cow /run/canos/ust; fi
+exit 0

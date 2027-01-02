@@ -1,0 +1,8 @@
+{
+  "CMD_BROWSER":  {"komut": "canos-tarayici", "aciklama": "Tarayiciyi ac", "arguman": true},
+  "CMD_TERMINAL": {"komut": "xfce4-terminal", "aciklama": "Terminali ac"},
+  "CMD_FILES":    {"komut": "thunar", "aciklama": "Dosya yoneticisini ac", "arguman": true},
+  "CMD_STEAM":    {"komut": "steam", "aciklama": "Steam'i ac"},
+  "CMD_CAN_STUDIO": {"komut": "can-studio", "aciklama": "CAN Studio'yu ac"},
+  "CMD_SETTINGS": {"komut": "canos-ayarlar", "aciklama": "Ayarlari ac"}
+}

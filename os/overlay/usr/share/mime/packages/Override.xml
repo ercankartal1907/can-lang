@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Dosya Gezgini'ndeki Tür sütunu: paketteki listede Türkçesi olmayanlar -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="inode/directory"><comment>Folder</comment><comment xml:lang="tr">Dosya klasörü</comment></mime-type>
+  <mime-type type="text/plain"><comment>Text document</comment><comment xml:lang="tr">Metin belgesi</comment></mime-type>
+  <mime-type type="application/x-desktop"><comment>Shortcut</comment><comment xml:lang="tr">Kısayol</comment></mime-type>
+  <mime-type type="application/x-shellscript"><comment>Shell script</comment><comment xml:lang="tr">Kabuk betiği</comment></mime-type>
+</mime-info>

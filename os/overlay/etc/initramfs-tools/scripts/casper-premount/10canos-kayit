@@ -1,0 +1,63 @@
+#!/bin/sh
+# Canlı USB kapanınca da hatırlasın. Oturumda yazılanlar bellekte kalır (USB'ye doğrudan yazmak her şeyi yavaşlatıyordu);
+# canos-kayit bunları aralıklı ve kapanışta "writable" bölümüne yazar. Bölüm burada denetlenir ve sistemin altına salt okunan kat olarak konur.
+# Bölüm başka bir diskteyse ya da onarılamıyorsa kullanılmaz, sistem temiz açılır; veriye dokunulmaz.
+# canos.sifirla: eski kayıtlar bölümün içinde upper-eski klasörüne alınır, sistem baştan başlar.
+# canos.surum=X: USB'ye sonradan eklenen sürüm (/surum/X/katman.squashfs) ISO'daki sistemin üstüne kat olur (bkz. /usr/lib/canos/surum).
+# canos.asama=1|2: menü iki kez masaüstüne ulaşılamadığını saydı. Sistem değişiklikleri "geri-alinan" klasörüne taşınır; belgeler, tarayıcı, Wi-Fi kalır.
+[ "$1" = prereqs ] && exit 0
+grep -qw persistent /proc/cmdline || exit 0
+temiz() { echo "canos-kayit: $1"; printf 'PERSISTENT=""\nNOPERSISTENT="Yes"\n' >> /conf/param.conf; exit 0; }
+disk() { d=$(readlink -f "/sys/class/block/$(basename "$(readlink -f "$1")")"); [ -f "$d/partition" ] && d=${d%/*}; echo "$d"; }
+L=/dev/disk/by-label
+i=0; while [ ! -e $L/CANOS ] && [ $i -lt 40 ]; do sleep 0.5; i=$((i+1)); done
+udevadm settle
+[ -e $L/CANOS ] || exit 0
+U=$(disk $L/CANOS); U=/dev/${U##*/}
+case "$U" in /dev/sr*) exit 0;; esac          # CD/DVD: kayıt yeri yok
+. /scripts/casper-helpers
+find_or_create_persistent_partition "$U"
+[ -e $L/writable ] || temiz "USB'de kayıt için yer yok"
+[ "$(disk $L/writable)" = "$(disk "$U")" ] || temiz "writable bölümü bu USB'de değil"
+B=$(readlink -f $L/writable)
+e2fsck -p "$B"; [ $? -lt 4 ] || { e2fsck -fy "$B"; [ $? -lt 4 ] || temiz "kayıt bölümü onarılamadı"; }
+# ISO USB'nin bütününden bağlanınca çekirdek bölümlerini "meşgul" sayar; kayıt bölümü bu yüzden döngü aygıtıyla açılır. ISO'nun okunuşu değişmez.
+modprobe -q loop; modprobe -q ext4; D=$(losetup --direct-io=on -f --show "$B" || losetup -f --show "$B") && [ -b "$D" ] || temiz "döngü aygıtı açılamadı"
+K=/run/canos/kayit; mkdir -p $K; mount -t ext4 -o rw,noatime,noinit_itable "$D" $K || { losetup -d "$D"; temiz "kayıt bölümü açılamadı"; }
+if grep -qw canos.sifirla /proc/cmdline && [ -d $K/upper ]; then rm -rf $K/upper-eski $K/upper-eski-*; mv $K/upper $K/upper-eski
+  for k in $K/kalan-* $K/ara; do [ ! -d "$k" ] || mv "$k" "$K/upper-eski-${k##*/}"; done; fi
+mkdir -p $K/upper $K/iz
+deger() { sed -n "s/.*canos\.$1=\([0-9.]*\).*/\1/p" /proc/cmdline; }
+# Kattan masaüstünü bozabilecek her şey taşınır. Yerinde kalan: belgeler, programların verisi, tarayıcı, Wi-Fi ve Bluetooth kayıtları
+ayikla() {
+  ( cd "$1" && for y in * .[!.]* etc/* etc/NetworkManager/* var/* var/lib/* home/*/.[!.]* home/*/.config/* home/*/.local/share/*; do
+    [ -e "$y" ] || [ -L "$y" ] || continue
+    case "$y" in
+      home|etc|etc/NetworkManager|etc/NetworkManager/system-connections|var|var/lib|var/lib/bluetooth) continue;;
+      home/*/.cache|home/*/.profile|home/*/.bash_profile|home/*/.x*|home/*/.X*|home/*/.gtkrc*|home/*/.themes|home/*/.icons|home/*/.pam_environment) ;;
+      home/*/.config/xfce4|home/*/.config/autostart|home/*/.config/gtk-*|home/*/.config/can-os|home/*/.config/systemd|home/*/.config/dconf|home/*/.config/environment.d|home/*/.config/fontconfig|home/*/.config/pulse|home/*/.config/pipewire|home/*/.config/wireplumber) ;;
+      home/*/.local/share/themes|home/*/.local/share/icons|home/*/.local/share/applications|home/*/.local/share/fonts) ;;
+      home/*) continue;;
+    esac
+    mkdir -p "$2/$y"; rm -rf "$2/$y"; mv "$y" "$2/$y"; done ); }
+# Birden kapanmış oturumun ara kopyası: kendi katı olur, en yenisi üstte
+if [ -d $K/ara ]; then n=00; for k in $K/kalan-*; do [ -d "$k" ] && { n=${k##*/kalan-}; n=${n%%-*}; }; done; mv $K/ara $K/$(printf 'kalan-%02d' $((1$n - 99))); fi
+S=$(deger surum)
+case "$(deger asama)" in
+1) rm -rf $K/geri-alinan; for k in $K/kalan-*; do case "$k" in *-uyum-*) continue;; esac; [ ! -d "$k" ] || ayikla "$k" "$K/geri-alinan/${k##*/}"; done;;
+2) if [ ! -e $K/asama2 ]; then rm -rf $K/geri-alinan/upper $K/kalan-*-uyum-*; for k in $K/upper $K/kalan-*; do [ ! -d "$k" ] || ayikla "$k" "$K/geri-alinan/${k##*/}"; done; : > $K/asama2; fi; S=;;
+esac
+kat=$K/upper; for k in $K/kalan-*; do case "$k" in *-uyum-"$S") ;; *-uyum-*) continue;; esac; [ -d "$k" ] && kat="$k:$kat"; done
+# Eklenen sürüm bağlanamazsa menünün dosyası önceki sürüme çevrilip yeniden başlatılır (bu çekirdek ISO'dakiyle aynı olmayabilir)
+if [ -n "$S" ]; then
+  modprobe -q squashfs; mkdir -p /run/canos/katman
+  if s=$(losetup -r -f --show "$K/surum/$S/katman.squashfs") && mount -t squashfs -o ro,noatime "$s" /run/canos/katman; then kat="$kat:/run/canos/katman"
+  else
+    echo "canos-kayit: CAN OS $S okunamadı, önceki sürüme dönülüyor"; E=$K/acilis/cevre; o=$(sed -n 's/^onceki=//p' $E); [ "$o" != "$S" ] || o=
+    printf '%-1024s' "$(printf '# GRUB Environment Block\nsurum=%s\nonceki=\nyeni=0\ndeneme=0\nasama=0\nbozuk=%s\n#' "${o:-temel}" "$S")" | tr ' ' '#' | sed 's/^##GRUB#Environment#Block/# GRUB Environment Block/' 1<> $E
+    sync; umount $K; sync; sleep 2; reboot -f
+  fi
+fi
+# casper kendi kayıt yolunu kullanmasın: üst kat bellekte kalır. LIVEMEDIA: bölümleri tek tek deneyip kayıt bölümünü ikinci kez bağlamasın
+printf 'PERSISTENT=""\nNOPERSISTENT="Yes"\nLIVEMEDIA=%s\nCANOS_KAT=%s\n' "$U" "$kat" >> /conf/param.conf
+exit 0

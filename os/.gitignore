@@ -1,0 +1,6 @@
+__pycache__/
+work/
+out/
+*.iso
+paket/canos-wine_*.deb
+*.deb

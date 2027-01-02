@@ -1,0 +1,13 @@
+[Unit]
+Description=CAN OS: kapanış kaydı
+DefaultDependencies=no
+After=local-fs.target canos-kayit.service systemd-journald.socket
+Before=sysinit.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=-/usr/lib/canos/iz kapanis
+TimeoutStopSec=10

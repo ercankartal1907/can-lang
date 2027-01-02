@@ -1,0 +1,3 @@
+#!/bin/sh
+# Hız ve Görüntü: canos-hiz [bilgisayar|internet|goruntu]   canos-hiz --yazi: ölçümü uçbirimde gösterir
+exec python3 -B /opt/canos-hiz/pencere.py "$@"

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Düğmelerim penceresi. canos-dugme dene: kaydedilmemiş düğmeyi girişten (JSON) okuyup çalıştırır.
+[ "$1" != dene ] || exec /usr/bin/python3 -B /opt/canos-dugme/isler.py dene
+exec /usr/bin/python3 -B /opt/canos-dugme/pencere.py

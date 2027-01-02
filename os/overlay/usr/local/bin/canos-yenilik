@@ -1,0 +1,10 @@
+#!/bin/sh
+# Ne değişti? penceresi. --bir-kez: oturum açılışı çağırır, yalnız sürüm değiştiyse açar (değişmediyse Python bile başlamaz).
+if [ "$1" = --bir-kez ]; then
+  I="$HOME/.config/can-os/son-surum"; . /etc/can-os/surum 2>/dev/null; read -r E 2>/dev/null < "$I"
+  [ "$E" != "$CANOS_SURUM" ] || exit 0
+  mkdir -p "${I%/*}"; echo "$CANOS_SURUM" > "$I"
+  [ -e "$HOME/.config/can-os/karsilandi" ] || exit 0      # ilk kurulum: karşılama penceresindeki düğmeden açılır
+  sleep 5
+fi
+exec /usr/bin/python3 -B /opt/canos-yenilik/yenilik.py

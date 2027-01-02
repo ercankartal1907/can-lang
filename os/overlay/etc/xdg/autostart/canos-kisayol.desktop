@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS kısayolları ve pano
+Exec=canos-kisayol
+NoDisplay=true
+OnlyShowIn=XFCE;

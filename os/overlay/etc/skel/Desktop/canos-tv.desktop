@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CAN TV
+Comment=M3U/M3U8 listeleri ve yayın bağlantılarıyla televizyon
+Exec=can-tv
+Icon=video-television
+Terminal=false
+Categories=AudioVideo;Video;Player;TV;

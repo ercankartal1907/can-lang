@@ -1,0 +1,162 @@
+#!/usr/bin/python3 -I
+"""Canlı USB'nin hafızası. Oturumda değişen her şey bellekte durur; burası onu USB'deki kayıt bölümüne yazar.
+  kayit ara      oturum sürerken (canos-kayit-ara.timer): "ara" klasörüne yavaş yavaş kopyalar; tarayıcı profili kapanışa kalır
+  kayit kapanis  kapanırken: "ara"yı tamamlayıp "kalan-NN" katı yapar, bölümü yazmaya kapatır
+"upper" masaüstüne ulaştığı bilinen son hâldir; üstündeki "kalan-NN" katları ondan sonraki oturumlardır. Oturum masaüstüne ulaştıysa altındaki
+katlar da sağlamdır: kapanışta "upper"e işlenir (yeniden yazılmaz, taşınır). Ulaşamadıysa ayrı durur, iki kez olursa 10canos-kayit onları kenara alır.
+Bilgisayar birden kapanırsa "ara" sonraki açılışta "kalan-NN" olur. Kapanışın sonunda bekleyen güncellemeye geçilir (surum).
+Kat (overlay) biçimi korunur: silinen dosya 0:0 karakter aygıtı, baştan kurulan klasör trusted.overlay.opaque=y."""
+import fnmatch, os, shutil, stat, subprocess, sys, time
+
+UST, KOK = "/run/canos/ust/upper", "/run/canos/kayit"
+KAT, ARA, ROFS, KATMAN = KOK + "/upper", KOK + "/ara", "/rofs", "/run/canos/katman"
+SAGLAM = "/run/canos/oturum/masaustu"
+OPAK = "trusted.overlay.opaque"
+ATLA = ("tmp", "run", "cdrom", "rofs", "media", "mnt", "var/tmp", "var/crash", "var/log/journal", "var/log/casper.log", "var/log/canos-acilis", "var/lib/apt/lists", "var/cache/apt", "root/.cache", "etc/adjtime", "etc/fstab", "etc/casper.conf",
+        "home/*/.xsession-errors*", "home/*/.Xauthority", "home/*/.ICEauthority", "*/.canos-yeni-*")
+ONBELLEK = ("mesa_shader_cache*", "nvidia", "radv_builtin_shaders*")        # oyun gölgeleyicileri kalsın: silinirse oyun her seferinde takılır
+ARADA = ("home/*/.mozilla", "home/*/.config/mozilla", "home/*/.config/google-chrome", "home/*/.config/chromium", "home/*/.local/share/gvfs-metadata", "var/log", "var/lib/systemd", "var/lib/NetworkManager/*.lease")
+BOS = 200 << 20
+
+
+def atla(y, tur):
+    if any(fnmatch.fnmatchcase(y, d) for d in ATLA): return True
+    p = y.split("/")
+    if len(p) == 4 and p[0] == "home" and p[2] == ".cache": return not any(fnmatch.fnmatchcase(p[3], d) for d in ONBELLEK)
+    return tur == "ara" and any(fnmatch.fnmatchcase(y, d) for d in ARADA)
+
+
+def sil(y):
+    try: s = os.lstat(y)
+    except FileNotFoundError: return
+    shutil.rmtree(y) if stat.S_ISDIR(s.st_mode) else os.unlink(y)
+
+
+def oznitelik(y, ad=OPAK):
+    try: return os.getxattr(y, ad, follow_symlinks=False)
+    except OSError: return b""
+
+
+def kimlik(k, h, s):
+    """sahip, izin, ek öznitelik, zaman"""
+    os.chown(h, s.st_uid, s.st_gid, follow_symlinks=False)
+    if stat.S_ISLNK(s.st_mode): return
+    os.chmod(h, stat.S_IMODE(s.st_mode))
+    ist = {a for a in os.listxattr(k) if not a.startswith("trusted.overlay.")}
+    for a in ist: os.setxattr(h, a, os.getxattr(k, a))
+    for a in os.listxattr(h):
+        if a not in ist and not a.startswith("trusted.overlay."): os.removexattr(h, a)
+    os.utime(h, ns=(s.st_atime_ns, s.st_mtime_ns))
+
+
+def ayni(s, h):
+    try: d = os.lstat(h)
+    except FileNotFoundError: return False
+    return (s.st_mode, s.st_uid, s.st_gid, s.st_rdev) == (d.st_mode, d.st_uid, d.st_gid, d.st_rdev) and (stat.S_ISCHR(s.st_mode) or (s.st_size, s.st_mtime_ns) == (d.st_size, d.st_mtime_ns))
+
+
+class Yazici:
+    """kaynak katı hedef kata işler. ayna: hedefte fazladan olan da silinir (ara kopya). tasi: ikisi de USB'de, dosya kopyalanmaz taşınır."""
+    def __init__(self, tur, kaynak, hedef, ayna=False, tasi=False): self.tur, self.k, self.h, self.ayna, self.tasi = tur, kaynak, hedef, ayna, tasi; self.n = self.bayt = self.hata = 0
+
+    def dosya(self, k, h, s):
+        if self.tasi:
+            if os.path.isdir(h) and not os.path.islink(h): sil(h)
+            return os.replace(k, h)
+        g = os.path.join(os.path.dirname(h), f".canos-yeni-{os.getpid()}")
+        try:
+            with open(k, "rb") as o, open(g, "wb") as y:
+                while p := o.read(1 << 20):
+                    if self.bayt % (64 << 20) < (1 << 20) and os.statvfs(KOK).f_bavail * os.statvfs(KOK).f_frsize < BOS: raise OSError(28, "USB'de yer kalmadı")
+                    y.write(p); self.bayt += len(p)
+                    if self.tur == "ara": y.flush(); os.fdatasync(y.fileno()); time.sleep(.2)      # USB okumaya da zaman bulsun
+            kimlik(k, g, s)
+            if os.path.isdir(h) and not os.path.islink(h): sil(h)
+            os.replace(g, h)
+        finally:
+            if os.path.lexists(g): os.unlink(g)
+
+    def altta(self, y):
+        """Silindi işareti yalnız salt okunur sistemde örtülecek bir şey varsa konur; yoksa kat tek başına kalınca işaretin kendisi dosya gibi görünür."""
+        p = os.path.dirname(y)
+        while p:
+            if oznitelik(os.path.join(KAT, p)) == b"y": return False
+            p = os.path.dirname(p)
+        return any(os.path.lexists(os.path.join(t, y)) for t in (ROFS, KATMAN))
+
+    def gez(self, kok=""):
+        for ad in sorted(os.listdir(os.path.join(self.k, kok))):
+            y = os.path.join(kok, ad)
+            if atla(y, self.tur): continue
+            try: self.bir(y)
+            except FileNotFoundError as x:
+                if os.path.lexists(self.k + "/" + y): self.hata += 1; print(f"canos-kayit: {y}: {x}", file=sys.stderr)   # yoksa: kopyalanırken silinmiş geçici dosya
+            except OSError as x:
+                self.hata += 1; print(f"canos-kayit: {y}: {x}", file=sys.stderr)
+                if x.errno == 28: raise
+
+    def bir(self, y):
+        k, h = os.path.join(self.k, y), os.path.join(self.h, y); s = os.lstat(k)
+        if stat.S_ISDIR(s.st_mode):
+            opak = oznitelik(k) == b"y"
+            if not opak and os.path.lexists(h) and stat.S_ISCHR(os.lstat(h).st_mode):      # önceki oturumda silinmişti: alttaki sistemin klasörü geri görünmesin
+                opak = True
+                if self.tasi: os.setxattr(k, OPAK, b"y")
+            if opak and self.tasi:                                     # baştan kurulan klasör bütün taşınır: yarıda kesilse de kaynakta tam durur
+                if os.path.lexists(h): sil(h)
+                self.n += 1; return os.rename(k, h)
+            d = os.lstat(h) if os.path.lexists(h) else None
+            if d and not stat.S_ISDIR(d.st_mode): sil(h); d = None
+            if d and (opak or self.ayna):                              # baştan kurulmuş klasör: artık olmayanlar gider, yenisi alttakini örter
+                var = set(os.listdir(k))
+                for a in os.listdir(h):
+                    if a not in var and not atla(os.path.join(y, a), self.tur): sil(os.path.join(h, a))
+            if not d: os.mkdir(h)
+            if opak: os.setxattr(h, OPAK, b"y")
+            self.gez(y); d = os.lstat(h)
+            if (s.st_mode, s.st_uid, s.st_gid, s.st_mtime_ns) != (d.st_mode, d.st_uid, d.st_gid, d.st_mtime_ns): kimlik(k, h, s)
+            return
+        if stat.S_ISSOCK(s.st_mode) or stat.S_ISFIFO(s.st_mode) or ayni(s, h): return
+        if self.tur == "ara" and stat.S_ISREG(s.st_mode) and time.time() - s.st_mtime < 5: return
+        self.n += 1
+        if stat.S_ISREG(s.st_mode): return self.dosya(k, h, s)
+        sil(h)
+        if stat.S_ISCHR(s.st_mode) and s.st_rdev == 0 and self.h == KAT and not self.altta(y): return
+        if stat.S_ISLNK(s.st_mode): os.symlink(os.readlink(k), h)
+        else: os.mknod(h, s.st_mode, s.st_rdev)
+        kimlik(k, h, s)
+
+
+def sira(k): return 1 + max([int(x.split("-")[1]) for x in k], default=0)
+
+
+def main():
+    tur = sys.argv[1]; t = time.time()
+    if not (os.path.isdir(UST) and os.path.isdir(KAT)): return
+    if tur == "kapanis": subprocess.run(["plymouth", "display-message", "--text=Kaydediliyor, USB'yi çıkarma"], capture_output=True)
+    eski = sorted(k for k in os.listdir(KOK) if k.startswith("kalan-"))
+    for a in os.listdir(ARA) if os.path.isdir(ARA) else ():
+        if not os.path.lexists(f"{UST}/{a}"): sil(f"{ARA}/{a}")
+    os.makedirs(ARA, exist_ok=True); isler = [Yazici(tur, UST, ARA, ayna=True)]
+    if tur == "kapanis" and os.path.exists(SAGLAM):                    # bu oturum masaüstüne ulaştı: altındaki katlar sağlam, upper'a işlenir
+        acik = open("/proc/cmdline").read().split()
+        for k in eski:
+            if "-uyum-" in k and "canos.surum=" + k.split("-uyum-")[1] not in acik: sil(f"{KOK}/{k}")      # açılmayan sürümün katı
+            else: isler.append(Yazici(tur, f"{KOK}/{k}", KAT, tasi=True))
+    for w in isler:
+        try: w.gez()
+        except OSError as x: w.hata += 1; print("canos-kayit:", x, file=sys.stderr)
+        subprocess.run(["sync", "-f", KOK])
+        if w.tasi:
+            if w.hata: break                                           # alttaki işlenemediyse üsttekiler de bekler
+            sil(w.k)
+        elif tur == "kapanis" and not w.hata: os.rename(ARA, f"{KOK}/kalan-{sira(eski):02d}")
+    if tur == "kapanis" and not any(w.hata for w in isler):
+        k = [k for k in os.listdir(KOK) if k.startswith("kalan-")]
+        if len(k) == 1: os.rename(f"{KOK}/{k[0]}", KOK + "/kalan-01")
+        subprocess.run(["sync", "-f", KOK]); subprocess.run(["/usr/lib/canos/surum", "gecis"])
+    print(f"canos-kayit {tur}: {sum(w.n for w in isler)} dosya, {sum(w.bayt for w in isler) >> 20} MB, {time.time() - t:.1f} sn, {sum(w.hata for w in isler)} hata", flush=True)
+    if tur == "kapanis": subprocess.run(["mount", "-o", "remount,ro", KOK])
+
+
+if __name__ == "__main__": main()

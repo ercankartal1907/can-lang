@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Yapım Stüdyosu
+Comment=Sunum, video ve fotoğraf işlerini bir cümleyle yap
+Exec=canos-yapim
+Icon=applications-multimedia
+Categories=AudioVideo;Graphics;
+Keywords=sunum;video;foto;kurgu;canva;
+Terminal=false

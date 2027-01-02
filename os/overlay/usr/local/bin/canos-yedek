@@ -1,0 +1,95 @@
+#!/usr/bin/python3
+"""Yedekleme penceresi: dosyaları USB belleğe kopyalar, geri yükler. Yalnız pencere açıkken çalışır."""
+import os, subprocess, threading, time
+import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gio, GLib, Gtk, Pango
+import canos_ortak, canos_yedekle as y
+
+
+def et(t, *sinif, sar=False):
+    e = Gtk.Label(label=t, xalign=0, wrap=sar, ellipsize=Pango.EllipsizeMode.NONE if sar else Pango.EllipsizeMode.MIDDLE)
+    for s in sinif: e.get_style_context().add_class(s)
+    return e
+
+
+def gb(b): return f"{b / 1e9:.1f} GB".replace(".", ",") if b >= 1e9 else f"{b / 1e6:.0f} MB" if b >= 1e6 else f"{-(-b // 1000)} KB"
+
+
+class Yedek(Gtk.Window):
+    def __init__(self):
+        super().__init__(title="Yedekleme", icon_name="drive-removable-media", default_width=560, default_height=560); self.set_position(Gtk.WindowPosition.CENTER)
+        canos_ortak.tema_uygula(self); self.connect("delete-event", self.kapat); self.surec = []; self.denenen = set(); self.mesgul = False
+        d = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=18); self.add(d)
+        d.pack_start(et("Yedekleme", "baslik"), False, False, 0)
+        d.pack_start(et("Dosyalarını USB belleğe ya da diske kopyalar. Hiçbir dosyayı silmez; değişen dosyanın eski hâli de diskte kalır.", "soluk", sar=True), False, False, 0)
+        self.disk = Gtk.ComboBoxText(); self.disk.connect("changed", lambda _c: self.guncelle()); d.pack_start(self.disk, False, False, 0)
+        self.bilgi = et("", "soluk", sar=True); d.pack_start(self.bilgi, False, False, 0)
+        k = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4); self.sec = {}
+        for ad, yol in y.klasorler().items():
+            c = Gtk.CheckButton(label=ad, active=ad != "İndirilenler", tooltip_text=yol); self.sec[ad] = c; k.pack_start(c, False, False, 0)
+        s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True); s.add(k); d.pack_start(s, True, True, 0)
+        self.cubuk = Gtk.ProgressBar(show_text=True, no_show_all=True); d.pack_start(self.cubuk, False, False, 0)
+        h = Gtk.Box(spacing=8, halign=Gtk.Align.END); d.pack_start(h, False, False, 0)
+        self.geri = Gtk.Button(label="Geri yükle"); self.geri.get_style_context().add_class("ayar"); self.geri.connect("clicked", self.geri_al)
+        self.ana = Gtk.Button(label="Şimdi yedekle"); self.ana.get_style_context().add_class("ana"); self.ana.connect("clicked", self.yedekle)
+        h.pack_start(self.geri, False, False, 0); h.pack_start(self.ana, False, False, 0)
+        self.izle = Gio.VolumeMonitor.get()                    # disk takılıp çıkarılınca liste yenilenir
+        for o in ("mount-added", "mount-removed", "volume-added", "volume-removed"): self.izle.connect(o, lambda _i, _d, o=o: (self.denenen.clear() if o == "volume-removed" else None, self.yenile()))
+        self.yenile()
+
+    def yenile(self):
+        if self.mesgul: return
+        self.diskler = y.diskler(bagla=self.bagla); self.disk.remove_all()
+        for d in self.diskler: self.disk.append_text(f"{d['ad']} · {gb(d['bos'])} boş")
+        self.disk.set_active(0 if self.diskler else -1); self.guncelle()
+
+    def bagla(self, aygit):
+        """Pencere açıkken takılan belleği bir kez bağlamayı dener (Dosyalar'da tıklamakla aynı)"""
+        if aygit in self.denenen: return False
+        self.denenen.add(aygit)
+        try: return subprocess.run(["udisksctl", "mount", "-b", aygit, "--no-user-interaction"], capture_output=True, timeout=20).returncode == 0
+        except (OSError, subprocess.TimeoutExpired): return False
+
+    def secili(self):
+        i = self.disk.get_active(); return self.diskler[i] if 0 <= i < len(self.diskler) else None
+
+    def guncelle(self):
+        d = self.secili(); self.var = y.yedekler(d) if d else []
+        if not d: m = "USB bellek takılı değil. Takınca burada görünür. Görünmezse Dosyalar'da bir kez üstüne tıkla."
+        elif not self.var: m = "Bu diskte henüz yedek yok."
+        else: m = "Son yedek: " + (time.strftime("%d.%m.%Y %H:%M", time.localtime(self.var[0][1])) if self.var[0][1] else "yarım kalmış") + ("" if self.var[0][0] == y.yer(d) else f" (başka bilgisayar: {os.path.basename(self.var[0][0])})")
+        if d and d["tur"] == "vfat": m += "\nBu disk FAT32: 4 GB'tan büyük dosyalar kopyalanamaz."
+        self.bilgi.set_text(m); self.ana.set_sensitive(bool(d) and not self.mesgul); self.geri.set_sensitive(bool(self.var) and not self.mesgul)
+
+    def kutu(self, tur, dugme, m, ek=""):
+        k = Gtk.MessageDialog(transient_for=self, modal=True, message_type=tur, buttons=dugme, text=m, secondary_text=ek); c = k.run(); k.destroy(); return c
+
+    def yedekle(self, _b): d = self.secili(); s = [a for a, c in self.sec.items() if c.get_active()]; self.baslat(lambda b: y.yedekle(d, s, b, self.surec), "Yedek tamamlandı. Diski çıkarmadan önce Dosyalar'da \"Çıkar\"a bas.")
+
+    def geri_al(self, _b):
+        k = self.var[0][0]
+        if self.kutu(Gtk.MessageType.QUESTION, Gtk.ButtonsType.YES_NO, "Yedek geri yüklensin mi?", "Yalnız bilgisayarda olmayan dosyalar gelir. Var olan dosyalarına dokunulmaz.") == Gtk.ResponseType.YES:
+            self.baslat(lambda b: y.geri_yukle(k, b, self.surec), "Geri yükleme tamamlandı.")
+
+    def baslat(self, is_, tamam):
+        self.mesgul = True; self.surec.clear(); self.guncelle(); self.cubuk.show()
+        def durum(a, o): self.cubuk.set_text(f"{a} %{o}"); self.cubuk.set_fraction(o / 100)
+        def calis():
+            try: r = is_(lambda a, o: GLib.idle_add(durum, a, o)); s = (Gtk.MessageType.INFO, tamam + f" ({gb(r['bayt'])} kopyalandı)", "\n".join(r["sorun"][:8])) if not r["sorun"] else (Gtk.MessageType.WARNING, f"Bitti, ama {len(r['sorun'])} dosya kopyalanamadı.", "\n".join(r["sorun"][:8]))
+            except InterruptedError: s = None
+            except OSError as e: s = (Gtk.MessageType.ERROR, "Olmadı.", str(e))
+            GLib.idle_add(bitti, s)
+        def bitti(s):
+            self.mesgul = False; self.cubuk.hide(); self.yenile()
+            if s: self.kutu(s[0], Gtk.ButtonsType.OK, s[1], s[2])
+        threading.Thread(target=calis, daemon=True).start()
+
+    def kapat(self, *_):
+        if self.mesgul:
+            if self.kutu(Gtk.MessageType.QUESTION, Gtk.ButtonsType.YES_NO, "Kopyalama sürüyor. Durdurulsun mu?", "Sonraki yedek kaldığı yerden sürer.") != Gtk.ResponseType.YES: return True
+            for p in self.surec: p.terminate() if p.poll() is None else None
+        Gtk.main_quit()
+
+
+if __name__ == "__main__": Yedek().show_all(); Gtk.main()

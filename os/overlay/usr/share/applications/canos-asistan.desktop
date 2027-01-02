@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=CAN Asistan
+Exec=can-asistan
+X-CANOS-Sinif=can_asistan.py
+Icon=internet-chat
+Terminal=false
+Categories=Utility;
+Comment=İnternetsiz Türkçe yapay zekâ yardımcısı
+Keywords=asıstan;yapay zeka;model;

@@ -1,0 +1,20 @@
+#!/bin/bash
+# İmzasına bakıp CAN OS yükseltme dosyasını çalıştırır: sudo canos-yukselt CAN_OS_Yukselt_SÜRÜM.run
+# İmza, 2. satır çıkarılmış dosyanın özetini Ed25519 ile onaylar. Güvenilen açık anahtarlar: /etc/can-os/imza/*.pub
+export LC_ALL=C.UTF-8
+die() { echo; echo "HATA: $*"; exit 1; }
+[ "$(id -u)" = 0 ] || die "Yönetici olarak çalıştır: sudo canos-yukselt DOSYA"
+[ -f "$1" ] || die "Dosya bulunamadı: $1"
+T=$(mktemp -d /var/tmp/canos-imza.XXXX) || die "Geçici klasör açılamadı."; trap 'rm -rf "$T"' EXIT
+# Denetlenen ile çalışan aynı dosya olsun: önce yalnız yöneticinin yazabildiği yere kopyalanır
+F=$T/yukselt.run; cp -- "$1" "$F" || die "Dosya okunamadı."
+ls /etc/can-os/imza/*.pub >/dev/null 2>&1 || {
+  echo "Bu sistemde imza anahtarı yok, dosyanın kimden geldiği denetlenemiyor."
+  read -r -p "Dosyayı güvendiğin yerden indirdiysen devam et. Devam edilsin mi? (e/h) " c
+  case "$c" in e|E|evet) bash "$F" "${@:2}"; exit $?;; *) echo "Vazgeçildi."; exit 0;; esac; }
+printf 'CAN OS yukseltme\n%s\n' "$({ head -n 1 "$F"; tail -n +3 "$F"; } | sha512sum | cut -d' ' -f1)" > "$T/metin"
+# Anahtar değişirken dosyada iki imza olabilir (virgülle ayrılır); biri tutarsa yeter
+for i in $(sed -n '2s/^# CANOS-IMZA:\([A-Za-z0-9+/=,]*\)$/\1/p;2q' "$F" | tr ',' ' '); do for a in /etc/can-os/imza/*.pub; do
+  echo "$i" | base64 -d > "$T/imza" 2>/dev/null && openssl pkeyutl -verify -pubin -inkey "$a" -rawin -in "$T/metin" -sigfile "$T/imza" >/dev/null 2>&1 && { echo "İmza doğru ($(basename "$a" .pub))."; bash "$F" "${@:2}"; exit $?; }
+done; done
+die "Dosyanın imzası yok ya da tutmuyor. Dosya değiştirilmiş olabilir, kurulmadı."

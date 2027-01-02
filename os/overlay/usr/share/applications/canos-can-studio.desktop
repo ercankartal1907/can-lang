@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=CAN Studio
+Exec=can-studio
+Icon=applications-development
+Terminal=false
+Categories=Development;
+Comment=CAN programlama dili düzenleyicisi
+Keywords=can studıo;kod;program yaz;

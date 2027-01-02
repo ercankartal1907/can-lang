@@ -1,0 +1,2 @@
+# Dosya Gezgini, Geri Dönüşüm Kutusu gibi tanıdık adlar: önce /usr/share/locale/tr@can, orada yoksa paketlerin kendi Türkçesi
+case "${LANGUAGE:-$LANG}" in tr|tr_TR|tr_TR.*) export LANGUAGE=tr@can:tr ;; esac

@@ -1,0 +1,2 @@
+overlay/opt/can-ai/can-ai, CAN AI 1.3.0 kaynagindan (github.com/ercankartal1907/can-ai, 57fea16) + linux-1.3.0.patch ile derlenmistir:
+  patch -p1 < linux-1.3.0.patch && cargo build --release      (Ubuntu 24.04, libssl-dev gerekir)

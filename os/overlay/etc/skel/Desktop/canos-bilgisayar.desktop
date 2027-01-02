@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Bu bilgisayar
+Exec=thunar computer:///
+Icon=computer
+Terminal=false
+Comment=Diskler ve takılı bellekler

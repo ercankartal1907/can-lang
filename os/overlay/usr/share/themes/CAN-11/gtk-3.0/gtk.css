@@ -1,0 +1,102 @@
+/* CAN OS yeni görünüm. CAN-Dark'a dokunmaz, üzerine yalnız görev çubuğu, başlat menüsü, hızlı panel ve giriş ekranını ekler. */
+@import url("../../CAN-Dark/gtk-3.0/gtk.css");
+
+/* ===== 3.15: pencereler, menüler ve listeler Windows 11 düzeninde. Renkler CAN'ın: lacivert zemin, turuncu vurgu ===== */
+/* ---- Düğmeler ve kutular: düz, küçük köşe ---- */
+button { border-radius: 5px; background-image: none; background-color: #252b43; border: 1px solid #353c5a; box-shadow: none; text-shadow: none; transition: background 90ms ease-out; }
+button:hover { background-image: none; background-color: #2e3552; border-color: #3d4566; box-shadow: none; }
+button:active, button:checked { background-image: none; background-color: #1f2439; border-color: #353c5a; box-shadow: none; }
+button.flat, toolbar button, .path-bar button, treeview header button { background-color: transparent; border-color: transparent; }
+button.flat:hover, toolbar button:hover, .path-bar button:hover { background-color: alpha(white, .08); border-color: transparent; }
+button.flat:active, button.flat:checked, toolbar button:active, .path-bar button:active { background-color: alpha(white, .05); }
+button:disabled { background-color: alpha(#252b43, .5); border-color: alpha(#353c5a, .5); }
+button.flat:disabled, toolbar button:disabled { background-color: transparent; border-color: transparent; }
+button.suggested-action, button.default { background-image: none; background-color: #ff8c24; border-color: #ff8c24; color: #0b0f1d; box-shadow: none; }
+button.suggested-action:hover, button.default:hover { background-image: none; background-color: #ff9d45; border-color: #ff9d45; box-shadow: none; }
+button.suggested-action:active, button.default:active { background-image: none; background-color: #e67a14; }
+button.destructive-action { background-image: none; background-color: #c42b2b; border-color: #c42b2b; }
+entry, spinbutton { border-radius: 5px; background-color: #1f2439; border: 1px solid #353c5a; }
+entry:focus, spinbutton:focus { border-color: #353c5a; box-shadow: inset 0 -2px 0 #ff8c24; }
+check { border-radius: 4px; }
+
+/* ---- Seçim: dolu turuncu yerine açık zemin, yazı beyaz kalır ---- */
+treeview.view:selected, treeview.view:selected:focus, row:selected, row:selected:hover, list row:selected, iconview.view:selected, iconview.view:selected:focus { background-color: #343a54; color: #ffffff; }
+row:selected label, treeview.view:selected label { color: #ffffff; background-color: transparent; }
+treeview.view:hover:not(:selected), row:hover:not(:selected) { background-color: #272d44; }
+iconview.view:selected { border-radius: 5px; }
+.thunar scrolledwindow.sidebar treeview.view:selected, .thunar scrolledwindow.sidebar treeview.view:active { background-color: #2a3048; color: #ffffff; background-image: linear-gradient(#ff8c24, #ff8c24); background-size: 3px 16px; background-position: 2px 50%; background-repeat: no-repeat; }
+.thunar scrolledwindow.sidebar treeview.view { background-color: #151927; padding: 3px 0; }
+.thunar scrolledwindow.sidebar treeview.view:hover:not(:selected) { background-color: #1f2438; }
+
+/* ---- Menüler ---- */
+menu, .menu, .popup, .csd menu { background-color: #1d2236; border: 1px solid #363d5c; border-radius: 8px; padding: 4px; }
+menuitem { border-radius: 5px; padding: 6px 12px; margin: 0; }
+menuitem:hover, menuitem:active { background-color: alpha(white, .09); color: #ffffff; }
+menuitem:hover *, menuitem:active * { color: #ffffff; }
+menubar > menuitem { padding: 4px 9px; }
+menu separator, .menu separator { background-color: #363d5c; margin: 4px -4px; }
+popover, popover.background { background-color: #1d2236; border: 1px solid #363d5c; border-radius: 8px; }
+tooltip, tooltip.background { background-color: #262c44; border: 1px solid #3d4566; border-radius: 5px; }
+scrollbar slider:hover { background-color: alpha(white, .55); }
+
+/* ---- Dosya Gezgini: üstte araç çubuğu, yuvarlak adres çubuğu, ince sütun başlıkları ---- */
+toolbar { background-image: none; background-color: #151927; border: none; padding: 5px 6px; }
+.thunar toolbar .path-bar.linked:not(.vertical) > button, .thunar .path-bar.linked:not(.vertical) > button:checked { background-image: none; background-color: #1f2439; border: 1px solid #1f2439; border-radius: 0; box-shadow: none; color: #cfd4e6; font-weight: 400; margin: 0; padding: 4px 8px; }
+.thunar toolbar .path-bar.linked:not(.vertical) > button:first-child { border-radius: 5px 0 0 5px; }
+.thunar toolbar .path-bar.linked:not(.vertical) > button:last-child { border-radius: 0 5px 5px 0; }
+.thunar toolbar .path-bar.linked:not(.vertical) > button:checked { background-color: #1f2439; color: #ffffff; font-weight: 600; }
+.thunar toolbar .path-bar.linked:not(.vertical) > button:hover { background-color: #2e3552; border-color: #2e3552; }
+toolbar button { padding: 5px 8px; min-width: 20px; min-height: 20px; margin: 0 1px; }
+treeview header button { border-width: 0 1px 0 0; border-style: solid; border-color: #2a3049; border-radius: 0; padding: 5px 8px; font-weight: 400; color: #aab1c8; }
+treeview header button:hover { background-color: alpha(white, .06); border-color: #2a3049; }
+statusbar { font-size: 12px; color: #aab1c8; }
+
+/* ---- Kendi başlığını çizen pencereler: düğmeler xfwm4 çerçevesiyle aynı boyda ---- */
+headerbar, .titlebar { background-image: none; background-color: #151927; border-bottom: 1px solid #242a42; border-radius: 8px 8px 0 0; }
+window.csd, decoration { border-radius: 8px; }
+headerbar button.titlebutton, .titlebar button.titlebutton { min-width: 44px; min-height: 30px; padding: 0; margin: 0; border: none; border-radius: 0; background-color: transparent; }
+headerbar button.titlebutton:hover, .titlebar button.titlebutton:hover { background-color: alpha(white, .1); }
+headerbar button.titlebutton.close:hover, .titlebar button.titlebutton.close:hover { background-color: #c42b2b; color: #fff; }
+
+/* ---- Masaüstü: simgeler Windows'taki gibi sık ---- */
+XfdesktopIconView.view { -XfdesktopIconView-cell-spacing: 2; -XfdesktopIconView-cell-padding: 3; -XfdesktopIconView-cell-text-width-proportion: 1.95; background-color: transparent; }
+XfdesktopIconView.view:selected, XfdesktopIconView.view:active { background-color: alpha(white, .18); color: #fff; border-radius: 5px; }
+
+/* ---- Alt+Tab ---- */
+#xfwm-tabwin { background-color: #1d2236; border: 1px solid #363d5c; border-radius: 8px; padding: 12px; }
+#xfwm-tabwin button { background-color: transparent; border: 2px solid transparent; border-radius: 6px; }
+#xfwm-tabwin button:hover { background-color: alpha(white, .06); }
+#xfwm-tabwin button:selected, #xfwm-tabwin button:checked, #xfwm-tabwin button:focus, #xfwm-tabwin button:active { background-color: alpha(white, .08); border-color: #ff8c24; }
+
+/* ---- Görev çubuğu: hover'da yuvarlak vurgu, açık pencerenin altında turuncu çizgi ---- */
+#XfcePanelWindow { border-top: 1px solid alpha(white, .07); }
+#XfcePanelWindow button, #XfcePanelWindow .flat {
+  border-radius: 9px; border: 1px solid transparent; background-image: none; background-color: transparent; box-shadow: none; margin: 4px 2px; padding: 2px 6px; min-width: 0;
+  transition: background 140ms ease-out; }
+#XfcePanelWindow button:hover { background-image: none; background-color: alpha(white, .10); border-color: alpha(white, .06); box-shadow: none; }
+#XfcePanelWindow button:active { background-color: alpha(white, .05); border-color: transparent; box-shadow: none; }
+#XfcePanelWindow button:checked, #XfcePanelWindow #tasklist-button:checked, #XfcePanelWindow button.toggle:checked { background-image: none; background-color: alpha(white, .12); border-color: alpha(white, .07); box-shadow: none; }
+#XfcePanelWindow #tasklist-button { border-radius: 9px; background-image: linear-gradient(to right, alpha(white, .55), alpha(white, .55)); background-size: 8px 3px; background-repeat: no-repeat; background-position: 50% 100%; }
+#XfcePanelWindow #tasklist-button:checked { background-image: linear-gradient(to right, #ff8c24, #ff8c24); background-size: 18px 3px; }
+#XfcePanelWindow #tasklist-button.dikkat { background-color: alpha(#ff8c24, .35); }
+#XfcePanelWindow label { color: #e8eaf2; font-weight: 500; }
+
+/* ---- Başlat menüsü ve hızlı panel ---- */
+.shopno-menu-frame, .shopno-qs-frame { background-color: #12172c; border: 1px solid #2a315a; }
+window.composited .shopno-menu-frame, window.composited .shopno-qs-frame { background-color: alpha(#12172c, .97); }
+.shopno-menu-frame button, .shopno-qs-frame button { box-shadow: none; }
+.shopno-menu-search { border-radius: 18px; }
+.shopno-qs-tile-buttons button { background-color: #1c2347; border-color: #2a315a; }
+.shopno-qs-tile-buttons button:hover { background-color: #262f5c; border-color: #3a437a; }
+.shopno-qs-tile-buttons.active button { background-color: #ff8c24; border-color: #ff8c24; color: #0b0f1d; }
+.shopno-qs-tile-buttons.active button:hover { background-color: #ffa24d; }
+.shopno-qs-slider scale highlight, .shopno-qs-slider scale slider { background-color: #ff8c24; }
+.shopno-qs-list row:hover, .shopno-search-list row:hover { background-color: alpha(white, .07); }
+
+/* ---- Giriş ekranı ---- */
+#login_window { background-color: alpha(#0b0f1d, .55); border: 1px solid alpha(white, .10); border-radius: 18px; padding: 30px 38px; box-shadow: 0 20px 60px rgba(0,0,0,.45); }
+#login_window entry { background-color: alpha(#050814, .7); border: 1px solid alpha(white, .14); font-size: 15px; padding: 10px 14px; border-radius: 9px; }
+#login_window entry:focus { border-color: #ff8c24; box-shadow: none; }
+#login_window button { border-radius: 9px; padding: 9px 18px; }
+#panel_window { background-image: none; background-color: transparent; border: none; color: #e8eaf2; }
+#user_image, #user_image_border { border-radius: 60px; border: none; box-shadow: none; }

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=CAN-11
+Comment=CAN OS yeni görünüm (CAN-Dark üzerine)
+
+[X-GNOME-Metatheme]
+GtkTheme=CAN-11
+IconTheme=CAN-11
+MetacityTheme=CAN-11

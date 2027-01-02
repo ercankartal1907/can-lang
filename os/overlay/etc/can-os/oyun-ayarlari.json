@@ -1,0 +1,41 @@
+{
+ "_aciklama": "Oyun Merkezi ayarlari. kare_siniri: 'ekran' = ekran hizi, 'yari' = ekran hizinin yarisi (en az 45, ama ekran hizini gecmez), 0 = sinirsiz, ya da sabit bir sayi. ortam: o modda oyunlara verilen ek degiskenler. doku: ekran karti bellegi (GB) bu degerin altindaysa gosterilen oneri. fsr_mb_megapiksel: ekranin her milyon noktasina bundan az kart bellegi (MB) dusuyorsa FSR onerilir.",
+ "varsayilan": "dengeli",
+ "fps_olcumu": true,
+ "modlar": {
+  "dengeli": {
+   "ad": "Dengeli",
+   "kare_siniri": "ekran",
+   "ortam": {}
+  },
+  "akici": {
+   "ad": "En akıcı",
+   "kare_siniri": 0,
+   "ortam": {}
+  },
+  "serin": {
+   "ad": "Serin ve sessiz",
+   "kare_siniri": "yari",
+   "ortam": {}
+  }
+ },
+ "fsr_mb_megapiksel": 2000,
+ "doku": [
+  [
+   3,
+   "Düşük"
+  ],
+  [
+   7,
+   "Orta"
+  ],
+  [
+   11,
+   "Yüksek"
+  ],
+  [
+   9999,
+   "Ultra"
+  ]
+ ]
+}

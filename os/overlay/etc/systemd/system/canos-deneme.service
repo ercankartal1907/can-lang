@@ -1,0 +1,10 @@
+[Unit]
+Description=CAN OS: yükseltmeden sonraki açılış denetimi
+ConditionPathExists=/var/lib/canos/deneme
+After=basic.target
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+TimeoutStartSec=infinity
+ExecStart=/usr/lib/canos/deneme

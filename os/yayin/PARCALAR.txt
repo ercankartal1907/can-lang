@@ -1,0 +1,24 @@
+CAN OS 3.20.0
+
+ISO (fark uygulanınca çıkması gereken): canos-3.20.0-amd64.iso
+  boyut  3023222784 bayt
+  SHA256 38959c2c83ab37496fd6312546f914e74c272dee71d626aaaa6775d78dc27889
+
+Fark dosyası: CAN_OS_3.20.0_fark.bin (rdiff; temel: canos-3.14.2-amd64.iso, 3073808384 bayt, SHA256 6048d2a6992c692bff5177bf6f3ec9123e846a81f4f74acc1d0f56ef56b59344)
+  boyut  178355262 bayt
+  SHA256 4d7c206c02a83e64fb209a5f78e2a578b4c39869c447a419ae96f2e06ae9ef2f
+  rdiff patch canos-3.14.2-amd64.iso CAN_OS_3.20.0_fark.bin canos-3.20.0-amd64.iso   (bu klasördeki dosyayla denendi, SHA256 tuttu)
+
+Yükseltme: CAN_OS_Yukselt_3.20.0.run (3.3 ve sonrası kurulu sistem; denenmedi)
+  boyut  118018493 bayt
+  SHA256 2e75069d130af4a433eb3ed7759d655cae7746ede98e1168e12e0f33b002dd5c
+  imza metni: imzalanacak-metin.txt (henüz imzalanmadı)
+
+Kaynak: kit-3.20.0-kaynak.tar.gz (paket/ içine can-os/sonraki-wine/paket/canos-wine_11.0-canos1_amd64.deb konur)
+ISO'yu laptopta sakla: sonraki USB silmeyen güncelleme onun squashfs'ini temel alır (SHA256 78bac2678129ba2460e152861bbee1b73f3a8b05240553f1d56517ef01fce5ca).
+
+Bilinen kusur: Oyun Merkezi'ne eklenen .exe açılmıyor (kod -6). gamemode'un LD_PRELOAD'u kapalı alanda D-Bus bulamayınca çöküyor.
+  Düzeltme (uygulanmadı, denenmedi): opt/canos-windows/kum.py ortam() içinde LD_PRELOAD ortamdan çıkarılır. Oyun Merkezi'nde olmayan .exe açılıyor.
+Denenmedi: laptop, NVIDIA, ikinci açılışta kayıt, 3.14.2 ile yan yana açılış ve RAM ölçümü, .run yükseltmesi.
+
+USB'ye ISO yazmak eski kayıtları (dosyalar, Wi-Fi, ayarlar) siler.

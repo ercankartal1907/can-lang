@@ -1,0 +1,54 @@
+diff --git a/dlls/mscms/mscms.spec b/dlls/mscms/mscms.spec
+index c15359c1..9c50455f 100644
+--- a/dlls/mscms/mscms.spec
++++ b/dlls/mscms/mscms.spec
+@@ -86,11 +86,11 @@
+ @ stdcall UnregisterCMMW(wstr long)
+ @ stub WcsAssociateColorProfileWithDevice
+ @ stub WcsCheckColors
+-@ stub WcsCreateIccProfile
++@ stdcall WcsCreateIccProfile(ptr long)
+ @ stub WcsDisassociateColorProfileFromDevice
+ @ stub WcsEnumColorProfiles
+ @ stdcall WcsEnumColorProfilesSize(long ptr ptr)
+-@ stub WcsGetCalibrationManagementState
++@ stdcall WcsGetCalibrationManagementState(ptr)
+ @ stdcall WcsGetDefaultColorProfile(long wstr long long long long wstr)
+ @ stdcall WcsGetDefaultColorProfileSize(long wstr long long long ptr)
+ @ stdcall WcsGetDefaultRenderingIntent(long ptr)
+diff --git a/dlls/mscms/profile.c b/dlls/mscms/profile.c
+index 395fe50d..9ab946e3 100644
+--- a/dlls/mscms/profile.c
++++ b/dlls/mscms/profile.c
+@@ -1526,3 +1526,13 @@ HPROFILE WINAPI WcsOpenColorProfileW( PROFILE *cdm, PROFILE *camp, PROFILE *gmmp
+ 
+     return OpenColorProfileW( cdm, access, sharing, creation );
+ }
++
++/******************************************************************************
++ * WcsCreateIccProfile                [MSCMS.@]
++ */
++HPROFILE WINAPI WcsCreateIccProfile( HPROFILE profile, DWORD options )
++{
++    FIXME( "%p, %#lx stub!\n", profile, options );
++
++    return NULL;
++}
+diff --git a/dlls/mscms/stub.c b/dlls/mscms/stub.c
+index 05c29195..bd5eebb7 100644
+--- a/dlls/mscms/stub.c
++++ b/dlls/mscms/stub.c
+@@ -199,3 +199,13 @@ BOOL WINAPI UnregisterCMMW( PCWSTR machine, DWORD id )
+ 
+     return TRUE;
+ }
++
++BOOL WINAPI WcsGetCalibrationManagementState( BOOL *is_enabled )
++{
++    FIXME( "( %p ) stub\n", is_enabled );
++
++    if (is_enabled)
++        *is_enabled = TRUE;
++
++    return TRUE;
++}

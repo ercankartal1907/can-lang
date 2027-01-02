@@ -1,0 +1,41 @@
+#!/bin/sh
+# Canlı USB'nin açılış dosyası. Yalnız canlı parçası (casper) olan dosyaya dokunur.
+[ "$1" = prereqs ] && exit 0
+. /usr/share/initramfs-tools/hook-functions
+D="$DESTDIR/scripts"; [ -d "$D/casper-bottom" ] || exit 0
+[ -x /sbin/e2fsck ] && copy_exec /sbin/e2fsck /sbin
+# Kayıt bölümü, salt okunur sistemin üstünde bir kat olarak durur (10canos-kayit CANOS_KAT'ı yazar)
+sed -i 's#"upperdir=/cow/upper,lowerdir=$mounts,#"upperdir=/cow/upper,lowerdir=${CANOS_KAT:+$CANOS_KAT:}$mounts,#' "$D/casper"
+grep -q CANOS_KAT "$D/casper" || { echo "canos-canli: casper değişmiş, kayıt katı eklenemedi" >&2; exit 1; }
+# Kayıt bölümü: 64 GB'lık USB'de varsayılan biçim, arka planda ~1 GB dosya tablosu yazdırıp USB'yi dakikalarca meşgul ediyordu
+sed -i 's#mkfs.ext4 -q -L#mkfs.ext4 -q -i 65536 -m 0 -J size=16 -E lazy_itable_init=1,lazy_journal_init=1 -L#' "$D/casper-helpers"
+grep -q lazy_journal_init "$D/casper-helpers" || { echo "canos-canli: casper değişmiş, kayıt bölümü ayarı eklenemedi" >&2; exit 1; }
+# CAN OS'ta işi olmayan, her açılışta saniyeler alan adımlar: takas arama, dil/klavye sıfırlama (Türkçe zaten ayarlı), GNOME ayarı,
+# yeni sertifika üretme, CD'yi paket kaynağı yapma...
+for s in 13swap 14locales 19keyboard 22desktop_settings 22sslcert 24preseed 30accessibility 31disable_update_notifier 41apt_cdrom 57pollinate; do rm -f "$D/casper-bottom/$s"; done
+# Kullanıcı önceki oturumdan kayıtlıysa yeniden kurulmaz
+sed -i 's#^log_begin_msg "$DESCRIPTION"$#grep -q "^$USERNAME:" /root/etc/passwd \&\& exit 0\n&#' "$D/casper-bottom/25adduser"
+# Hazır kullanıcı ve önden okuma (canos-hizli). debconf yalnız hazır kullanıcı konamazsa başlatılır
+if [ "$CANOS_CANLI" = 1 ] && [ -f /usr/share/canos/canli/kullanici.cpio ]; then
+  mkdir -p "$DESTDIR/canos"; cp /usr/share/canos/canli/* "$DESTDIR/canos/"; cp /etc/initramfs-tools/canos-hizli "$D/canos-hizli"
+  sed -i -e 's#^\. /scripts/casper-helpers$#&\n. /scripts/canos-hizli#' \
+    -e '/^                    mount -t "${fstype}" -o ro,noatime/s#ro,noatime#ro,noatime$([ "$fstype" != squashfs ] || echo ,threads=multi)#' \
+    -e 's#^    log_begin_msg "Creating debconf-communicate.*#    zaman katlar; if ! canos_kullanici; then\n&#' \
+    -e 's#^    exec 4</tmp/debconf-out.fifo.*#&\n    fi#' \
+    -e "s#^    \# Close the fd's associated.*#    if [ ! -e /conf/canos-hizli ]; then#" \
+    -e 's#^    rm -rf "$DEBCONF_TMPDIR"$#&\n    fi; zaman casper-bitti#' \
+    -e 's#^    mount_images_in_directory .*#    zaman usb-bulundu; canos_onoku "$livefs_root"\n&#' "$D/casper"
+  [ "$(grep -c 'canos_kullanici\|canos_onoku "\|/conf/canos-hizli\|casper-bitti\|^\. /scripts/canos-hizli' "$D/casper")" = 5 ] && sh -n "$D/casper" || { echo "canos-canli: casper değişmiş, hızlı açılış eklenemedi" >&2; exit 1; }
+  sed -i '0,/^esac$/s##esac\n[ -e /conf/canos-hizli ] \&\& exit 0#' "$D/casper-bottom/25adduser"
+fi
+# Yalnız ISO'nun dosyasında (build.sh CANOS_CANLI=1 verir): ağdan açılış yok, ağ kartı sürücüleri açılış dosyasını büyütmesin
+if [ "$CANOS_CANLI" = 1 ]; then
+  rm -rf "$DESTDIR"/usr/lib/modules/*/kernel/drivers/net "$DESTDIR"/usr/lib/modules/*/kernel/drivers/infiniband
+  # USB'den açılışta işi olmayan sunucu diski ve ağ dosya sistemi sürücüleri; kurulu sistemde ve açılıştan sonra hepsi yerinde
+  for f in lpfc qla2xxx qla4xxx bfa mpt3sas mpi3mr megaraid aacraid aic7xxx aic94xx be2iscsi bnx2i bnx2fc csiostor cxgbi qedi qedf fnic snic smartpqi hpsa.ko* arcmsr pm8001 mvsas isci esas2r elx libfc fcoe ipr.ko* pmcraid.ko* sym53c8xx_2; do rm -rf "$DESTDIR"/usr/lib/modules/*/kernel/drivers/scsi/$f; done
+  for f in xfs btrfs nfs nfsd nfs_common smb f2fs jfs ceph lockd netfs; do rm -rf "$DESTDIR"/usr/lib/modules/*/kernel/fs/$f; done
+  rm -rf "$DESTDIR"/usr/lib/modules/*/kernel/net/sunrpc "$DESTDIR"/usr/lib/modules/*/kernel/net/ceph "$DESTDIR"/usr/lib/modules/*/kernel/drivers/target
+  for f in LENOVO dell HP intel/ish ctfw* ct2fw* cbfw* ql* rtl_nic airoha 3com acenic advansys kaweth e100 tehuti sun isci; do rm -rf "$DESTDIR"/usr/lib/firmware/$f; done
+  for f in mellanox qed bnx2x bnx2 cxgb4 cxgb3 netronome phanfw.bin.zst liquidio intel/ice tigon myri10ge* slicoss; do rm -rf "$DESTDIR"/usr/lib/firmware/$f; done
+fi
+exit 0

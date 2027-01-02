@@ -1,0 +1,2 @@
+# Zenity ve diger GTK4 pencereleri sistemle ayni koyulukta acilsin
+export ADW_DEBUG_COLOR_SCHEME=prefer-dark

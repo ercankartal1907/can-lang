@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS Geliştirici
+Comment=Eklenti yaz, temayı değiştir, kendi ISO'nu derle
+Exec=xfce4-terminal --hold --title="CAN OS Geliştirici" -e "canos-gelistir yardim"
+Icon=applications-development
+Terminal=false
+Categories=Development;

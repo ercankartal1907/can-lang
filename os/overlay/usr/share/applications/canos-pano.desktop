@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Pano Geçmişi
+Comment=Daha önce kopyaladıkların (Win+V)
+Exec=canos-pano-liste
+Icon=edit-paste
+Terminal=false
+Categories=Utility;
+Keywords=kopyala;yapistir;yapıştır;clipboard;

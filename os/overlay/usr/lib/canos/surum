@@ -1,0 +1,264 @@
+#!/usr/bin/python3 -I
+"""Canlı USB'deki sistem sürümleri ve açılış sayacı. Açılış menüsü (tools/grub.cfg) ile aynı dosyayı kullanır: KOK/acilis/cevre.
+  surum kur DOSYA   CAN_OS_Guncelle_X.canos dosyasını denetler, USB'deki boş yere yeni sürüm olarak koyar. Çalışan sistem değişmez.
+  surum saglam      masaüstü geldi (canos-saglam.service): sayacı sıfırlar, geri dönüldüyse kullanıcıya söylenecek yazıyı bırakır
+  surum gecis       kapanışta bekleyen sürüme geçer (kayit çağırır)
+  surum geri        sonraki açılış önceki sürümle olsun
+  surum durum       ekrana yazar
+Yeni sürüm = ISO'daki sisteme göre değişen dosyaların katı (katman.squashfs) + gerekiyorsa çekirdek ve açılış dosyası.
+Geçiş: önce her şey USB'ye iner, en son cevre dosyası tek yazışta değişir. Yarıda kalan her adımda eski sürüm açılır."""
+import base64, glob, hashlib, json, os, re, shutil, stat, subprocess, sys, tarfile, tempfile, time
+
+KOK = "/run/canos/kayit"; SUR, CEV, BEK = KOK + "/surum", KOK + "/acilis/cevre", KOK + "/surum/bekleyen"
+ROFS, KATMAN, ISO, IMZA = "/rofs", "/run/canos/katman", "/cdrom/casper/filesystem.squashfs", "/etc/can-os/imza"
+ALAN = ("surum", "onceki", "yeni", "deneme", "asama", "bozuk")
+BAS = "# GRUB Environment Block\n"
+
+
+class Hata(Exception): pass
+
+
+# --- açılış menüsüyle ortak dosya
+def oku():
+    try: t = open(CEV, encoding="utf-8", errors="replace").read()
+    except OSError: t = ""
+    d = dict.fromkeys(ALAN, ""); d.update(s.split("=", 1) for s in t.splitlines() if "=" in s and s[0] != "#")
+    d["surum"] = d["surum"] or "temel"; return d
+
+
+def dondur():
+    """Günlüğü asıl yerine işler: açılış menüsü ext4 günlüğünü okumaz, yeni dosyaları ancak böyle görür."""
+    subprocess.run(["sync", "-f", KOK])
+    try: subprocess.run(["fsfreeze", "-f", KOK], capture_output=True)
+    finally: subprocess.run(["fsfreeze", "-u", KOK], capture_output=True)
+
+
+def yaz(d):
+    b = (BAS + "".join(f"{a}={d[a]}\n" for a in ALAN)).encode(); b += b"#" * (1024 - len(b))
+    if os.path.exists(CEV) and os.path.getsize(CEV) == 1024:            # yerinde tek yazış: yarım hâli olmaz
+        f = os.open(CEV, os.O_RDWR); os.pwrite(f, b, 0); os.fsync(f); os.close(f); return
+    os.makedirs(os.path.dirname(CEV), exist_ok=True)
+    with open(CEV + ".yeni", "wb") as f: f.write(b); f.flush(); os.fsync(f.fileno())
+    os.replace(CEV + ".yeni", CEV); dondur()
+
+
+# --- masaüstü geldi
+def saglam():
+    if not os.path.isdir(KOK + "/upper"): return
+    d = oku(); y = ""
+    if d["bozuk"]: y = f"CAN OS {d['bozuk']} iki kez açılamadı. Önceki sürüme dönüldü, dosyaların yerinde."
+    elif d["asama"] == "1": y = "Sistem iki kez açılamadı. Son oturumda değişen ayarlar ve kurulan programlar geri alındı, belgelerin yerinde."
+    elif d["asama"] == "2": y = "Sistem açılamadığı için ilk hâline döndü. Belgelerin, tarayıcın ve Wi-Fi kayıtların yerinde; kurduğun programlar ve ayarlar kenara alındı."
+    if y:
+        with open("/run/canos/kurtarildi", "w", encoding="utf-8") as f: f.write(y)
+    yaz({**d, "yeni": "0", "deneme": "0", "asama": "0", "bozuk": ""})
+    if os.path.exists(KOK + "/asama2"): os.unlink(KOK + "/asama2")
+
+
+# --- yeni sürümü USB'ye koy
+def kimlik(y):
+    """squashfs'in başlığı: dosya sayısı, yapım zamanı ve boyutu taşır, her ISO'da başkadır"""
+    with open(y, "rb") as f: return hashlib.sha256(f.read(96)).hexdigest()
+
+
+def imza_tamam(b, imza):
+    with tempfile.TemporaryDirectory() as t:
+        open(t + "/m", "wb").write(b"CAN OS yukseltme\n" + hashlib.sha512(b).hexdigest().encode() + b"\n")
+        for i in imza.split(","):
+            try: open(t + "/i", "wb").write(base64.b64decode(i, validate=True))
+            except ValueError: continue
+            for a in glob.glob(IMZA + "/*.pub"):
+                if not subprocess.run(["openssl", "pkeyutl", "-verify", "-pubin", "-inkey", a, "-rawin", "-in", t + "/m", "-sigfile", t + "/i"], capture_output=True).returncode: return True
+    return False
+
+
+def no(s): return [int(x) for x in s.split(".")]
+
+
+def kur(dosya, de=lambda y, s: print(f"{y} {s}", flush=True)):
+    """de(yüzde, yazı): ilerleme"""
+    if not (os.path.isdir(KOK + "/upper") and os.path.exists(ISO)): raise Hata("Bu güncelleme yalnız USB'den, kayıtlı açılan CAN OS içindir.")
+    if not os.path.exists(CEV): raise Hata("Açılış kaydı henüz hazır değil. Bir dakika sonra yeniden dene.")
+    try: t = tarfile.open(dosya, "r:"); u = {m.name: m for m in t if m.isfile()}; b = t.extractfile(u["bilgi"]).read(1 << 20); i = t.extractfile(u["imza"]).read(4096).decode().strip()
+    except (tarfile.TarError, KeyError, UnicodeDecodeError): raise Hata("Dosya eksik ya da bozuk. Yeniden indir.")
+    if not imza_tamam(b, i): raise Hata("Dosyanın imzası yok ya da tutmuyor. Dosya değiştirilmiş olabilir, kurulmadı.")
+    b = json.loads(b); s = b["surum"]; d = oku()
+    if not re.fullmatch(r"\d+(\.\d+){1,3}", s) or not set(b["parca"]) <= {"katman.squashfs", "vmlinuz", "initrd"} or "katman.squashfs" not in b["parca"]: raise Hata("Dosya tanınmadı.")
+    simdi = re.search(r"CANOS_SURUM=([\d.]+)", open("/etc/can-os/surum").read())[1]
+    if s == simdi: raise Hata(f"CAN OS zaten {s}.")
+    if no(s) < no(simdi): raise Hata(f"Kurulu sürüm ({simdi}) bu dosyadan ({s}) daha yeni.")
+    if b["temel"] != kimlik(ISO): raise Hata(f"Bu dosya başka bir USB sürümü için hazırlanmış (CAN OS {b['temel_surum']}).")
+    top = sum(p["boyut"] for p in b["parca"].values())
+    v = os.statvfs(KOK)
+    if v.f_bavail * v.f_frsize < top + (500 << 20): raise Hata(f"USB'de {(top >> 20) + 500} MB boş yer gerekir, şu an {v.f_bavail * v.f_frsize >> 20} MB var.")
+    os.makedirs(SUR, exist_ok=True)
+    for x in glob.glob(SUR + "/.yeni-*"): shutil.rmtree(x)               # yarıda kalmış eski deneme
+    if os.path.exists(BEK): os.unlink(BEK)
+    g = f"{SUR}/.yeni-{s}"; os.mkdir(g); n = 0
+    try:
+        for ad, p in b["parca"].items():
+            if ad not in u or u[ad].size != p["boyut"]: raise Hata("Dosya eksik ya da bozuk. Yeniden indir.")
+            k = t.extractfile(u[ad]); z = hashlib.sha256()
+            with open(f"{g}/{ad}", "wb") as h:
+                while q := k.read(4 << 20):                              # küçük parçalarla: USB'de biriken yazma masaüstünü bekletmesin
+                    z.update(q); h.write(q); h.flush(); os.fdatasync(h.fileno()); n += len(q); de(n * 70 // top, "USB'ye yazılıyor")
+            if z.hexdigest() != p["sha256"]: raise Hata("Dosya bozuk inmiş. Yeniden indir. Çalışan sistem değişmedi.")
+        subprocess.run(["sync", "-f", KOK]); n = 0
+        for ad, p in b["parca"].items():                                 # bellekten değil USB'den geri okunur: bozuk yazan USB burada yakalanır
+            z = hashlib.sha256(); f = os.open(f"{g}/{ad}", os.O_RDONLY); os.posix_fadvise(f, 0, 0, os.POSIX_FADV_DONTNEED)
+            while q := os.read(f, 4 << 20): z.update(q); n += len(q); de(70 + n * 29 // top, "Denetleniyor")
+            os.close(f)
+            if z.hexdigest() != p["sha256"]: raise Hata("USB yazılanı doğru saklamadı. Çalışan sistem değişmedi, yeniden dene.")
+        y = f"{SUR}/{s}"
+        if os.path.exists(y): shutil.rmtree(y)
+        os.rename(g, y)
+        with open(BEK + ".y", "w") as f: f.write(s); f.flush(); os.fsync(f.fileno())
+        os.replace(BEK + ".y", BEK); subprocess.run(["sync", "-f", KOK]); de(100, "Hazır")
+    except OSError as x: raise Hata(f"USB'ye yazılamadı: {x.strerror}. Çalışan sistem değişmedi.")
+    finally:
+        if os.path.exists(g): shutil.rmtree(g)
+    return s
+
+
+# --- kapanışta geçiş. Kullanıcının katları (upper, kalan-*) yeni sürümün dosyalarını örtmesin: örtenlerin yenisi ayrı bir kata konur
+def dpkg(k):
+    """{paket: (sürüm, kayıt metni)}"""
+    try: t = open(k + "/var/lib/dpkg/status", encoding="utf-8", errors="surrogateescape").read()
+    except OSError: return {}
+    d = {}
+    for p in t.split("\n\n"):
+        a = dict(s.split(": ", 1) for s in p.splitlines() if ": " in s and s[0] != " ")
+        if "Package" in a: d[f"{a['Package']}:{a.get('Architecture', '')}"] = (a.get("Version", ""), p.strip("\n"), a.get("Status", ""))
+    return d
+
+
+def ust(katlar, y):
+    """y yolunu veren en üst kat (silindi işareti de sayılır). Alt klasörü baştan kurulmuş ya da silinmişse o kat kazanır."""
+    for k in katlar:
+        p = ""
+        for a in y.split("/"):
+            p = f"{p}/{a}"; h = k + p
+            if not os.path.lexists(h): break
+            s = os.lstat(h)
+            if p[1:] == y or not stat.S_ISDIR(s.st_mode): return h
+            try: o = os.getxattr(h, "trusted.overlay.opaque") == b"y"
+            except OSError: o = False
+            if o and not os.path.lexists(k + "/" + y): return h
+    return None
+
+
+def icerik_ayni(a, b):
+    s, t = os.lstat(a), os.lstat(b)
+    if stat.S_IFMT(s.st_mode) != stat.S_IFMT(t.st_mode): return False
+    if stat.S_ISLNK(s.st_mode): return os.readlink(a) == os.readlink(b)
+    if not stat.S_ISREG(s.st_mode): return True
+    if s.st_size != t.st_size: return False
+    with open(a, "rb") as x, open(b, "rb") as y:
+        while p := x.read(1 << 20):
+            if p != y.read(1 << 20): return False
+    return True
+
+
+KORU = re.compile(r"(home|root|tmp|run|boot|proc|sys|dev|mnt|media)(/|$)|var/(?!lib/dpkg/info/)|etc/(passwd|group|shadow|gshadow|subuid|subgid)-?$")
+BENIM = re.compile(r"etc/(can-os/|os-release$|issue)")
+
+
+def uyum(yeni, hedef, katlar, rofs=ROFS):
+    """yeni: yeni sürümün bağlanmış katmanı. hedef: kurulacak ek kat. Dönen: konan dosya sayısı"""
+    yk = [yeni, rofs]                                                     # yeni sistemin kendisi
+    def bul(y):
+        for k in yk:
+            if os.path.lexists(f"{k}/{y}"): return f"{k}/{y}"
+    kd = next((k for k in katlar if os.path.exists(k + "/var/lib/dpkg/status")), None); al, birak, yeni_kayit = set(), set(), {}
+    if kd:
+        k, y, t = dpkg(kd), dpkg(yeni) or dpkg(rofs), dpkg(rofs)
+        def liste(p):
+            a, m = p.split(":")
+            for s in yk:
+                for g in (f"{s}/var/lib/dpkg/info/{a}:{m}", f"{s}/var/lib/dpkg/info/{a}"):
+                    if os.path.exists(g + ".list"):
+                        return {re.sub(r"^(bin|sbin|lib|lib64)/", r"usr/\1/", x[1:]) for x in open(g + ".list", encoding="utf-8", errors="surrogateescape").read().splitlines()} | {h[len(s) + 1:] for h in glob.glob(g + ".*")}
+            return set()
+        for p, (v, kayit, _) in y.items():
+            if p in k:
+                if k[p][0] == v: continue
+                if subprocess.run(["dpkg", "--compare-versions", k[p][0], "gt", v]).returncode == 0: birak |= liste(p); continue    # kullanıcınınki daha yeni: bütün dosyalarıyla onunki kalır
+            elif p in t: continue                                         # kullanıcı kaldırmış
+            yeni_kayit[p] = kayit; al |= liste(p)
+    n = 0
+    def koy(y, kaynak):
+        nonlocal n
+        p = ""
+        for a in y.split("/")[:-1]:
+            p = os.path.join(p, a); h = f"{hedef}/{p}"
+            if not os.path.isdir(h):
+                os.mkdir(h); s = os.stat(ust(katlar, p) or bul(p)); os.chown(h, s.st_uid, s.st_gid); os.chmod(h, stat.S_IMODE(s.st_mode)); os.utime(h, ns=(s.st_atime_ns, s.st_mtime_ns))
+        h = f"{hedef}/{y}"; s = os.lstat(kaynak)
+        if stat.S_ISLNK(s.st_mode): os.symlink(os.readlink(kaynak), h)
+        elif stat.S_ISREG(s.st_mode):
+            shutil.copyfile(kaynak, h)
+            for a in os.listxattr(kaynak):
+                if not a.startswith("trusted.overlay."): os.setxattr(h, a, os.getxattr(kaynak, a))
+        else: os.mknod(h, s.st_mode, s.st_rdev)
+        os.chown(h, s.st_uid, s.st_gid, follow_symlinks=False)
+        if not stat.S_ISLNK(s.st_mode): os.chmod(h, stat.S_IMODE(s.st_mode)); os.utime(h, ns=(s.st_atime_ns, s.st_mtime_ns))
+        n += 1
+    def bak(y):
+        if y in birak or KORU.match(y) or os.path.lexists(f"{hedef}/{y}"): return
+        u, k = ust(katlar, y), bul(y)
+        if not u or not k or (stat.S_ISDIR(os.lstat(k).st_mode)) or icerik_ayni(u, k): return
+        e = f"{rofs}/{y}"
+        if y.startswith("etc/") and not BENIM.match(y) and not (os.path.lexists(e) and icerik_ayni(u, e)): return      # kendi ayarı korunur
+        koy(y, k)
+    for kok, kl, dl in os.walk(yeni):
+        for a in dl + [x for x in kl if os.path.islink(f"{kok}/{x}")]: bak(os.path.relpath(f"{kok}/{a}", yeni))
+    for y in sorted(al): bak(y)
+    if yeni_kayit:                                                        # paket kaydı: kullanıcınınki + yeni sürümün getirdikleri
+        y = "var/lib/dpkg/status"; koy(y, kd + "/" + y); k.update({p: ("", v, "") for p, v in yeni_kayit.items()})
+        open(f"{hedef}/{y}", "w", encoding="utf-8", errors="surrogateescape").write("\n\n".join(v[1] for v in k.values()) + "\n\n")
+    return n
+
+
+def katlar(): return sorted((f"{KOK}/{k}" for k in os.listdir(KOK) if k.startswith("kalan-")), reverse=True) + [KOK + "/upper"]
+
+
+def kapanis_gecis():
+    """kayit, her şeyi yazdıktan sonra çağırır. Bekleyen sürüm varsa sonraki açılış onunla olur; kullanılmayan sürümler silinir."""
+    d = oku()
+    if not os.path.isdir(SUR) or not os.path.exists(CEV): return
+    try: s = open(BEK).read().strip()
+    except OSError: s = ""
+    if s and s != d["surum"] and os.path.exists(f"{SUR}/{s}/katman.squashfs"):
+        m = "/run/canos/uyum"; os.makedirs(m, exist_ok=True); subprocess.run(["mount", "-t", "squashfs", "-o", "ro,loop", f"{SUR}/{s}/katman.squashfs", m], check=True)
+        try:
+            for x in glob.glob(KOK + "/kalan-*-uyum-*") + glob.glob(KOK + "/.uyum"): shutil.rmtree(x)        # geçilemeyen bir önceki sürümden
+            g = KOK + "/.uyum"; os.mkdir(g); k = katlar(); n = uyum(m, g, k)
+            if n: os.rename(g, f"{KOK}/kalan-{1 + max([int(x.split('-')[1]) for x in os.listdir(KOK) if x.startswith('kalan-')], default=0):02d}-uyum-{s}")
+            else: shutil.rmtree(g)
+        finally: subprocess.run(["umount", "-l", m])
+        dondur(); yaz({**d, "surum": s, "onceki": d["surum"], "yeni": "1", "deneme": "0", "asama": "0", "bozuk": ""})
+        print(f"canos-surum: sonraki açılış {s}, {n} dosya uyumlandı", flush=True); d = oku()
+    if s: os.unlink(BEK)
+    for x in os.listdir(SUR):
+        if x not in (d["surum"], d["onceki"]): (shutil.rmtree if os.path.isdir(f"{SUR}/{x}") else os.unlink)(f"{SUR}/{x}")
+
+
+def geri():
+    d = oku()
+    if not d["onceki"]: raise Hata("Dönülecek önceki sürüm yok.")
+    yaz({**d, "surum": d["onceki"], "onceki": d["surum"], "yeni": "0", "deneme": "0"})
+    if os.path.exists(BEK): os.unlink(BEK)
+
+
+def main():
+    a = sys.argv[1:] or ["durum"]
+    try:
+        if a[0] == "kur": kur(a[1])
+        elif a[0] == "saglam": saglam()
+        elif a[0] == "gecis": kapanis_gecis()
+        elif a[0] == "geri": geri()
+        else: print(json.dumps({**oku(), "bekleyen": os.path.exists(BEK) and open(BEK).read()}, ensure_ascii=False))
+    except Hata as x: print("HATA:", x, file=sys.stderr); sys.exit(1)
+
+
+if __name__ == "__main__": main()

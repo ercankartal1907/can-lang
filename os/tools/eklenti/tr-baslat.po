@@ -1,0 +1,184 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "CAN Start"
+msgstr "CAN Başlat"
+
+#, c-format
+msgid "The desktop file of \"%s\" could not be found"
+msgstr "\"%s\" uygulamasının dosyası bulunamadı"
+
+#, c-format
+msgid "The application \"%s\" could not be found"
+msgstr "\"%s\" uygulaması bulunamadı"
+
+msgid "_Close"
+msgstr "_Kapat"
+
+msgid "Panel button _icon:"
+msgstr "Düğme _simgesi:"
+
+msgid "An icon name from your icon theme, or the path to an image"
+msgstr "Simge adı ya da resim dosyasının yolu"
+
+msgid "App icon si_ze:"
+msgstr "Simge _boyu:"
+
+msgid "Small"
+msgstr "Küçük"
+
+msgid "Medium"
+msgstr "Orta"
+
+msgid "Large"
+msgstr "Büyük"
+
+msgid "Show _recently used apps"
+msgstr "_Son kullanılanları göster"
+
+msgid "Show _settings dialogs in All apps"
+msgstr "_Ayar pencerelerini tüm uygulamalarda göster"
+
+msgid "Settings dialogs can always be found by searching"
+msgstr "Ayar pencereleri aramada her zaman çıkar"
+
+msgid "_Blur the background behind the menu"
+msgstr "Arkasını _bulanıklaştır"
+
+msgid "Blur needs the picom compositor with the Shopno Menu rules."
+msgstr "Bulanıklık için picom gerekir."
+
+msgid "How to set it up"
+msgstr "Nasıl kurulur"
+
+msgid "A Windows 11-style start menu for the Xfce panel"
+msgstr "CAN OS başlat menüsü"
+
+msgid "Start"
+msgstr "Başlat"
+
+#, c-format
+msgid "Failed to launch \"%s\""
+msgstr "\"%s\" açılamadı"
+
+#, c-format
+msgid "Failed to add \"%s\" to the desktop"
+msgstr "\"%s\" masaüstüne eklenemedi"
+
+#, c-format
+msgid "Failed to add \"%s\" to the panel"
+msgstr "\"%s\" görev çubuğuna eklenemedi"
+
+#, c-format
+msgid "Failed to edit \"%s\""
+msgstr "\"%s\" düzenlenemedi"
+
+msgid "Unpin from Start"
+msgstr "Başlat'tan kaldır"
+
+msgid "Move to front"
+msgstr "Başa al"
+
+msgid "Pin to Start"
+msgstr "Başlat'a sabitle"
+
+msgid "Remove from list"
+msgstr "Listeden çıkar"
+
+msgid "Add to Desktop"
+msgstr "Masaüstüne ekle"
+
+msgid "Add to Panel"
+msgstr "Görev çubuğuna ekle"
+
+msgid "Edit Application"
+msgstr "Uygulamayı düzenle"
+
+msgid "Grid"
+msgstr "Izgara"
+
+msgid "List"
+msgstr "Liste"
+
+msgid "Category"
+msgstr "Kategori"
+
+#, c-format
+msgid "View: %s"
+msgstr "Görünüm: %s"
+
+msgid "Power"
+msgstr "Güç"
+
+msgid "Screenshot to clipboard"
+msgstr "Ekran görüntüsünü kopyala"
+
+msgid "Search for apps"
+msgstr "Uygulama ara"
+
+msgid "Pinned"
+msgstr "Sabitlenenler"
+
+msgid "Right-click an app to pin it here."
+msgstr "Buraya sabitlemek için bir uygulamaya sağ tıkla."
+
+msgid "Recent"
+msgstr "Son kullanılanlar"
+
+msgid "All"
+msgstr "Tüm uygulamalar"
+
+msgid "Change how all apps are shown"
+msgstr "Uygulamaların görünümünü değiştir"
+
+msgid "Apps"
+msgstr "Uygulamalar"
+
+msgid "No apps found"
+msgstr "Uygulama bulunamadı"
+
+msgid "Back"
+msgstr "Geri"
+
+msgid "Change account settings"
+msgstr "Hesap ayarları"
+
+msgid "Settings"
+msgstr "Ayarlar"
+
+msgid "Lock"
+msgstr "Kilitle"
+
+msgid "Switch user"
+msgstr "Kullanıcı değiştir"
+
+msgid "Sign out"
+msgstr "Oturumu kapat"
+
+msgid "Sleep"
+msgstr "Uyku"
+
+msgid "Restart"
+msgstr "Yeniden başlat"
+
+msgid "Shut down"
+msgstr "Bilgisayarı kapat"
+
+msgid "Entire screen"
+msgstr "Tüm ekran"
+
+msgid "Select a region"
+msgstr "Alan seç"
+
+#, c-format
+msgid "Failed to run \"%s\""
+msgstr "\"%s\" çalıştırılamadı"
+
+msgid "Screenshot copied to clipboard"
+msgstr "Ekran görüntüsü kopyalandı"
+

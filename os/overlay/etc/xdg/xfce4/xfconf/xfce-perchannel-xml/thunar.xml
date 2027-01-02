@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="thunar" version="1.0">
+<property name="last-view" type="string" value="ThunarDetailsView"/>
+<property name="last-menubar-visible" type="bool" value="false"/>
+<property name="last-location-bar" type="string" value="ThunarLocationButtons"/>
+<property name="last-toolbar-item-order" type="string" value="1,2,3,15,4,5,6,7,8,9,10,11,12,13,14,16,0"/>
+<property name="last-toolbar-visible-buttons" type="string" value="1,1,1,1,0,0,0,0,0,0,0,0,0,0,1,1,1"/>
+<property name="last-separator-position" type="int" value="200"/>
+<property name="last-window-width" type="int" value="1000"/>
+<property name="last-window-height" type="int" value="620"/>
+<property name="misc-folders-first" type="bool" value="true"/>
+<property name="misc-thumbnail-draw-frames" type="bool" value="false"/>
+</channel>

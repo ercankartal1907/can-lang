@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<channel name="xfce4-panel" version="1.0">
+<property name="configver" type="int" value="2"/>
+<property name="panels" type="array"><value type="int" value="1"/>
+<property name="dark-mode" type="bool" value="true"/><property name="panel-1" type="empty">
+<property name="position" type="string" value="p=8;x=0;y=0"/>
+<property name="position-locked" type="bool" value="true"/>
+<property name="length" type="uint" value="100"/>
+<property name="size" type="uint" value="54"/>
+<property name="icon-size" type="uint" value="28"/>
+<property name="background-style" type="uint" value="1"/>
+<property name="background-rgba" type="array"><value type="double" value="0.075"/><value type="double" value="0.094"/><value type="double" value="0.20"/><value type="double" value="0.93"/></property>
+<property name="plugin-ids" type="array"><value type="int" value="21"/><value type="int" value="22"/><value type="int" value="33"/><value type="int" value="23"/><value type="int" value="24"/><value type="int" value="32"/><value type="int" value="31"/></property>
+</property></property>
+<property name="plugins" type="empty">
+<property name="plugin-21" type="string" value="separator"><property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/></property>
+<property name="plugin-22" type="string" value="canos-baslat"><property name="pinned" type="string" value="canos-tarayici.desktop;thunar.desktop;canos-ayarlar.desktop;canos-magaza.desktop;canos-oyun-merkezi.desktop;canos-asistan.desktop;canos-can-ai.desktop;canos-can-studio.desktop;canos-tv.desktop;canos-yapim.desktop;canos-guncelle.desktop;xfce4-terminal.desktop"/></property>
+<property name="plugin-33" type="string" value="canos-gorev"><property name="pinned" type="string" value="canos-tarayici.desktop;thunar.desktop;canos-oyun-merkezi.desktop;canos-asistan.desktop"/></property>
+<property name="plugin-23" type="string" value="separator"><property name="expand" type="bool" value="true"/><property name="style" type="uint" value="0"/></property>
+<property name="plugin-24" type="string" value="canos-hizli"></property>
+<property name="plugin-32" type="string" value="clock"><property name="mode" type="uint" value="2"/><property name="digital-layout" type="uint" value="1"/><property name="digital-time-format" type="string" value="%H:%M"/><property name="digital-date-format" type="string" value="%d.%m.%Y"/><property name="digital-time-font" type="string" value="Inter Semi-Bold 10"/><property name="digital-date-font" type="string" value="Inter 9"/></property>
+<property name="plugin-31" type="string" value="notification-plugin"></property>
+</property>
+</channel>

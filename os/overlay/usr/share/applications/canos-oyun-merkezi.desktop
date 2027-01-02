@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Oyun Merkezi
+Exec=oyun-merkezi
+X-CANOS-Sinif=oyun_merkezi.py
+Icon=applications-games
+Categories=Game;
+Comment=Steam ve Windows oyunlarını tek yerden aç

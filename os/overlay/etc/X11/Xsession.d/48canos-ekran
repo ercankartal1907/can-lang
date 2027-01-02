@@ -1,0 +1,5 @@
+# NVIDIA karti olmayan bilgisayarda NVIDIA'nin OpenGL kitapliklari hic yuklenmesin (ekran sunucusunda ~40 MB RAM).
+# Kart PCI listesinden okunur; surucunun ne zaman yuklendigine bagli degildir.
+if ! grep -qs 0x10de /sys/bus/pci/devices/*/vendor; then
+  export __EGL_VENDOR_LIBRARY_FILENAMES=/usr/share/glvnd/egl_vendor.d/50_mesa.json __GLX_VENDOR_LIBRARY_NAME=mesa
+fi

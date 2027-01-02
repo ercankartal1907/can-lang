@@ -1,0 +1,12 @@
+#!/bin/sh
+# Windows bilgisayarın saatini yerel saatle tutar, Linux UTC sanır ve saat ileri görünür. Bir kez bakılır:
+# USB olmayan bir diskte Windows bölümü varsa yerel saat, yoksa UTC. Sonradan: sudo timedatectl set-local-rtc 0|1
+# Canlı oturumda kararı açılış dosyası verir (casper-bottom/62canos-canli), bu hizmet orada çalışmaz.
+# Tahmin tutmazsa internet gelince systemd-timesyncd saati düzeltir.
+udevadm settle -t 10
+if lsblk -rno TRAN,NAME,TYPE -d | awk '$1!="usb"&&$NF=="disk"{print "/dev/"$(NF-1)}' | xargs -r lsblk -rno FSTYPE,PARTTYPE |
+   grep -qiE '^(ntfs|BitLocker) |e3c9e316-0b5c-4db8-817d-f92df00215ae'; then
+  timedatectl set-local-rtc 1 --adjust-system-clock
+else
+  printf '0.0 0 0\n0\nUTC\n' > /etc/adjtime
+fi

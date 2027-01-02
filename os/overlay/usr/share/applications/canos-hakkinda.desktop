@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Sistem Hakkında ve Test
+Exec=canos-hakkinda
+X-CANOS-Sinif=bilgisayar_testi.py
+Icon=dialog-information
+Terminal=false
+Categories=System;
+Comment=CAN OS sürümü, bilgisayar bilgisi ve tek düğmeli test
+Keywords=test;bilgisayar;surum;sürüm;fps;hakkinda;

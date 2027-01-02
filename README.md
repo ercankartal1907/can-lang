@@ -97,3 +97,7 @@ python -m unittest discover -s tests -v
 
 ## Important limitation
 CAN 0.75.0 is a Python-hosted prototype. It is not a kernel sandbox, antivirus, native compiler or bootable OS. Path checks reduce common escapes but do not remove every host-level race. Do not run untrusted code on the assumption that it is isolated from the host. See `SECURITY_ARCHITECTURE.md`.
+
+## CAN OS
+
+CAN dilini içinde getiren Ubuntu tabanlı Linux dağıtımı: [os/](os/)

@@ -1,0 +1,7 @@
+#!/bin/sh
+# Yerel saat düzeninde (Windows'lu bilgisayar) systemd donanım saatine hiç yazmaz: yanlışsa yanlış kalır, Windows da onu okur.
+# İnternet saati gelince açılışta bir kez bakılır, 20 saniyeden çok sapmışsa düzeltilir. UTC düzeninde bunu çekirdek yapar.
+grep -qx LOCAL /etc/adjtime || exit 0
+R=/sys/class/rtc/rtc0; r=$(date -d "$(cat $R/date) $(cat $R/time)" +%s) || exit 0
+f=$(( $(date +%s) - r )); [ ${f#-} -gt 20 ] || exit 0
+hwclock --systohc --localtime && logger -t canos-saat "bilgisayarın saati $f saniye düzeltildi"

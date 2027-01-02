@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS oyun modu toparlama
+Comment=Oyun sırasında kapanan bilgisayarda bildirim ve görüntü ayarlarını geri getirir, sonra kapanır
+Exec=/usr/local/bin/canos-oyun-an bitir
+NoDisplay=true
+OnlyShowIn=XFCE;

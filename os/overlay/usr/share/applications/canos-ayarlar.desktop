@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Ayarlar
+Comment=Ekran, ağ, görünüm ve diğer bütün ayarlar
+Exec=canos-ayarlar
+Icon=org.xfce.settings.manager
+Terminal=false
+Categories=Settings;
+Keywords=ayar;settings;denetim masası;wifi;ses;ekran;
+StartupNotify=true
+StartupWMClass=canos-ayarlar

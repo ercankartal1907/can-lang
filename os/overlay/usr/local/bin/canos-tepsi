@@ -1,0 +1,5 @@
+#!/bin/sh
+# Açılışta ağ/Bluetooth simgesi: yeni görünümde bunları görev çubuğu gösterir, ayrı program açılmaz (bellek kazanır).
+grep -qs 'value="canos-hizli"' "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" && exit 0
+[ -e "$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml" ] || grep -qs 'value="canos-hizli"' /etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml && exit 0
+exec "$@"

@@ -1,0 +1,24 @@
+#!/bin/sh
+# Oturum acilinca ve takili ekranlar degisince canos-ekran'i calistirir. Oyunun cozunurluk degistirmesi sayilmaz.
+bagli() { xrandr --prop | grep -E '^[^ ]+ connected|^\s+[0-9a-f]{32}$' | sed 's/ connected.*//' | md5sum; }
+# Cozunurluk dusunce xfce4-panel kendine ayirdigi yeri birakiyor: simgeler ve buyutulmus pencereler gorev cubugunun
+# altinda kaliyor. Yer kaybolduysa panele yeniden ayirtilir. Kullanici kapattiysa ya da panel gizleniyorsa dokunulmaz.
+yer() {
+  sleep 3
+  set -- $(xprop -root -notype _NET_WORKAREA _NET_DESKTOP_GEOMETRY | sed 's/.*= //; s/,//g' | tr '\n' ' ')
+  P=/panels/panel-1
+  [ "$4" = "$(eval echo \${$#})" ] || return 0
+  [ "$(xfconf-query -c xfce4-panel -p $P/enable-struts 2>/dev/null)" != false ] || return 0
+  case "$(xfconf-query -c xfce4-panel -p $P/autohide-behavior 2>/dev/null)" in ""|0) ;; *) return 0 ;; esac
+  xfconf-query -c xfce4-panel -p $P/enable-struts -n -t bool -s false; sleep 1
+  xfconf-query -c xfce4-panel -p $P/enable-struts -s true
+}
+sleep 3
+son= y=
+{ echo ilk; xev -root -event randr; } | while read -r satir; do
+  case "$satir" in ilk|RRScreenChangeNotify*|RRNotify*) ;; *) continue ;; esac
+  [ -n "$y" ] && kill -0 "$y" 2>/dev/null || { yer </dev/null & y=$!; }
+  yeni=$(bagli)
+  [ "$yeni" = "$son" ] && continue
+  son=$yeni; canos-ekran </dev/null
+done

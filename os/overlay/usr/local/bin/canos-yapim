@@ -1,0 +1,3 @@
+#!/bin/sh
+# Yapım Stüdyosu: canos-yapim [sunum|kurgu|klip|foto|medya|ses|tarif|marka|baglanti|kutu] [--istek "metin"]. Modül yoksa ana pencere.
+exec env PYTHONPATH=/opt/canos-yapim:/opt/canos-yapim/kitaplik /usr/bin/python3 -m yapim.ui "$@"

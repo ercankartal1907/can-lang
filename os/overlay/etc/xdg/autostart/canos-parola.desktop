@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS parola penceresi
+Exec=canos-parola
+NoDisplay=true
+OnlyShowIn=XFCE;

@@ -1,0 +1,113 @@
+#!/usr/bin/python3 -I
+"""Win+Z: etkin pencereyi hazır düzenlerden birine yerleştirir. Seçince kapanır, arka planda bir şey kalmaz.
+Fareyle bir bölgeye tıkla ya da ok tuşlarıyla gez, Enter'a bas. Boş kalan bölgelere, istersen sıradaki pencereler oturur (Shift ile tıkla)."""
+import subprocess, sys
+import gi
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gdk, GdkX11, GLib, Gtk
+sys.path.insert(0, "/usr/lib/python3/dist-packages")
+import canos_ortak
+
+Y, U = 1 / 2, 1 / 3
+DUZEN = [[(0, 0, Y, 1), (Y, 0, Y, 1)], [(0, 0, 2 * U, 1), (2 * U, 0, U, 1)], [(0, 0, U, 1), (U, 0, U, 1), (2 * U, 0, U, 1)],
+         [(0, 0, Y, 1), (Y, 0, Y, Y), (Y, Y, Y, Y)], [(0, 0, Y, Y), (Y, 0, Y, Y), (0, Y, Y, Y), (Y, Y, Y, Y)], [(.25, 0, .5, 1), (0, 0, .25, 1), (.75, 0, .25, 1)]]
+CSS = b"""
+.yerlestir { background-image: none; background-color: #12172c; border: 1px solid #2a315a; border-radius: 12px; }
+.yerlestir .cerceve { background-color: #0b0f1d; border-radius: 9px; padding: 5px; }
+.yerlestir button { background-image: none; background-color: #2a335f; border: 1px solid #3a447c; border-radius: 5px; padding: 0; min-width: 0; min-height: 0; box-shadow: none; }
+.yerlestir button:hover, .yerlestir button:focus { background-image: none; background-color: #ff8c24; border-color: #ffa24d; }
+.yerlestir label { color: #a9b1c9; font-size: 12px; }
+"""
+
+
+def normal(w):
+    return w.get_type_hint() in (Gdk.WindowTypeHint.NORMAL, Gdk.WindowTypeHint.DIALOG)
+
+
+def golge(w):
+    try:
+        t = subprocess.run(["xprop", "-id", str(w.get_xid()), "-notype", "_GTK_FRAME_EXTENTS"], capture_output=True, text=True, timeout=2).stdout
+        return [int(v) // w.get_scale_factor() for v in t.split("=")[1].split(",")]
+    except (OSError, IndexError, ValueError, subprocess.TimeoutExpired):
+        return [0] * 4
+
+
+def yerlestir(w, wa, b):
+    """w'yi çalışma alanının b bölgesine koyar. Pencere çerçevesi (başlık) hesaba katılır, gölgesi katılmaz."""
+    w.unfullscreen(); w.unmaximize()
+    Gdk.Display.get_default().sync()
+
+    def koy():
+        x, y, g, h = (round(v) for v in (wa.x + wa.width * b[0], wa.y + wa.height * b[1], wa.width * b[2], wa.height * b[3]))
+        dis, (_, _, ig, ih) = w.get_frame_extents(), w.get_geometry()
+        kg, kh = max(0, dis.width - ig), max(0, dis.height - ih)
+        so, sa, us, al = golge(w)                         # Firefox gibi kendi gölgesini çizen pencereler
+        w.move_resize(x - so, y - us, max(80, g - kg + so + sa), max(60, h - kh + us + al))
+        Gdk.Display.get_default().sync()
+        return False
+    GLib.timeout_add(60, koy)
+
+
+class Pencere(Gtk.Window):
+    def __init__(self, hedef, digerleri):
+        super().__init__(type=Gtk.WindowType.TOPLEVEL, decorated=False, resizable=False, skip_taskbar_hint=True, skip_pager_hint=True, title="Pencere düzenleri",
+                         window_position=Gtk.WindowPosition.CENTER_ALWAYS)
+        self.set_keep_above(True); self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
+        v = self.get_screen().get_rgba_visual()
+        if v:
+            self.set_visual(v)
+        self.hedef, self.digerleri = hedef, digerleri
+        canos_ortak.tema_uygula(self); self.get_style_context().add_class("yerlestir")
+        c = Gtk.CssProvider(); c.load_from_data(CSS)
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), c, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION + 1)
+        d = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=16); self.add(d)
+        iz = Gtk.Grid(column_spacing=10, row_spacing=10); d.pack_start(iz, False, False, 0)
+        G, H, B = 132, 78, 4
+        for i, duzen in enumerate(DUZEN):
+            k = Gtk.Box(); k.get_style_context().add_class("cerceve")
+            f = Gtk.Fixed(); f.set_size_request(G, H); k.add(f)
+            for b in duzen:
+                t = Gtk.Button(); t.set_size_request(round(G * b[2]) - B, round(H * b[3]) - B)
+                t.connect("clicked", self.sec, duzen, b)
+                f.put(t, round(G * b[0]) + B // 2, round(H * b[1]) + B // 2)
+            iz.attach(k, i % 3, i // 3, 1, 1)
+        d.pack_start(Gtk.Label(label="Bir bölge seç. Shift ile seçersen öbür pencereler boş yerlere oturur."), False, False, 0)
+        self.connect("key-press-event", self.tus)
+        # başka bir pencere öne gelince kapanır
+        self.connect("notify::is-active", lambda *_: self.is_active() or GLib.timeout_add(150, lambda: bool(self.is_active() or Gtk.main_quit()) and False))
+
+    def tus(self, _w, e):
+        if e.keyval == Gdk.KEY_Escape:
+            Gtk.main_quit()
+        elif e.keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter) and self.get_focus():   # Shift+Enter de seçsin
+            self.get_focus().clicked()
+        else:
+            return False
+        return True
+
+    def sec(self, _b, duzen, b):
+        e = Gtk.get_current_event_state()
+        ek = Gdk.Display.get_default().get_monitor_at_window(self.hedef); wa = ek.get_workarea()
+        self.hide()
+        if e[0] and e[1] & Gdk.ModifierType.SHIFT_MASK:
+            for w, bos in zip(self.digerleri, [x for x in duzen if x != b]):
+                yerlestir(w, wa, bos)
+        yerlestir(self.hedef, wa, b)
+        self.hedef.focus(Gtk.get_current_event_time())
+        GLib.timeout_add(200, Gtk.main_quit)
+
+
+def main():
+    ek = Gdk.Screen.get_default()
+    yigin = [w for w in reversed(ek.get_window_stack() or []) if normal(w)]
+    etkin = ek.get_active_window()
+    hedef = etkin if etkin and normal(etkin) and any(w.get_xid() == etkin.get_xid() for w in yigin) else yigin[0] if yigin else None
+    if not hedef:
+        return
+    p = Pencere(hedef, [w for w in yigin if w.get_xid() != hedef.get_xid()])
+    p.show_all(); p.present_with_time(GdkX11.x11_get_server_time(p.get_window()))
+    Gtk.main()
+
+
+main()

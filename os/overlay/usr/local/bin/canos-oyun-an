@@ -1,0 +1,44 @@
+#!/bin/sh
+# Oyun basladiginda/bittiginde gamemode cagirir (kullanicinin kendi yetkisiyle).
+#  basla: CAN Asistan modeli bellekten iner (RAM ve ekran karti bellegi oyuna kalir), bildirimler susar, ekran kararmaz.
+#         Masaustu golge/saydamlik cizimi durur: kare dogrudan ekrana gider, FreeSync/G-Sync calisabilir.
+#  bitir: hepsi oyundan onceki haline doner. Model, sen yazinca yeniden yuklenir.
+#         Oyun sirasinda bilgisayar kapanirsa ayni is bir sonraki oturum acilisinda yapilir (autostart).
+K="${XDG_CACHE_HOME:-$HOME/.cache}/canos-oyun-an"
+oku() { xfconf-query -c "$1" -p "$2" 2>/dev/null || echo "$3"; }
+yaz() { xfconf-query -c "$1" -p "$2" -n -t bool -s "$3" 2>/dev/null; }
+S=/xfce4-power-manager/presentation-mode C=/general/use_compositing
+E="${XDG_RUNTIME_DIR:-/tmp}/canos-oyun-ekran"   # canos-oyun-ayar yazar: oyundan önceki çözünürlük; .kim: onu en son küçülten oyun
+# ekran [AİLE]: aile verilirse yalnız ekranı o küçülttüyse döndürür (iki oyun açıkken biri kapanınca öteki bozulmasın)
+ekran() { [ -e "$E" ] || return 0; [ -z "$1" ] || [ "$(cat "$E.kim" 2>/dev/null)" = "$1" ] || return 0; xrandr $(cat "$E") 2>/dev/null; rm -f "$E" "$E.kim"; }
+# bekle AİLE: oyunun (canos-oyun-ayar'ın işaretlediği) son süreci de kapanana dek bekler; Wine'ın kendi hizmetleri sayılmaz
+bekle() {
+  while sleep 2; do
+    for p in $(grep -lzxF "CANOS_OYUN_AILE=$1" /proc/[0-9]*/environ 2>/dev/null); do
+      case "$(cat "${p%environ}comm" 2>/dev/null)" in
+        ""|wineserver*|services.exe|explorer.exe|winedevice.exe|plugplay.exe|svchost.exe|rpcss.exe|conhost.exe|start.exe|tabtip.exe) ;;
+        *) continue 2 ;;
+      esac
+    done
+    return 0
+  done
+}
+case "$1" in
+  bekle) bekle "$2" ;;
+  bekci)  # bekci PID AİLE yok|acik: canos-oyun-ayar ya da gamemode öldürülse bile oyundan sonra ekranı ve oyun modunu eski hâline döndürür
+    tail --pid="$2" -f /dev/null; bekle "$3"; sleep 3; ekran "$3"
+    [ "$4" = yok ] && [ -e "$K" ] && ! gamemoded -s 2>/dev/null | grep -q "is active" && exec "$0" bitir ;;
+  ekran) ekran "$2" ;;
+  basla)
+    pkill -TERM -u "$(id -u)" -f "^/opt/llama/llama-server"
+    [ -e "$K" ] || { mkdir -p "${K%/*}"; { oku xfce4-notifyd /do-not-disturb false; oku xfce4-power-manager $S false; oku xfwm4 $C true; } > "$K"; }
+    yaz xfce4-notifyd /do-not-disturb true; yaz xfce4-power-manager $S true; yaz xfwm4 $C false
+    # Oyun klibi (varsayılan kapalı; kapalıyken canos-klip hemen çıkar). Arka planda, gamemode zaman aşımı dolmasın.
+    [ -x /usr/local/bin/canos-klip ] && { /usr/local/bin/canos-klip basla >/dev/null 2>&1 & } ;;
+  bitir)
+    [ -x /usr/local/bin/canos-klip ] && /usr/local/bin/canos-klip bitir >/dev/null 2>&1
+    ekran
+    [ -e "$K" ] || exit 0
+    yaz xfce4-notifyd /do-not-disturb "$(sed -n 1p "$K")"; yaz xfce4-power-manager $S "$(sed -n 2p "$K")"; yaz xfwm4 $C "$(sed -n 3p "$K")"; rm -f "$K" ;;
+esac
+exit 0

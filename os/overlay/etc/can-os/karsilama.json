@@ -1,0 +1,43 @@
+[
+ {
+  "simge": "canos",
+  "ad": "Bilgisayara kur",
+  "aciklama": "CAN OS'u diske yükler. Önce yedek al.",
+  "komut": [
+   "canos-kur"
+  ],
+  "yalniz_canli": true
+ },
+ {
+  "simge": "internet-web-browser",
+  "ad": "İnternette gez",
+  "aciklama": "Kablosuz ağ için sağ alttaki ağ simgesine tıkla.",
+  "komut": [
+   "canos-tarayici"
+  ]
+ },
+ {
+  "simge": "applications-games",
+  "ad": "Oyun oyna",
+  "aciklama": "Oyun Merkezi ayarları bu bilgisayara göre seçer.",
+  "komut": [
+   "oyun-merkezi"
+  ]
+ },
+ {
+  "simge": "internet-chat",
+  "ad": "CAN Asistan'a sor",
+  "aciklama": "İnternet olmadan çalışır, konuştukların bilgisayarında kalır.",
+  "komut": [
+   "can-asistan"
+  ]
+ },
+ {
+  "simge": "help-about",
+  "ad": "Ne değişti?",
+  "aciklama": "Bu sürümle gelen yenilikler.",
+  "komut": [
+   "canos-yenilik"
+  ]
+ }
+]

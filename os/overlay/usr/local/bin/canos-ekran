@@ -1,0 +1,186 @@
+#!/usr/bin/python3 -I
+"""Takilan her ekrani bir kez, kendi cozunurlugunde en yuksek hiza gecirir ve sorar; "Kalsin" denmezse eskisine doner.
+Ekran o cozunurlukte 50 Hz'e cikamiyorsa (HDMI'da 4K 30 Hz) 50 Hz ustu en buyuk cozunurlugu onerir. Goruntu
+bulaniklasacagi icin once sorar, "evet" denmeden cozunurlugu dusurmez.
+Kullanicinin Ekran ayarlarindan sectigine dokunmaz. canos-ekran-izle, oturum acilinca ve kablo degisince calistirir.
+
+canos-ekran buyut|kucult|normal: masaustu sag tik menusu. Cozunurluk ayni kalir, yazi, simge, panel ve pencereler
+buyur. Boyut her ekran icin ayri hatirlanir; secilmemisse 4K ekranda %200, digerlerinde %100."""
+import hashlib, json, os, re, subprocess, sys, time
+
+AYAR = os.path.expanduser("~/.config/can-os/ekranlar.json")
+AKICI = 50       # Hz: bunun alti goze takilir
+BUYUK = 2100     # satir: bundan yuksek ekranda yazilar 1x'te okunmaz
+BOYUT = os.path.expanduser("~/.config/can-os/boyut.json")
+BOYUTLAR = (80, 100, 125, 150, 175, 200, 250, 300)
+SIGAR = 600      # satir: buyutunce pencerelere en az bu kadar yer kalsin
+# %100'deki degerleri ilk buyutmede saklanir, digerleri ondan hesaplanir
+OLCULER = (("xsettings", "/Xft/DPI", 96), ("xsettings", "/Gtk/CursorThemeSize", 24), ("xfce4-desktop", "/desktop-icons/icon-size", 48),
+           ("xfce4-panel", "/panels/panel-1/size", 46), ("xfce4-panel", "/panels/panel-1/icon-size", 24))
+
+
+def calis(*k):
+    try:
+        return subprocess.run(k, capture_output=True, text=True, timeout=10)
+    except (OSError, subprocess.TimeoutExpired):
+        return subprocess.CompletedProcess(k, 1, "", "")
+
+
+def ekranlar(metin):
+    """xrandr --prop ciktisindan, goruntu veren ekranlar."""
+    liste = []
+    for bolum in re.split(r"^(?=\S)", metin, flags=re.M):
+        bas = re.match(r"(\S+) connected (primary )?\d+x\d+\+", bolum)
+        if not bas:
+            continue
+        kipler, simdi = [], None
+        for g, y, hizlar in re.findall(r"^\s+(\d+)x(\d+)((?:\s+\d+\.\d+[* ]?[+]?)+)\s*$", bolum, re.M):
+            for hz, isaret in re.findall(r"(\d+\.\d+)([*]?)", hizlar):
+                kipler.append((int(g), int(y), float(hz)))
+                if isaret:
+                    simdi = kipler[-1]
+        edid = re.search(r"EDID:\s*((?:\s*[0-9a-f]{32}\n)+)", bolum)
+        kimlik = hashlib.md5(re.sub(r"\s", "", edid[1]).encode()).hexdigest() if edid else bas[1]
+        if simdi:
+            liste.append({"ad": bas[1], "birincil": bool(bas[2]), "kimlik": kimlik, "kipler": kipler, "simdi": simdi})
+    return liste
+
+
+def aday(e, tek=True):
+    """Daha akici kip; yoksa None. Birden cok ekran varken yerlesim bozulmasin diye cozunurluk degismez."""
+    g, y, hz = e["simdi"]
+    ayni = max(k for k in e["kipler"] if k[:2] == (g, y))
+    if ayni[2] >= AKICI:
+        return ayni if ayni[2] - hz > 1 else None
+    hizli = [k for k in e["kipler"] if k[2] >= AKICI]
+    return max(hizli, key=lambda k: (k[0] * k[1], k[2])) if tek and hizli else None
+
+
+def gec(ad, kip):
+    return calis("xrandr", "--output", ad, "--mode", f"{kip[0]}x{kip[1]}", "--rate", f"{kip[2]:.2f}").returncode == 0
+
+
+def sor(eski, yeni):
+    """True: kalsin, False: istemiyor, None: cevap gelmedi (goruntu gitmis olabilir)."""
+    metin = (f"Ekran daha akıcı bir ayara geçti: {yeni[0]}x{yeni[1]}, {yeni[2]:.0f} Hz.\n"
+             f"Önceki ayar: {eski[0]}x{eski[1]}, {eski[2]:.0f} Hz.\n\n"
+             "Bir şeye basmazsan 15 saniye sonra eskisine döner.\nSonradan Ayarlar > Ekran bölümünden değiştirebilirsin.")
+    k = calis_uzun("zenity", "--question", "--title=Ekran", f"--text={metin}", "--ok-label=Böyle kalsın", "--cancel-label=Eskisine dön", "--timeout=15")
+    return {0: True, 1: False}.get(k)
+
+
+def dusureyim_mi(eski, yeni):
+    metin = (f"Bu ekran {eski[0]}x{eski[1]} çözünürlükte en çok {eski[2]:.0f} Hz veriyor, hareketler takılabilir.\n"
+             f"{yeni[0]}x{yeni[1]} çözünürlükte {yeni[2]:.0f} Hz olur: hareket akıcılaşır ama görüntü bulanıklaşır.\n\n"
+             "Önce kabloyu TV'nin başka bir HDMI girişine takmayı ve TV'nin HDMI ayarını (UHD, gelişmiş) açmayı dene.\n"
+             "O zaman net görüntüde de 60 Hz gelebilir.")
+    return calis_uzun("zenity", "--question", "--default-cancel", "--title=Ekran", f"--text={metin}", "--ok-label=Akıcı olsun",
+                      "--cancel-label=Net kalsın", "--timeout=30") == 0
+
+
+def calis_uzun(*k):
+    try:
+        return subprocess.run(k, stderr=subprocess.DEVNULL, timeout=40).returncode
+    except (OSError, subprocess.TimeoutExpired):
+        return 5
+
+
+def oku(yol):
+    try:
+        with open(yol, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def yaz(yol, veri):
+    os.makedirs(os.path.dirname(yol), exist_ok=True)
+    with open(yol + ".yeni", "w", encoding="utf-8") as f:
+        json.dump(veri, f)
+    os.replace(yol + ".yeni", yol)
+
+
+def xf(kanal, ad, deger=None, tur="int"):
+    k = ("xfconf-query", "-c", kanal, "-p", ad)
+    return calis(*k).stdout.strip() if deger is None else calis(*k, "-n", "-t", tur, "-s", str(deger))
+
+
+def olcekle(ekran, istek=None):
+    """Ekranin boyutunu uygular. istek: +1 buyut, -1 kucult, 0 normal; yoksa ekranin hatirlanan boyutu."""
+    b = oku(BOYUT)
+    simdi = b.get("simdi") or (200 if oku(AYAR).get("olcek") == "2" else 100)
+    kat = xf("xsettings", "/Gdk/WindowScalingFactor") or "1"
+    ozel, satir = b.setdefault("ekran", {}), ekran["simdi"][1]
+    kendi = 200 if satir >= BUYUK else 100
+    if istek is None:
+        yeni = ozel.get(ekran["kimlik"], kendi)
+        if yeni == simdi or kat != str(1 + (simdi >= 200)):  # yerinde ya da kullanici Gorunum'den secmis
+            return simdi
+    elif istek == 0:
+        ozel.pop(ekran["kimlik"], None)
+        yeni = kendi
+    else:
+        uygun = [x for x in BOYUTLAR if (x - simdi) * istek > 0 and (istek < 0 or satir * 100 >= x * SIGAR)]
+        yeni = (min if istek > 0 else max)(uygun, default=simdi)
+        ozel[ekran["kimlik"]] = yeni
+    if simdi == 100 or "temel" not in b:
+        b["temel"] = [int(v) if (v := xf(k, a)).isdigit() else n for k, a, n in OLCULER]
+        b["cerceve"], b["baslik"] = xf("xfwm4", "/general/theme"), xf("xfwm4", "/general/title_font")
+    kat = 1 + (yeni >= 200)  # GTK yalniz tam kat buyutur, arasi yazi ve simge olculeriyle
+    for (kanal, ad, _), v in zip(OLCULER, b["temel"]):
+        deger = round(v * yeni / 100 / kat)
+        xf(kanal, ad, min(deger, max(v, 60)) if ad.endswith("/size") else deger, "int" if kanal == "xsettings" else "uint")  # 60'tan kalin panel iki satira boluyor
+    xf("xsettings", "/Gdk/WindowScalingFactor", kat)
+    if b["cerceve"]:
+        ek = "-xhdpi" if yeni >= 200 else "-hdpi" if yeni >= 150 else ""
+        xf("xfwm4", "/general/theme", b["cerceve"] + (ek if os.path.isdir(f"/usr/share/themes/{b['cerceve']}{ek}/xfwm4") else ""), "string")
+    if m := re.fullmatch(r"(.+ )(\d+)", b.get("baslik", "")):  # pencere yoneticisi yazi olcusunu canli almaz: piksel verilir
+        xf("xfwm4", "/general/title_font", m[0] if yeni == 100 else f"{m[1]}{round(int(m[2]) * yeni / 75)}px", "string")
+    b["simdi"] = yeni
+    yaz(BOYUT, b)
+    return yeni
+
+
+def main():
+    liste = ekranlar(calis("xrandr", "--prop").stdout)
+    birincil = next((e for e in liste if e["birincil"]), liste[0] if liste else None)
+    hizlan = sys.argv[1:] == ["hizlan"]  # kullanici istedi: onceki "hayir" ve elle secilen hiz sayilmaz
+    if len(sys.argv) > 1 and not hizlan:
+        istek = {"buyut": 1, "kucult": -1, "normal": 0}.get(sys.argv[1])
+        if istek is None or not birincil:
+            sys.exit("Kullanım: canos-ekran [buyut|kucult|normal|hizlan]")
+        olcekle(birincil, istek)
+        return
+    kayit = oku(AYAR)
+    onceki = json.dumps(kayit)
+    for e in [birincil] if hizlan and birincil else liste:
+        if hizlan:
+            kayit.pop(e["kimlik"], None)
+        elif calis("xfconf-query", "-c", "displays", "-p", f"/Default/{e['ad']}/RefreshRate").returncode == 0:
+            continue  # kullanici Ekran ayarlarindan secmis
+        k = kayit.setdefault(e["kimlik"], {})
+        yeni, eski = aday(e, len(liste) == 1), e["simdi"]
+        if not yeni or k.get("hayir", 0) >= 2:
+            continue
+        if yeni[:2] != eski[:2] and list(yeni) != k.get("kip") and not dusureyim_mi(eski, yeni):
+            k["hayir"] = 2
+            continue
+        if not gec(e["ad"], yeni):
+            continue
+        if list(yeni) != k.get("kip"):
+            time.sleep(1)
+            cevap = sor(eski, yeni)
+            if not cevap:
+                gec(e["ad"], eski)
+                k["hayir"] = 2 if cevap is False else k.get("hayir", 0) + 1
+                continue
+            k["kip"] = list(yeni)
+        e["simdi"] = yeni
+    if json.dumps(kayit) != onceki:
+        yaz(AYAR, kayit)
+    if birincil:
+        olcekle(birincil)
+
+
+if __name__ == "__main__":
+    main()

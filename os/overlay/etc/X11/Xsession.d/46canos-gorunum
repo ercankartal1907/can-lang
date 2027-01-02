@@ -1,0 +1,43 @@
+# Yukseltmeden sonraki ilk oturum: eski panel/masaustu ayari yedeklenir, yeni gorunum gelir. Oturum acilmadan yapilmali.
+if [ -e "$HOME/.config/can-os/gorunum-yenile" ]; then
+  _y="$HOME/.config/can-os/eski-gorunum"; mkdir -p "$_y"
+  for _f in xfconf/xfce-perchannel-xml/xfce4-panel.xml xfconf/xfce-perchannel-xml/xfce4-desktop.xml xfconf/xfce-perchannel-xml/xsettings.xml \
+            xfconf/xfce-perchannel-xml/xfwm4.xml xfconf/xfce-perchannel-xml/xfce4-keyboard-shortcuts.xml panel; do
+    [ -e "$HOME/.config/xfce4/$_f" ] && mv -f "$HOME/.config/xfce4/$_f" "$_y/" 2>/dev/null
+  done
+  # canos-ekran: ekranlarin boyutu kalir, olcu tabani yeni gorunumden okunur
+  _f="$HOME/.config/can-os/boyut.json"
+  [ -e "$_f" ] && cp "$_f" "$_y/" && python3 -c 'import json,sys; p=sys.argv[1]; e=json.load(open(p)).get("ekran",{}); json.dump({"ekran":e},open(p,"w"))' "$_f" 2>/dev/null
+  rm -f "$HOME/.config/can-os/gorunum-yenile"; unset _y _f
+fi
+# 3.4-3.8'den gelenler: yalniz eski varsayilan degerler yenisine doner, kullanicinin sectikleri kalir
+if [ -e "$HOME/.config/can-os/gorunum-39" ]; then
+  _y="$HOME/.config/can-os/eski-gorunum"; _x="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"; mkdir -p "$_y"
+  for _f in "$_x/xsettings.xml" "$_x/xfce4-panel.xml" "$HOME/.config/can-os/boyut.json"; do [ -e "$_f" ] && cp -p "$_f" "$_y/"; done
+  sed -i '/"ThemeName"/s/"Arc-Dark"/"CAN-Dark"/' "$_x/xsettings.xml" 2>/dev/null
+  sed -i '/name="size"/s/value="46"/value="54"/; /name="icon-size"/s/value="24"/value="28"/; /background-rgba/,/<\/property>/{s/value="0\.050*"/value="0.075"/; s/value="0\.060*"/value="0.094"/; s/value="0\.120*"/value="0.20"/; s/value="0\.880*"/value="0.93"/}' "$_x/xfce4-panel.xml" 2>/dev/null
+  sed -i 's/"temel": *\[96, *24, *48, *46, *24\]/"temel": [96, 24, 48, 54, 28]/' "$HOME/.config/can-os/boyut.json" 2>/dev/null
+  rm -f "$HOME/.config/can-os/gorunum-39"; unset _y _x _f
+fi
+# CAN Terminal'de Ctrl+V: kullanıcının kendi kısayol dosyası varsa sistemdeki okunmaz; yalnız dokunulmamış satır değişir
+_f="$HOME/.config/xfce4/terminal/accels.scm"
+[ -f "$_f" ] && sed -i 's|^; (gtk_accel_path "<Actions>/terminal-window/paste-alt".*|(gtk_accel_path "<Actions>/terminal-window/paste-alt" "<Primary>v")|' "$_f"
+unset _f
+# Yeni görünüm (3.13): panel ve tema bir kez geçer. Kullanıcının kendi görev çubuğu "klasik"e saklanır, Ayarlar > Kişiselleştirme'den geri gelir.
+if [ -e "$HOME/.config/can-os/gorunum-11" ]; then
+  _y="$HOME/.config/can-os/eski-gorunum"; _x="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"; mkdir -p "$_y"
+  for _f in xfce4-panel.xml xsettings.xml xfce4-keyboard-shortcuts.xml; do [ -e "$_x/$_f" ] && [ ! -e "$_y/$_f" ] && cp -p "$_x/$_f" "$_y/"; done
+  canos-gorunum yeni --dosya 2>/dev/null; rm -f "$HOME/.config/can-os/gorunum-11"; unset _y _x _f
+fi
+# 3.13.0'dan gelenler: sabit simgeler ile açık pencereler tek simgede birleşir. Eski panel geri alma için saklanır.
+if [ -e "$HOME/.config/can-os/gorev-1" ]; then
+  _y="$HOME/.config/can-os/eski-gorunum"; _x="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+  if [ -e "$_x" ]; then mkdir -p "$_y"; : > "$_y/.yalniz-tema"; cp -p "$_x" "$_y/"; canos-gorunum gorev 2>/dev/null; fi
+  rm -f "$HOME/.config/can-os/gorev-1"; unset _y _x
+fi
+# Windows'a yakın görünüm (3.15): yeni görünümdekine yeni çerçeve ve simgeler gelir, klasiktekinde eskiler yazılır. Kullanıcının kendi seçtiği temaya dokunulmaz.
+if [ -e "$HOME/.config/can-os/gorunum-315" ]; then
+  _y="$HOME/.config/can-os/eski-gorunum"; _x="$HOME/.config/xfce4/xfconf/xfce-perchannel-xml"; mkdir -p "$_y"
+  for _f in "$_x/xsettings.xml" "$_x/xfwm4.xml" "$HOME/.config/can-os/boyut.json"; do [ -e "$_f" ] && [ ! -e "$_y/${_f##*/}" ] && cp -p "$_f" "$_y/"; done
+  canos-gorunum cerceve 2>/dev/null; rm -f "$HOME/.config/can-os/gorunum-315"; unset _y _x _f
+fi

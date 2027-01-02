@@ -1,0 +1,3 @@
+#!/bin/sh
+# canos-guzel video DOSYA...   canos-guzel resim DOSYA...
+exec python3 -B /opt/canos-hiz/goruntu.py "$@"

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Oturum acilisinda bir kez calisir.
+sleep 2
+# Dizustu (pil var): panele pil simgesini bir kez ekle. Masaustu bilgisayarda gereksiz simge durmaz.
+I=/usr/lib/x86_64-linux-gnu/xfce4/panel/plugins/libxfce4powermanager.so
+K="$HOME/.config/can-os/pil-simgesi"
+if [ ! -e "$K" ] && [ -e "$I" ] && grep -qs Battery /sys/class/power_supply/*/type; then
+  p() { xfconf-query -c xfce4-panel "$@"; }
+  if ! p -p /plugins -l -v | grep -q power-manager-plugin; then
+    N=; for i in $(p -p /panels/panel-1/plugin-ids | grep -x '[0-9]*'); do
+      [ "$i" = 11 ] && N="$N -t int -s 10"          # bildirim simgesinden hemen once
+      [ "$i" = 10 ] || N="$N -t int -s $i"
+    done
+    p -p /plugins/plugin-10 -n -t string -s power-manager-plugin && p -p /panels/panel-1/plugin-ids -n -a $N && xfce4-panel -r
+  fi
+  mkdir -p "${K%/*}"; : > "$K"
+fi
+# Masaustu simgelerini "guvenilir baslatici" olarak isaretle (XFCE uyarisini onler)
+D=$(xdg-user-dir DESKTOP 2>/dev/null); [ -d "$D" ] || D="$HOME/Desktop"
+for f in "$D"/*.desktop; do
+  [ -f "$f" ] || continue
+  chmod +x "$f"
+  gio set "$f" metadata::trusted true 2>/dev/null
+  gio set -t string "$f" metadata::xfce-exe-checksum "$(sha256sum "$f" | cut -d' ' -f1)" 2>/dev/null
+done

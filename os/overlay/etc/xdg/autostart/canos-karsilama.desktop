@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS karşılama
+Exec=sh -c "[ -e ~/.config/can-os/karsilandi ] || { sleep 4; exec python3 /opt/karsilama/karsilama.py; }"
+OnlyShowIn=XFCE;
+NoDisplay=true

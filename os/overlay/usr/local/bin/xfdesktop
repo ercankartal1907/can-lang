@@ -1,0 +1,5 @@
+#!/bin/sh
+# Masaustunu acmadan once gunun saatine uyan duvar kagidini secer: eski resim bosuna yuklenmez, ekranda ziplama olmaz.
+# Sabit esik sayesinde birakilan resim bellegi hemen sisteme doner (~20 MB, 4K ekranda daha cok).
+case "$*" in ""|*sm-client*) /usr/local/bin/canos-duvar --bir-kez ;; esac
+MALLOC_MMAP_THRESHOLD_=131072 exec /usr/bin/xfdesktop "$@"

@@ -1,0 +1,25 @@
+#!/bin/sh
+# Gunun saatine gore duvar kagidi (sabah, gun, aksam, gece). 10 dakikada bir bakar; arada hicbir sey calismaz.
+# Kullanici kendi resmini sectiyse (CAN OS'un dort resminden biri degilse) ya da ~/.config/can-os/duvar-sabit varsa dokunmaz.
+# CANOS_SAAT=22 canos-duvar --bir-kez   -> denemek icin saati elle verir.
+D=/usr/share/backgrounds/canos
+secim() {
+  h=${CANOS_SAAT:-$(date +%H)}; h=${h#0}; h=${h:-0}
+  if   [ "$h" -ge 6 ]  && [ "$h" -lt 10 ]; then echo sabah
+  elif [ "$h" -ge 10 ] && [ "$h" -lt 17 ]; then echo gun
+  elif [ "$h" -ge 17 ] && [ "$h" -lt 20 ]; then echo aksam
+  else echo gece; fi
+}
+uygula() {
+  [ -e "$HOME/.config/can-os/duvar-sabit" ] && return   # galeriden sabit resim secildi
+  yeni="$D/canos-$(secim).jpg"
+  xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$' | while read -r p; do
+    m=$(xfconf-query -c xfce4-desktop -p "$p" 2>/dev/null)
+    case "$m" in
+      "$D"/*) [ "$m" = "$yeni" ] || xfconf-query -c xfce4-desktop -p "$p" -s "$yeni" ;;
+    esac
+  done
+}
+[ "$1" = "--bir-kez" ] && { uygula; exit 0; }
+sleep 6
+while :; do uygula; sleep 600; done

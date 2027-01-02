@@ -1,0 +1,22 @@
+[Desktop Entry]
+Version=1.0
+Name=Terminal
+Name[tr]=Terminal
+Comment=Terminal Emulator
+Comment[tr]=Uçbirim Öykünücüsü
+GenericName=Terminal Emulator
+GenericName[tr]=Uçbirim Öykünücüsü
+Keywords=terminal;command line;prompt;cli;cmd;xterm;bash;shell;dos;
+Keywords[tr]=terminal;uçbirim;komut;komut satırı;prompt;istem;cli;cmd;xterm;bash;shell;dos;
+Exec=xfce4-terminal
+Icon=org.xfce.terminal
+Terminal=false
+Type=Application
+Categories=GTK;System;TerminalEmulator;
+StartupNotify=true
+Actions=preferences;
+
+[Desktop Action preferences]
+Name=Terminal Preferences
+Name[tr]=Uçbirim Tercihleri
+Exec=xfce4-terminal --preferences

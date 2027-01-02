@@ -1,0 +1,8 @@
+[Plymouth Theme]
+Name=CAN OS
+Description=CAN OS acilis ekrani
+ModuleName=script
+
+[script]
+ImageDir=/usr/share/plymouth/themes/canos
+ScriptFile=/usr/share/plymouth/themes/canos/canos.script

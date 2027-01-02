@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=CAN AI
+GenericName=Can Aı
+Comment=Claude, ChatGPT, Gemini ve yerel model bir arada
+Exec=can-ai
+Icon=/opt/can-ai/simge.png
+Terminal=false
+StartupWMClass=can-ai
+Categories=Utility;Development;
+Keywords=can ai;can aı;canai;canaı;yapay zeka;claude;chatgpt;gemini;sohbet;

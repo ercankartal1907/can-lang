@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS'u Kur
+Exec=canos-kur
+Icon=canos
+Terminal=false
+Categories=System;
+Comment=Diske kur

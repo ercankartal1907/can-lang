@@ -1,0 +1,334 @@
+msgid ""
+msgstr ""
+"Language: tr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "CAN Quick Settings"
+msgstr "CAN Hızlı Ayarlar"
+
+msgid "Game mode"
+msgstr "Oyun modu"
+
+msgid "_Game mode"
+msgstr "_Oyun modu"
+
+#, c-format
+msgid "%d h %d min"
+msgstr "%d sa %d dk"
+
+#, c-format
+msgid "%d h"
+msgstr "%d sa"
+
+#, c-format
+msgid "%d min"
+msgstr "%d dk"
+
+msgid "Fully charged"
+msgstr "Tam dolu"
+
+msgid "Plugged in, not charging"
+msgstr "Fişte, şarj olmuyor"
+
+msgid "Charging"
+msgstr "Şarj oluyor"
+
+#, c-format
+msgid "Charging, %s until full"
+msgstr "Şarj oluyor, dolmasına %s"
+
+msgid "On battery"
+msgstr "Pilde"
+
+#, c-format
+msgid "%s remaining"
+msgstr "%s kaldı"
+
+msgid "Disconnecting…"
+msgstr "Bağlantı kesiliyor…"
+
+msgid "Connecting…"
+msgstr "Bağlanıyor…"
+
+msgid "Couldn't connect"
+msgstr "Bağlanılamadı"
+
+#, c-format
+msgid "Connected, battery %d%%"
+msgstr "Bağlı, pil %%%d"
+
+msgid "Connected"
+msgstr "Bağlı"
+
+msgid "Paired"
+msgstr "Eşleşti"
+
+msgid "Click to disconnect"
+msgstr "Bağlantıyı kesmek için tıkla"
+
+msgid "Click to connect"
+msgstr "Bağlanmak için tıkla"
+
+msgid "Bluetooth is turned off"
+msgstr "Bluetooth kapalı"
+
+msgid "No paired devices. Pair new devices in the Bluetooth settings."
+msgstr "Eşleşmiş aygıt yok. Yeni aygıtı Bluetooth ayarlarından ekle."
+
+msgid "Bluetooth"
+msgstr "Bluetooth"
+
+msgid "No Bluetooth adapter found"
+msgstr "Bluetooth bulunamadı"
+
+msgid "More Bluetooth settings"
+msgstr "Yeni aygıt ve Bluetooth ayarları"
+
+#, c-format
+msgid "Brightness %d%%"
+msgstr "Parlaklık %%%d"
+
+msgid "_Wi-Fi"
+msgstr "_Wi-Fi"
+
+msgid "_Ethernet"
+msgstr "_Kablolu ağ"
+
+msgid "_Bluetooth"
+msgstr "_Bluetooth"
+
+msgid "_Do not disturb"
+msgstr "_Rahatsız etme"
+
+msgid "_Night light"
+msgstr "_Gece ışığı"
+
+msgid "Dis_play"
+msgstr "_Ekran"
+
+msgid "_Input method"
+msgstr "_Giriş yöntemi"
+
+msgid "On the panel"
+msgstr "Çubukta"
+
+msgid "Behind ^"
+msgstr "^ arkasında"
+
+msgid "Not shown"
+msgstr "Gizli"
+
+msgid "No apps are showing tray icons right now."
+msgstr "Şu an tepside simge yok."
+
+msgid "_Close"
+msgstr "_Kapat"
+
+msgid "Tiles"
+msgstr "Kutucuklar"
+
+msgid "Night light"
+msgstr "Gece ışığı"
+
+msgid "Color _temperature:"
+msgstr "_Renk sıcaklığı:"
+
+msgid "Warmer"
+msgstr "Daha sıcak"
+
+msgid "Cooler"
+msgstr "Daha soğuk"
+
+msgid "Tray icons"
+msgstr "Tepsi simgeleri"
+
+msgid "Appearance"
+msgstr "Görünüm"
+
+msgid "Bl_ur the background behind the flyout"
+msgstr "Arkasını _bulanıklaştır"
+
+msgid "Blur needs the picom compositor with the Shopno Quick Settings rules."
+msgstr "Bulanıklık için picom gerekir."
+
+msgid "How to set it up"
+msgstr "Nasıl kurulur"
+
+msgid "This monitor only"
+msgstr "Yalnız bu ekran"
+
+msgid "Mirror"
+msgstr "Yinele"
+
+msgid "Extend right"
+msgstr "Sağa genişlet"
+
+msgid "Extend left"
+msgstr "Sola genişlet"
+
+msgid "Keep these display settings?"
+msgstr "Ekran ayarı böyle kalsın mı?"
+
+msgid "_Revert"
+msgstr "_Eskisine dön"
+
+msgid "_Keep changes"
+msgstr "_Böyle kalsın"
+
+msgid "Display"
+msgstr "Ekran"
+
+msgid "Couldn't change the display layout"
+msgstr "Ekran düzeni değiştirilemedi"
+
+msgid "Custom"
+msgstr "Özel"
+
+msgid "The settings service is not running"
+msgstr "Ayar servisi çalışmıyor"
+
+msgid "Needs the Xfce settings daemon"
+msgstr "Xfce ayar servisi gerekli"
+
+msgid "The monitors have no resolution in common"
+msgstr "Ekranların ortak çözünürlüğü yok"
+
+#, c-format
+msgid "Left to right: %s"
+msgstr "Soldan sağa: %s"
+
+msgid "More display settings"
+msgstr "Diğer ekran ayarları"
+
+msgid "Needs the Xfce notification daemon"
+msgstr "Xfce bildirim servisi gerekli"
+
+msgid "Do not disturb"
+msgstr "Rahatsız etme"
+
+msgid "Ethernet"
+msgstr "Kablolu ağ"
+
+msgid "All settings"
+msgstr "Tüm ayarlar"
+
+msgid "Night light needs an X11 session with XRandR"
+msgstr "Bu ekranda gece ışığı kullanılamıyor"
+
+msgid "Windows 11-style quick settings for the Xfce panel"
+msgstr "CAN OS hızlı ayarlar"
+
+msgid "Show hidden icons"
+msgstr "Gizli simgeleri göster"
+
+#, c-format
+msgid "Volume %d%% (muted)"
+msgstr "Ses %%%d (kapalı)"
+
+#, c-format
+msgid "Volume %d%%"
+msgstr "Ses %%%d"
+
+msgid "Quick Settings"
+msgstr "Hızlı Ayarlar"
+
+#, c-format
+msgid "%s\nConnected"
+msgstr "%s\nBağlı"
+
+msgid "Network\nConnected"
+msgstr "Ağ\nBağlı"
+
+msgid "Not connected"
+msgstr "Bağlı değil"
+
+msgid "No sound output"
+msgstr "Ses çıkışı yok"
+
+msgid "Muted"
+msgstr "Ses kapalı"
+
+#, c-format
+msgid "Volume: %d%%"
+msgstr "Ses: %%%d"
+
+#, c-format
+msgid "\nBattery: %d%%, %s"
+msgstr "\nPil: %%%d, %s"
+
+msgid "Mute"
+msgstr "Sesi kapat"
+
+msgid "No sound output devices found"
+msgstr "Ses çıkışı bulunamadı"
+
+msgid "More volume settings"
+msgstr "Diğer ses ayarları"
+
+msgid "Sound output"
+msgstr "Ses çıkışı"
+
+msgid "Connected, secured"
+msgstr "Bağlı, güvenli"
+
+msgid "Open"
+msgstr "Açık"
+
+msgid "Secured"
+msgstr "Güvenli"
+
+msgid "The password is incorrect. Try again."
+msgstr "Parola yanlış. Yeniden dene."
+
+msgid "Can't connect to this network."
+msgstr "Bu ağa bağlanılamadı."
+
+msgid "This network needs more details. Set it up in the network settings."
+msgstr "Bu ağ başka bilgiler istiyor. Ağ ayarlarından kur."
+
+msgid "Hide password"
+msgstr "Parolayı gizle"
+
+msgid "Show password"
+msgstr "Parolayı göster"
+
+msgid "Enter the network password"
+msgstr "Ağ parolası"
+
+msgid "Connect"
+msgstr "Bağlan"
+
+msgid "Disconnect"
+msgstr "Bağlantıyı kes"
+
+msgid "Open network settings"
+msgstr "Ağ ayarlarını aç"
+
+msgid "Wi-Fi"
+msgstr "Wi-Fi"
+
+msgid "No Wi-Fi adapter found"
+msgstr "Wi-Fi bulunamadı"
+
+msgid "Wi-Fi is turned off"
+msgstr "Wi-Fi kapalı"
+
+msgid "More Wi-Fi settings"
+msgstr "Diğer Wi-Fi ayarları"
+
+msgid "Back"
+msgstr "Geri"
+
+#, c-format
+msgid "Going back to the previous settings in %d second."
+msgid_plural "Going back to the previous settings in %d seconds."
+msgstr[0] "%d saniye sonra eski ayara dönülecek."
+msgstr[1] "%d saniye sonra eski ayara dönülecek."
+
+msgctxt "monitor order"
+msgid ", "
+msgstr ", "
+

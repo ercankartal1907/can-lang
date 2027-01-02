@@ -1,0 +1,3 @@
+#!/bin/sh
+# Oturum açılırken renk ayarı için C derleyicisi (cpp) çalışmasın: CAN OS'un ayar dosyalarında makro yok
+exec /usr/bin/xrdb -nocpp "$@"

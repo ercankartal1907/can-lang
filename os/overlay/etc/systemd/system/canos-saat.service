@@ -1,0 +1,13 @@
+[Unit]
+Description=CAN OS: bilgisayar saati yerel mi UTC mi
+ConditionPathExists=!/etc/adjtime
+After=dbus.socket
+Before=NetworkManager.service display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/canos/saat
+TimeoutStartSec=30
+
+[Install]
+WantedBy=graphical.target

@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ekrandan Yazı Al
+Comment=Resimdeki ya da videodaki yazıyı seç, panoya kopyala (Win+Shift+T)
+Exec=canos-yazi-al
+Icon=edit-select-text
+Terminal=false
+Categories=Utility;
+Keywords=ocr;metin;yazi;ekran;resim;

@@ -1,0 +1,5 @@
+[Unit]
+Description=CAN Asistan: tarayicinin yan penceresi
+[Service]
+ExecStart=/usr/bin/python3 -B /opt/can-asistan/tarayici_asistani.py
+Nice=5

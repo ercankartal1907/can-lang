@@ -1,0 +1,6 @@
+#!/bin/sh
+# Kurulum uzun sürer: ekran kararmasın
+xset s off -dpms 2>/dev/null
+# Canlı oturumda iç diskler korunur (canos-ic-disk); kurulum onlara yazacağı için kilit açılır
+sudo /usr/local/sbin/canos-ic-disk yaz >/dev/null 2>&1
+exec sudo -E env DISPLAY="$DISPLAY" XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}" calamares

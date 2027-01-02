@@ -1,0 +1,5 @@
+#!/bin/sh
+# Oyun klibi: basla | bitir | kaydet. Ayar kapalıyken Python bile açılmaz: oyun açılışına yük olmasın.
+A="${XDG_CONFIG_HOME:-$HOME/.config}/canos-yapim/oyunklip.json"
+[ "$1" = kaydet ] || grep -q '"acik": *true' "$A" 2>/dev/null || [ -e "${XDG_RUNTIME_DIR:-/tmp}/canos-yapim/oyun-klip/ffmpeg.pid" ] || exit 0
+exec env PYTHONPATH=/opt/canos-yapim /usr/bin/python3 -m yapim.oyunklip "$@"

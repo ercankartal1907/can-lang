@@ -1,0 +1,204 @@
+#!/usr/bin/python3
+"""Telefon Bağlantısı: pencere açıkken telefonun tarayıcısıyla dosya ve yazı alıp verir. Telefona uygulama kurulmaz.
+Yalnız ev ağından ve yalnız karekoddaki gizli adresle erişilir. Pencere kapanınca sunucu ve güvenlik duvarı izni biter."""
+import http.server, json, os, re, secrets, shutil, subprocess, threading, urllib.parse
+
+GIZLI = secrets.token_urlsafe(18)
+SAYFA = """<!doctype html><html lang=tr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>CAN OS</title>
+<style>body{font:17px system-ui,sans-serif;background:#0f1220;color:#e8ebf5;margin:0;padding:20px;max-width:560px;margin:auto}h1{font-size:22px}h2{font-size:15px;color:#ff8c24;margin:26px 0 8px}
+label,button{display:block;width:100%;box-sizing:border-box;background:#ff8c24;color:#1a0f00;font:600 17px system-ui;border:0;border-radius:12px;padding:15px;text-align:center}input[type=file]{position:absolute;opacity:0;width:1px}
+textarea{width:100%;box-sizing:border-box;background:#171b2e;color:inherit;border:1px solid #232842;border-radius:12px;padding:12px;font:inherit;margin-bottom:8px}a{display:block;color:inherit;background:#171b2e;border-radius:12px;padding:14px;margin:6px 0;overflow-wrap:anywhere}
+progress{width:100%}#d{min-height:24px;color:#98a0b8;margin-top:8px}#y{white-space:pre-wrap;overflow-wrap:anywhere;background:#171b2e;border-radius:12px;padding:14px;user-select:all}</style>
+<h1>CAN OS'a bağlısın</h1><h2>Bilgisayara gönder</h2><label>Fotoğraf, video ya da dosya seç<input type=file multiple id=f></label><progress id=p max=1 value=0 hidden></progress><div id=d></div>
+<textarea id=t rows=3 placeholder="Yazı ya da bağlantı"></textarea><button id=g>Yazıyı gönder</button><h2>Bilgisayardan gelenler</h2><div id=l></div><div id=y hidden></div>
+<script>const $=i=>document.getElementById(i),B=location.pathname.replace(/\\/$/,'');
+function yolla(f){return new Promise((t,r)=>{const x=new XMLHttpRequest;x.open('PUT',B+'/dosya?ad='+encodeURIComponent(f.name));x.upload.onprogress=e=>$('p').value=e.loaded/e.total;x.onload=()=>x.status==200?t():r(x.responseText||'olmadı');x.onerror=()=>r('bağlantı koptu');x.send(f)})}
+$('f').onchange=async e=>{const s=[...e.target.files];$('p').hidden=false;let n=0;try{for(const f of s){$('d').textContent=(n+1)+'/'+s.length+' '+f.name;$('p').value=0;await yolla(f);n++}$('d').textContent=n+' dosya gönderildi ✓'}catch(h){$('d').textContent='Gönderilemedi: '+h}$('p').hidden=true;e.target.value=''};
+$('g').onclick=async()=>{if(!$('t').value)return;const r=await fetch(B+'/yazi',{method:'POST',body:$('t').value}).catch(()=>0);$('d').textContent=r.ok?'Yazı gönderildi ✓':'Gönderilemedi';if(r.ok)$('t').value=''};
+let son='';async function bak(){if(!document.hidden)try{const c=await(await fetch(B+'/liste')).text();if(c!=son){son=c;const j=JSON.parse(c);$('l').replaceChildren(...j.dosyalar.map(([i,a,b])=>{const e=document.createElement('a');e.href=B+'/al/'+i;e.textContent=a+' · '+(b>1e6?(b/1e6).toFixed(1)+' MB':Math.ceil(b/1e3)+' KB');return e}));
+if(!j.dosyalar.length&&!j.yazi)$('l').textContent='Henüz bir şey yok.';$('y').hidden=!j.yazi;$('y').textContent=j.yazi}}catch{$('l').textContent='Bilgisayardaki pencere kapandı.';son=''}setTimeout(bak,4000)}bak()</script></html>"""
+
+
+def guvenli_ad(ad):
+    ad = re.sub(r"[\x00-\x1f\x7f/\\:*?\"<>|\u202a-\u202e\u2066-\u2069]", "_", os.path.basename(ad.replace("\\", "/"))).strip(" .")
+    k, u = os.path.splitext(ad or "dosya")
+    while len((k + u).encode()) > 200 and k: k = k[:-1]
+    return k + u[:20]
+
+
+def bos_yol(klasor, ad):
+    """Var olan dosyanın üstüne yazmaz: foto.jpg, foto (2).jpg …  Yeri hemen ayırır."""
+    k, u = os.path.splitext(ad)
+    for i in range(1, 10000):
+        y = os.path.join(klasor, ad if i == 1 else f"{k} ({i}){u}")
+        try: os.close(os.open(y, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o644)); return y
+        except FileExistsError: pass
+    raise OSError("bu adla çok fazla dosya var")
+
+
+class Kopru:
+    """Pencere ile sunucu arasındaki ortak veri"""
+    def __init__(self, klasor, haber=lambda tur, d: None): self.klasor, self.haber, self.dosyalar, self.yazi = klasor, haber, [], ""
+
+
+def sunucu(kopru, adres="0.0.0.0", kapi=0):
+    class Istek(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"; timeout = 60
+        def log_message(self, *_): pass
+
+        def yanit(self, kod, govde=b"", tur="text/plain; charset=utf-8"):
+            if isinstance(govde, str): govde = govde.encode()
+            self.send_response(kod); self.send_header("Content-Type", tur); self.send_header("Content-Length", str(len(govde)))
+            for a, d in (("Cache-Control", "no-store"), ("Referrer-Policy", "no-referrer"), ("X-Content-Type-Options", "nosniff"), ("X-Frame-Options", "DENY")): self.send_header(a, d)
+            if kod >= 400: self.send_header("Connection", "close"); self.close_connection = True
+            self.end_headers(); self.wfile.write(govde)
+
+        def yol(self):
+            u = urllib.parse.urlsplit(self.path); p = u.path.split("/")
+            if len(p) < 2 or not secrets.compare_digest(p[1].encode(), GIZLI.encode()): self.yanit(404, "Bulunamadı"); return None, None
+            kopru.haber("bagli", self.client_address[0]); return "/".join(p[2:]), urllib.parse.parse_qs(u.query)
+
+        def boy(self, en):
+            try: n = int(self.headers.get("Content-Length", ""))
+            except ValueError: n = -1
+            if 0 <= n <= en: return n
+            self.yanit(413, "Dosya büyük ya da boyu bilinmiyor"); return None
+
+        def do_GET(self):
+            y, _ = self.yol()
+            if y is None: return
+            if y == "": return self.yanit(200, SAYFA, "text/html; charset=utf-8")
+            if y == "liste": return self.yanit(200, json.dumps({"dosyalar": [[i, os.path.basename(d), os.path.getsize(d)] for i, d in enumerate(kopru.dosyalar) if os.path.isfile(d)], "yazi": kopru.yazi}), "application/json")
+            m = re.fullmatch(r"al/(\d{1,4})", y)
+            if not m or int(m[1]) >= len(kopru.dosyalar): return self.yanit(404, "Bulunamadı")
+            d = kopru.dosyalar[int(m[1])]
+            try: f = open(d, "rb")
+            except OSError: return self.yanit(404, "Dosya artık yok")
+            with f:
+                self.send_response(200); self.send_header("Content-Type", "application/octet-stream"); self.send_header("Content-Length", str(os.fstat(f.fileno()).st_size))
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(os.path.basename(d))); self.end_headers(); shutil.copyfileobj(f, self.wfile, 262144)
+
+        def do_POST(self):
+            y, _ = self.yol()
+            if y is None: return
+            if y != "yazi": return self.yanit(404, "Bulunamadı")
+            n = self.boy(1_000_000)
+            if n is not None: kopru.haber("yazi", self.rfile.read(n).decode("utf-8", "replace")); self.yanit(200, "tamam")
+
+        def do_PUT(self):
+            y, s = self.yol()
+            if y is None: return
+            if y != "dosya": return self.yanit(404, "Bulunamadı")
+            os.makedirs(kopru.klasor, exist_ok=True); n = self.boy(max(0, shutil.disk_usage(kopru.klasor).free - 300_000_000))
+            if n is None: return
+            gecici = os.path.join(kopru.klasor, f".gelen-{secrets.token_hex(6)}"); kalan = n
+            try:
+                with open(gecici, "xb") as f:
+                    while kalan:
+                        p = self.rfile.read(min(262144, kalan))
+                        if not p: raise ConnectionError("bağlantı yarıda koptu")
+                        f.write(p); kalan -= len(p)
+                hedef = bos_yol(kopru.klasor, guvenli_ad((s.get("ad") or ["dosya"])[0])); os.replace(gecici, hedef)
+            except OSError as e:
+                if os.path.exists(gecici): os.remove(gecici)
+                self.close_connection = True
+                try: return self.yanit(500, str(e))
+                except OSError: return
+            kopru.haber("dosya", hedef); self.yanit(200, "tamam")
+
+    class S(http.server.ThreadingHTTPServer):
+        daemon_threads = True
+        def handle_error(self, *_): pass
+    return S((adres, kapi), Istek)
+
+
+def ev_agi():
+    """Bilgisayarın ev ağındaki adresi. Yalnız özel ağ adresleri (10., 172.16-31., 192.168.); yoksa boş."""
+    r = subprocess.run(["ip", "-4", "-j", "route", "get", "192.0.2.1"], capture_output=True, text=True).stdout
+    try: a = json.loads(r)[0]["prefsrc"]
+    except (ValueError, KeyError, IndexError): return ""
+    return a if re.match(r"10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.", a) else ""
+
+
+def ag_adi():
+    """Bağlı Wi-Fi'nin adı; kabloluysa boş."""
+    r = subprocess.run(["nmcli", "-t", "-e", "no", "-f", "TYPE,NAME", "connection", "show", "--active"], capture_output=True, text=True).stdout
+    return next((x.split(":", 1)[1] for x in r.splitlines() if x.startswith("802-11-wireless:")), "")
+
+
+def yardim(ag):
+    """Telefon bir türlü ulaşmayınca gösterilir: en sık nedenler ve modeme hiç uğramayan yol."""
+    return ("Telefon henüz ulaşmadı. Sayfa açılmıyorsa sırayla dene:\n"
+            "1. Telefonda mobil veriyi ve varsa VPN'i kapat.\n"
+            f"2. Telefon {'“' + ag + '” Wi-Fi’sine' if ag else 'bu bilgisayarla aynı modeme'} bağlı olsun. Misafir ağı olmaz.\n"
+            "3. Yine açılmazsa modem cihazları birbirinden ayırıyor olabilir. Telefonda Kişisel Erişim Noktası'nı aç, bilgisayarı o Wi-Fi'ye bağla, bu pencereyi kapatıp yeniden aç.")
+
+
+def pencere():
+    import gi
+    gi.require_version("Gdk", "3.0"); gi.require_version("Gtk", "3.0")
+    from gi.repository import Gdk, GdkPixbuf, GLib, Gtk, Pango
+    import canos_ortak
+    ind = GLib.get_user_special_dir(GLib.UserDirectory.DIRECTORY_DOWNLOAD) or os.path.expanduser("~/İndirilenler")
+    w = Gtk.Window(title="Telefon Bağlantısı", icon_name="phone", default_width=460, default_height=600); w.set_position(Gtk.WindowPosition.CENTER); canos_ortak.tema_uygula(w)
+    d = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin=18); w.add(d)
+
+    def et(t, *s, **k):
+        e = Gtk.Label(label=t, xalign=0, wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, **k)
+        for c in s: e.get_style_context().add_class(c)
+        d.pack_start(e, False, False, 0); return e
+    et("Telefon Bağlantısı", "baslik"); durum = et("Bağlantı açılıyor…", "soluk"); resim = Gtk.Image(); d.pack_start(resim, False, False, 0); adres = et("", "soluk", selectable=True)
+    liste = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE); kay = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, vexpand=True); kay.add(liste); d.pack_start(kay, True, True, 0)
+    h = Gtk.Box(spacing=8); giris = Gtk.Entry(placeholder_text="Telefona yazı ya da bağlantı gönder", hexpand=True); h.pack_start(giris, True, True, 0); d.pack_start(h, False, False, 0)
+    b = Gtk.Button(label="Telefona dosya gönder"); b.get_style_context().add_class("ana"); d.pack_start(b, False, False, 0); bagli = set()
+
+    def satir(yazi, dugme=None, f=None):
+        k = Gtk.Box(spacing=8, margin=6); k.pack_start(Gtk.Label(label=yazi, xalign=0, ellipsize=Pango.EllipsizeMode.MIDDLE, max_width_chars=40), True, True, 0)
+        if dugme: x = Gtk.Button(label=dugme); x.get_style_context().add_class("ayar"); x.connect("clicked", lambda _b: f()); k.pack_end(x, False, False, 0)
+        r = Gtk.ListBoxRow(activatable=False); r.add(k); liste.prepend(r); r.show_all()
+
+    def olay(tur, v):
+        if tur == "bagli":
+            if v not in bagli: bagli.add(v); durum.set_text(f"Bağlandı: {v}. Gelen dosyalar İndirilenler/Telefondan klasörüne iner.")
+        elif tur == "dosya": satir("Geldi: " + os.path.basename(v), "Aç", lambda: subprocess.Popen(["xdg-open", v]))      # çalıştırma izni verilmez
+        else: satir("Yazı: " + v.replace("\n", " ")[:200], "Kopyala", lambda: Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).set_text(v, -1))
+    kopru = Kopru(os.path.join(ind, "Telefondan"), lambda t, v: GLib.idle_add(olay, t, v)); kapi = [None]
+
+    def gonder(_b):
+        s = Gtk.FileChooserNative(title="Telefona gönder", transient_for=w, action=Gtk.FileChooserAction.OPEN, select_multiple=True, accept_label="Gönder", cancel_label="Vazgeç")
+        if s.run() == Gtk.ResponseType.ACCEPT:
+            for f in s.get_filenames(): kopru.dosyalar.append(f); satir("Telefonda hazır: " + os.path.basename(f))
+        s.destroy()
+
+    def yazi(_e): kopru.yazi = giris.get_text(); satir("Telefona yazıldı: " + kopru.yazi[:200]); giris.set_text("")
+    b.connect("clicked", gonder); giris.connect("activate", yazi)
+
+    def baslat():
+        ip = ev_agi()
+        if not ip: return GLib.idle_add(durum.set_text, "Ev ağı bulunamadı. Bilgisayar ve telefon aynı Wi-Fi'ye ya da modeme bağlı olmalı.")
+        s = sunucu(kopru, ip, 0)
+        while not 20000 <= s.server_port <= 60999: s.server_close(); s = sunucu(kopru, ip, 20000 + secrets.randbelow(40000))
+        try: duvar = "ENABLED=yes" in open("/etc/ufw/ufw.conf").read()
+        except OSError: duvar = False
+        if duvar:
+            kapi[0] = subprocess.Popen(["pkexec", "/usr/lib/canos/telefon-kapi", str(s.server_port)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True); c = kapi[0].stdout.readline().strip()
+            if c != "acik": s.server_close(); return GLib.idle_add(durum.set_text, "Bağlantı açılmadı: " + (c[6:] if c.startswith("hata: ") else "parola girilmedi. Pencereyi kapatıp yeniden aç."))
+        threading.Thread(target=s.serve_forever, daemon=True).start(); u = f"http://{ip}:{s.server_port}/{GIZLI}/"
+        q = subprocess.run(["qrencode", "-t", "PNG", "-s", "6", "-m", "3", "-o", "-", u], capture_output=True).stdout; GLib.idle_add(hazir, u, q)
+
+    def hazir(u, q):
+        l = GdkPixbuf.PixbufLoader(); l.write(q); l.close(); resim.set_from_pixbuf(l.get_pixbuf()); adres.set_text(u)
+        durum.set_text("Telefonun kamerasıyla karekodu okut ve açılan sayfaya gir. Telefon aynı ev ağında olmalı. Ortak ya da halka açık Wi-Fi'de kullanma.")
+        GLib.timeout_add_seconds(40, gelmedi)
+
+    def gelmedi():
+        if not bagli: durum.set_text(yardim(ag_adi()))
+        return False
+
+    def bitir(*_):
+        if kapi[0]: kapi[0].stdin.close()
+        Gtk.main_quit()
+    w.connect("destroy", bitir); w.show_all(); threading.Thread(target=baslat, daemon=True).start(); Gtk.main()
+
+
+if __name__ == "__main__": pencere()

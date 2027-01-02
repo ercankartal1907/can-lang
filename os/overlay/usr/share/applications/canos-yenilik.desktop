@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Ne değişti?
+Exec=canos-yenilik
+Icon=help-about
+Terminal=false
+StartupWMClass=canos-yenilik
+Categories=System;
+Comment=Bu CAN OS sürümüyle gelen yenilikler
+Keywords=yenilik;ne değişti;ne degisti;sürüm;surum;güncelleme;yeni;

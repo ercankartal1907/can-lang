@@ -1,0 +1,14 @@
+#!/bin/sh
+# lightdm ekran sunucusunu buradan baslatir (bkz. /etc/X11/Xsession.d/48canos-ekran)
+. /etc/X11/Xsession.d/48canos-ekran
+# NVIDIA surucusu Xorg'dan sonra gelirse kart acik ekrana sonradan eklenir, masaustu siyah kalabiliyor. En cok 20 saniye beklenir;
+# surucu gelmezse, kart yoksa ya da guvenli grafikte (nomodeset) acilis beklemeden surer.
+bekle() { "$@" & _p=$!; _i=0; while kill -0 $_p 2>/dev/null && [ $_i -lt 200 ]; do sleep 0.1; _i=$((_i+1)); done; echo "canos-x: $* $((_i/10)) sn, $(cut -d' ' -f1 /proc/uptime)" >&2; }
+if ! grep -qw nomodeset /proc/cmdline; then
+  for _k in /sys/bus/pci/devices/*; do
+    case "$(cat "$_k/vendor" 2>/dev/null) $(cat "$_k/class" 2>/dev/null)" in "0x10de 0x03"*) modinfo -n nvidia-drm >/dev/null 2>&1 && bekle modprobe nvidia-drm; break;; esac
+  done
+  bekle udevadm settle --timeout=10
+fi
+# Ekran sunucusu arkada çalışan işlerden önce gelsin: yük altında fare ve pencereler takılmaz
+exec nice -n -10 /usr/bin/X "$@"

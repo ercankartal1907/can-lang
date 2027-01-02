@@ -1,0 +1,10 @@
+/* Yapim Studyosu girdi alanlari: CAN-Dark (etc/can-os/tema.css) kart ve dugmeleri biçimler, bunlari bicimlemez. */
+.canos entry, .canos spinbutton { background-image: none; background-color: #0b0f1d; color: #e8eaf2; caret-color: #ff8c24; border: 1px solid #272e52; border-radius: 10px; padding: 7px 10px; box-shadow: none; }
+.canos entry:focus, .canos spinbutton:focus-within { border-color: #ff8c24; }
+.canos spinbutton button { background-image: none; background-color: transparent; color: #c3c9dc; border: none; box-shadow: none; }
+.canos textview, .canos textview text, .canos treeview { background-color: #0b0f1d; color: #e8eaf2; }
+.canos treeview header button { background-image: none; background-color: #141a33; color: #98a0b8; border: none; border-bottom: 1px solid #272e52; border-radius: 0; box-shadow: none; }
+.canos treeview:selected, .canos textview text selection { background-color: #ff8c24; color: #0b0f1d; }
+.canos scrolledwindow { border: 1px solid #272e52; border-radius: 12px; }
+.canos button:not(.ana):not(.kart) { background-image: none; background-color: #141a33; color: #e8eaf2; border: 1px solid #2a3050; border-radius: 10px; box-shadow: none; text-shadow: none; padding: 7px 14px; transition: border-color 160ms ease-out; }
+.canos button:not(.ana):not(.kart):hover { border-color: #ff8c24; }

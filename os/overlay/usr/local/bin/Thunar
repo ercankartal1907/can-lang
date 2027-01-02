@@ -1,0 +1,3 @@
+#!/bin/sh
+# Başlıkta tanıdık ad görünsün (kaynak: kit tools/baslik)
+LD_PRELOAD=/usr/lib/canos/canos-baslik.so exec /usr/bin/Thunar "$@"

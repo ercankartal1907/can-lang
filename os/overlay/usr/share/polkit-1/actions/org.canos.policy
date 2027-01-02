@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="org.canos.magaza">
+    <message>Uygulama kurmak ya da kaldırmak için parolanı yaz</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/canos/magaza-kur</annotate>
+  </action>
+  <action id="org.canos.telefon">
+    <message>Telefonun bu bilgisayara bağlanabilmesi için parolanı yaz</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/canos/telefon-kapi</annotate>
+  </action>
+  <action id="org.canos.hiz">
+    <message>Hız ayarlarını değiştirmek için parolanı yaz</message>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/lib/canos/hiz-kapi</annotate>
+  </action>
+</policyconfig>

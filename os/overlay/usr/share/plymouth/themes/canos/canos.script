@@ -1,0 +1,109 @@
+# CAN OS acilis ekrani: siyah zemin, CAN logosu, altinda donen noktalar. Hareketin hepsi 5 kucuk nokta (50 Hz'de konum ve saydamlik).
+# Hareketi kapatmak icin ThemeName'i spinner yap (acilista /etc/can-os/gorunum.json okunamaz).
+Window.SetBackgroundTopColor(0.02, 0.027, 0.055);
+Window.SetBackgroundBottomColor(0.02, 0.027, 0.055);
+cx = Window.GetWidth() / 2;
+ham = Image("logo.png");
+oran = Window.GetHeight() / 1080;                       # 4K ekranda da ayni oranda gorunsun
+if (oran < 0.6) oran = 0.6;
+logo.image = ham.Scale(Math.Int(ham.GetWidth() * 0.62 * oran), Math.Int(ham.GetHeight() * 0.62 * oran));
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetX(cx - logo.image.GetWidth()/2);
+logo.sprite.SetY(Window.GetHeight() * 0.42 - logo.image.GetHeight()/2);
+logo.sprite.SetZ(10);
+logo.sprite.SetOpacity(0);
+N = 5;
+yaricap = 21 * oran;
+nokta_resim = Image("nokta.png");
+nokta_resim = nokta_resim.Scale(Math.Int(7 * oran), Math.Int(7 * oran));
+ny = Window.GetHeight() * 0.76;
+for (i = 0; i < N; i++) {
+  nokta[i] = Sprite(nokta_resim);
+  nokta[i].SetZ(20);
+  nokta[i].SetOpacity(0);
+}
+adim = 0;
+mesaj = 0;
+fun yumusak(t) {
+  if (t > 1) t = 1;
+  if (t < 0) t = 0;
+  u = 1 - t;
+  return 1 - u * u * u;
+}
+fun noktalar(ac) {
+  t = global.adim / 50;
+  for (i = 0; i < global.N; i++) {
+    f = (t - i * 0.11) / 1.9;                             # her nokta 1,9 saniyede bir tur atar
+    f = f - Math.Int(f);
+    if (t < i * 0.11) f = 0;
+    a = (f + 0.10 * Math.Sin(f * 6.2832)) * 6.2832;       # altta yavas, ustte hizli
+    global.nokta[i].SetX(global.cx - global.yaricap * Math.Sin(a) * -1 - global.nokta_resim.GetWidth()/2);
+    global.nokta[i].SetY(global.ny - global.yaricap * Math.Cos(a) * -1 - global.nokta_resim.GetHeight()/2);
+    global.nokta[i].SetOpacity(ac);
+  }
+}
+fun yenile_cb() {
+  global.adim = global.adim + 1;
+  t = global.adim / 50;                       # saniye (50 Hz)
+  logo.sprite.SetOpacity(yumusak(t / 0.7));
+  if (global.mesaj == 0) noktalar(yumusak((t - 0.5) / 0.5));
+}
+Plymouth.SetRefreshFunction(yenile_cb);
+# Ekran surucusu acilista ekrani silebiliyor; 2 saniyede bir butun ekran yeniden cizilir
+son_cizim = 0;
+fun progress_cb(duration, progress) {
+  if (duration - global.son_cizim > 2) {
+    global.son_cizim = duration;
+    Window.SetBackgroundTopColor(0.02, 0.027, 0.055);
+  }
+}
+Plymouth.SetBootProgressFunction(progress_cb);
+
+# Iletiler: casper'in kapanis istemi hazir Turkce resimle, digerleri yaziyla gosterilir
+msg_sprite = Sprite();
+fun message_cb(text) {
+  if (text == "Please remove the installation medium, then press ENTER: ")
+    msg_image = Image("cikar.png");
+  else
+    msg_image = Image.Text(text, 1, 0.84, 0.35);
+  global.mesaj = 1;
+  noktalar(0);
+  msg_sprite.SetImage(msg_image);
+  msg_sprite.SetX(Window.GetWidth()/2 - msg_image.GetWidth()/2);
+  y = Window.GetHeight() * 0.74;
+  if (y + msg_image.GetHeight() > Window.GetHeight()) y = Window.GetHeight() - msg_image.GetHeight() - 4;
+  msg_sprite.SetY(y);
+  msg_sprite.SetZ(100);
+  msg_sprite.SetOpacity(1);
+}
+Plymouth.SetMessageFunction(message_cb);
+fun hide_message_cb(text) {
+  global.mesaj = 0;
+  msg_sprite.SetOpacity(0);
+}
+Plymouth.SetHideMessageFunction(hide_message_cb);
+
+# Sifreli disk: parola istenince yazi ve her harf icin bir nokta gosterilir
+parola_yazi = Sprite();
+parola_nokta = Sprite();
+fun parola_cb(istem, sayi) {
+  global.mesaj = 1;
+  noktalar(0);
+  resim = Image.Text("Disk parolası", 1, 1, 1);
+  parola_yazi.SetImage(resim);
+  parola_yazi.SetPosition(Window.GetWidth()/2 - resim.GetWidth()/2, Window.GetHeight() * 0.72, 100);
+  t = "_";
+  for (i = 0; i < sayi && i < 40; i++) t = "*" + t;
+  resim = Image.Text(t, 1, 0.55, 0.14);
+  parola_nokta.SetImage(resim);
+  parola_nokta.SetPosition(Window.GetWidth()/2 - resim.GetWidth()/2, Window.GetHeight() * 0.72 + resim.GetHeight() * 1.6, 100);
+  parola_yazi.SetOpacity(1);
+  parola_nokta.SetOpacity(1);
+}
+Plymouth.SetDisplayPasswordFunction(parola_cb);
+fun normal_cb() {
+  parola_yazi.SetOpacity(0);
+  parola_nokta.SetOpacity(0);
+  global.mesaj = 0;
+}
+Plymouth.SetDisplayNormalFunction(normal_cb);

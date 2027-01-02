@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Hız ve Görüntü
+Exec=canos-hiz
+Icon=utilities-system-monitor
+Terminal=false
+Categories=System;Settings;
+Comment=Bilgisayar neden yavaş, internet nasıl hızlanır, resim ve video nasıl güzelleşir
+Keywords=neden;yavaş;yavas;hız;hiz;fps;internet;modem;ping;wifi;resim;video;güzelleştir;

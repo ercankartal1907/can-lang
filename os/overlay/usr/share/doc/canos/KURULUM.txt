@@ -1,0 +1,10 @@
+CAN OS (Linux tabanlı): kurulum ve bakım
+========================================
+Deneme: USB'den aç, doğrudan masaüstü gelir. Kullanıcı: can (parolasız). Kapatınca iz kalmaz.
+Bilgisayara kurma: masaüstündeki "CAN OS'u Kur". Önce dosyalarını yedekle.
+  Windows'un yanına: "Yanına kur" seçeneğini kendin seç. "Diski sil" her şeyi siler.
+Yeni sürüme geçme (yeniden kurmadan): CAN_OS_Yukselt_SÜRÜM.run dosyasını İndirilenler'e koy,
+  menüden "Sistemi Güncelle"yi aç. Kişisel dosyaların değişmez. Eskisine dönmek için: sudo canos-geri-al
+Oyunlar: Oyun Merkezi'nden Steam'i aç (ilk açılışta kendini indirir). Windows oyunları için Steam'de
+  Ayarlar > Uyumluluk > "Diğer tüm oyunlar için Steam Play" açık olsun.
+  Valorant ve Fortnite gibi hile korumalı oyunlar Linux'ta çalışmaz.

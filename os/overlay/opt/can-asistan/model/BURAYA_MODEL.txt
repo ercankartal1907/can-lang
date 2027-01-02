@@ -1,0 +1,1 @@
+can_macro_q4.gguf dosyasini buraya koy

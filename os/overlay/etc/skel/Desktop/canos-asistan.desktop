@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=CAN Asistan
+Exec=can-asistan
+Icon=internet-chat
+Terminal=false
+Categories=Utility;
+Comment=İnternetsiz Türkçe yapay zekâ yardımcısı

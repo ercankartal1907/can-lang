@@ -1,0 +1,10 @@
+[Unit]
+Description=CAN OS: değişenleri USB'ye kaydet
+ConditionPathIsDirectory=/run/canos/kayit/upper
+After=canos-kayit.service canos-iz-acilis.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/canos/kayit ara
+Nice=15
+IOSchedulingClass=idle

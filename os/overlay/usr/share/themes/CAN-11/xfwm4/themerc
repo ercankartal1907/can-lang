@@ -1,0 +1,15 @@
+button_offset=0
+button_spacing=0
+show_app_icon=true
+full_width_title=true
+title_shadow_active=false
+title_shadow_inactive=false
+title_horizontal_offset=2
+active_text_color=#e8eaf2
+inactive_text_color=#7a829e
+shadow_delta_height=4
+shadow_delta_width=2
+shadow_delta_x=-1
+shadow_delta_y=-4
+shadow_opacity=55
+frame_border_top=4

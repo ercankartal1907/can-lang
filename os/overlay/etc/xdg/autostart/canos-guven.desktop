@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=CAN OS simge guveni
+Exec=/usr/local/bin/canos-guven
+OnlyShowIn=XFCE;
+NoDisplay=true

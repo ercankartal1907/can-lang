@@ -1,0 +1,21 @@
+[Desktop Entry]
+Version=1.0
+Name[tr]=Not Defteri
+Name=Not Defteri
+Comment[tr]=Basit Metin Düzenleyici
+Comment=Simple Text Editor
+GenericName[tr]=Metin Düzenleyici
+GenericName=Text Editor
+Exec=mousepad %U
+Icon=org.xfce.mousepad
+Terminal=false
+StartupNotify=true
+Type=Application
+Categories=Utility;TextEditor;GTK;
+MimeType=text/plain;application/x-zerosize;
+Actions=preferences;
+
+[Desktop Action preferences]
+Name[tr]=Mousepad Tercihleri
+Name=Mousepad Preferences
+Exec=mousepad --preferences

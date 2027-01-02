@@ -1,0 +1,284 @@
+#!/usr/bin/python3 -I
+"""Görünümü değiştirir: canos-gorunum yeni | klasik | durum
+yeni: ortalı görev çubuğu, CAN Başlat ve Hızlı Ayarlar. klasik: önceki görünüm. Oturum açıkken anında geçer.
+Kendi görev çubuğun kaybolmaz: geçmeden önce ~/.config/can-os/gorunum/ altına yazılır, o görünüme dönünce geri gelir.
+--dosya: oturum açılmadan (yükseltmeden sonra) çalışır, yalnız dosyaları değiştirir."""
+import json, os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
+
+KAYNAK = "/usr/share/canos/gorunum"
+EV = os.path.expanduser("~")
+KENDI = EV + "/.config/can-os/gorunum"
+SISTEM = "/etc/xdg/xfce4/xfconf/xfce-perchannel-xml/xfce4-panel.xml"
+XF = EV + "/.config/xfce4/xfconf/xfce-perchannel-xml"
+TEMA = {"yeni": "CAN-11", "klasik": "CAN-Dark"}
+# görünümle birlikte değişen öbür ayarlar: (kanal, yol, yeni, klasik). Kullanıcı ikisinden başka bir şey seçmişse dokunulmaz.
+ESLIK = (("xsettings", "/Net/IconThemeName", "CAN-11", "Papirus-Dark"), ("xfwm4", "/general/theme", "CAN-11", "Arc-Dark"),
+         ("xfwm4", "/general/title_font", "Inter 10", "Inter Semi-Bold 10"), ("xfwm4", "/general/title_alignment", "left", "center"))
+BOYUT = EV + "/.config/can-os/boyut.json"             # canos-ekran: büyütülmüş ekranda çerçeve adının sonuna -hdpi / -xhdpi gelir
+OLCU = ("/panels/panel-1/size", "/panels/panel-1/icon-size")
+TUR = {"int": "int", "uint": "uint", "bool": "bool", "double": "double", "string": "string"}
+
+
+def xf(*k):
+    r = subprocess.run(("xfconf-query", *k), capture_output=True, text=True)
+    return r.stdout.rstrip("\n") if r.returncode == 0 else ""
+
+
+def duzle(dugum, yol=""):
+    """XML -> [(yol, tür, değer ya da liste)]"""
+    for p in dugum.findall("property"):
+        y, t = f"{yol}/{p.get('name')}", p.get("type")
+        if t == "array":
+            yield y, "array", [(v.get("type"), v.get("value")) for v in p.findall("value")]
+        elif t in TUR:
+            yield y, t, p.get("value")
+        yield from duzle(p, y)
+
+
+def turu(xml_kok):
+    """Yalnız panelde duran eklentilere bakılır: sistem varsayılanından gelen kullanılmayan eklentiler yanıltmasın."""
+    d = {y: v for y, _, v in duzle(xml_kok)}
+    return "yeni" if any(d.get(f"/plugins/plugin-{n}") in ("canos-baslat", "canos-hizli") for y, v in d.items() if y.endswith("/plugin-ids") for _, n in v) else "klasik"
+
+
+def birles(taban, ust):
+    """Kullanıcı dosyasında yalnız değişen değerler durur, kalanı sistemdekinden gelir. İkisi birleşince panelin tamamı olur."""
+    var = {p.get("name"): p for p in taban.findall("property")}
+    for u in ust.findall("property"):
+        t = var.get(u.get("name"))
+        if t is None:
+            taban.append(u); continue
+        if u.get("type") != "empty":
+            t.set("type", u.get("type"))
+            t.attrib.pop("value", None)
+            if u.get("value") is not None:
+                t.set("value", u.get("value"))
+            for v in t.findall("value"):
+                t.remove(v)
+            for n, v in enumerate(u.findall("value")):
+                t.insert(n, v)
+        birles(t, u)
+    return taban
+
+
+def simdiki():
+    """Kullanıcının şu anki paneli (tam). Kendi dosyası yoksa sistemdeki."""
+    try:
+        k = ET.parse(SISTEM).getroot()
+    except (OSError, ET.ParseError):
+        k = ET.fromstring('<channel name="xfce4-panel" version="1.0"/>')
+    try:
+        return birles(k, ET.parse(XF + "/xfce4-panel.xml").getroot())
+    except (OSError, ET.ParseError):
+        return k
+
+
+def durum():
+    r = subprocess.run(("xfconf-query", "-c", "xfce4-panel", "-p", "/panels/panel-1/plugin-ids"), capture_output=True, text=True).stdout
+    tur = dict(re.findall(r"^/plugins/plugin-(\d+)\s+(\S+)$", xf("-c", "xfce4-panel", "-p", "/plugins", "-lv"), re.M))
+    return "yeni" if any(tur.get(n) in ("canos-baslat", "canos-hizli") for n in re.findall(r"^\d+$", r, re.M)) else "klasik"
+
+
+def gorev(k):
+    """3.13.0'dan gelen panel: sabit simgeler + pencere listesi tek eklentide (canos-gorev) birleşir. Kullanıcının sabitledikleri ve sırası kalır."""
+    pl = k.find("property[@name='plugins']")
+    if pl is None or turu(k) != "yeni":
+        return False
+    var, oldu = {p.get("name")[7:]: p for p in pl.findall("property")}, False
+    for dizi in k.iter("property"):
+        if dizi.get("name") != "plugin-ids":
+            continue
+        v = dizi.findall("value"); n = [x.get("value") for x in v]; t = [var[i].get("value") if i in var else "" for i in n]
+        if "tasklist" not in t:
+            continue
+        son = bas = t.index("tasklist")
+        while bas and t[bas - 1] == "launcher":
+            bas -= 1
+        sabit = []
+        for i in n[bas:son]:
+            for x in var[i].findall("property[@name='items']/value"):
+                a = x.get("value"); y = f"{EV}/.config/xfce4/panel/launcher-{i}/{a}"
+                if os.path.exists(y):                   # panel kendi kopyasını tutar; aslı duruyorsa o yazılır
+                    m = re.search(r"^X-XFCE-Source=file:///usr/(?:local/)?share/applications/(\S+)$", open(y, encoding="utf-8", errors="replace").read(), re.M)
+                    a = m[1] if m else y
+                sabit.append(a)
+        yeni = str(max([32, *(int(i) for i in var)]) + 1)
+        e = ET.SubElement(pl, "property", name="plugin-" + yeni, type="string", value="canos-gorev")
+        ET.SubElement(e, "property", name="pinned", type="string", value=";".join(dict.fromkeys(sabit)))
+        var[yeni] = e; v[bas].set("value", yeni); oldu = True
+        for x in v[bas + 1:son + 1]:
+            dizi.remove(x)
+        for i in n[bas:son + 1]:
+            pl.remove(var.pop(i))
+    return oldu
+
+
+def eslik_deger(ad, yol, v):
+    """v o an yazılı değer. Karşılığı varsa yenisi, yoksa None."""
+    for _, y, yeni, klasik in ESLIK:
+        if y == yol:
+            gel, git = (yeni, klasik) if ad == "yeni" else (klasik, yeni)
+            if yol.endswith("/theme"):
+                m = re.fullmatch(re.escape(git) + "(-x?hdpi)?", v)
+                return gel + (m[1] or "") if m else None
+            if yol.endswith("title_font"):              # büyütülmüş ekranda ölçü pikseldir, yalnız yazı adı değişir
+                m = re.fullmatch(re.escape(git.rsplit(" ", 1)[0]) + r" (\d+(?:px)?)", v)
+                return gel.rsplit(" ", 1)[0] + " " + m[1] if m else None
+            return gel if v == git else None
+
+
+def eslik_boyut(ad):
+    try:
+        b = json.load(open(BOYUT, encoding="utf-8"))
+        for a, y in (("cerceve", "/general/theme"), ("baslik", "/general/title_font")):
+            b[a] = eslik_deger(ad, y, b.get(a) or "") or b.get(a)
+        json.dump(b, open(BOYUT, "w", encoding="utf-8"))
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def eslik_dosya(ad):
+    """Oturum kapalıyken: yalnız kullanıcının dosyasında yazılı olan eski varsayılanlar değişir; klasikte kalanlar için eksikler yazılır."""
+    for kanal in ("xsettings", "xfwm4"):
+        p = f"{XF}/{kanal}.xml"
+        try:
+            k = ET.parse(p).getroot()
+        except (OSError, ET.ParseError):
+            if ad == "yeni":
+                continue
+            k = ET.Element("channel", name=kanal, version="1.0")
+        for kn, yol, yeni, klasik in ESLIK:
+            if kn != kanal:
+                continue
+            ust, ada = yol[1:].split("/")
+            g = k.find(f"property[@name='{ust}']")
+            if g is None:
+                g = ET.SubElement(k, "property", name=ust, type="empty")
+            e = g.find(f"property[@name='{ada}']")
+            if e is None:
+                if ad == "klasik":
+                    ET.SubElement(g, "property", name=ada, type="string", value=klasik)
+            elif (v := eslik_deger(ad, yol, e.get("value") or "")):
+                e.set("value", v)
+        os.makedirs(XF, exist_ok=True)
+        ET.ElementTree(k).write(p, encoding="UTF-8", xml_declaration=True)
+    eslik_boyut(ad)
+
+
+def hedef(ad):
+    """Kullanıcının o görünümde bıraktığı görev çubuğu, yoksa hazır olan."""
+    for y in (f"{KENDI}/{ad}.xml", f"{KAYNAK}/{ad}.xml"):
+        try:
+            k = ET.parse(y).getroot()
+            if turu(k) == ad:
+                gorev(k)
+                return k
+        except (OSError, ET.ParseError):
+            continue
+    sys.exit("Görünüm dosyası bulunamadı: " + ad)
+
+
+def olcu_ver(kok, degerler):
+    for p in kok.iter("property"):
+        for y in OLCU:
+            if p.get("name") == y.rsplit("/", 1)[1] and p.get("type") == "uint" and degerler.get(y):
+                p.set("value", str(degerler[y]))
+
+
+def sakla(k):
+    os.makedirs(KENDI, exist_ok=True)
+    ET.ElementTree(k).write(f"{KENDI}/{turu(k)}.xml", encoding="UTF-8", xml_declaration=True)
+
+
+def dosyada(ad):
+    os.makedirs(XF, exist_ok=True)
+    p, olcu = XF + "/xfce4-panel.xml", {}
+    eslik_dosya(ad)
+    if os.path.exists(p):
+        eski = simdiki()
+        olcu = {y: v for y, t, v in duzle(eski) if y in OLCU}
+        if turu(eski) == ad:
+            return
+        sakla(eski)
+    k = hedef(ad)
+    olcu_ver(k, olcu)
+    ET.ElementTree(k).write(p, encoding="UTF-8", xml_declaration=True)
+    try:
+        s = open(XF + "/xsettings.xml", encoding="utf-8").read()
+        for diger in TEMA.values():                     # başka tema seçilmişse dokunulmaz
+            s = s.replace(f'name="ThemeName" type="string" value="{diger}"', f'name="ThemeName" type="string" value="{TEMA[ad]}"')
+        open(XF + "/xsettings.xml", "w", encoding="utf-8").write(s)
+    except OSError:
+        pass
+
+
+def yaz(degerler):
+    """Paneli tek bağlantıdan yazar: her değer için ayrı program açmak eski bilgisayarda saniyeler sürerdi."""
+    from gi.repository import Gio, GLib
+    b = Gio.bus_get_sync(Gio.BusType.SESSION)
+    V = {"int": lambda v: GLib.Variant("i", int(v)), "uint": lambda v: GLib.Variant("u", int(v)), "bool": lambda v: GLib.Variant("b", v == "true"),
+         "double": lambda v: GLib.Variant("d", float(v)), "string": lambda v: GLib.Variant("s", v or "")}
+
+    def cagir(ad, *deger):
+        try:
+            b.call_sync("org.xfce.Xfconf", "/org/xfce/Xfconf", "org.xfce.Xfconf", ad, GLib.Variant(("(ssb)" if ad == "ResetProperty" else "(ssv)"), ("xfce4-panel", *deger)), None, 0, 5000)
+        except GLib.Error:
+            pass
+    cagir("ResetProperty", "/plugins", True); cagir("ResetProperty", "/panels", True)
+    for y, t, v in degerler:
+        if t != "array":
+            cagir("SetProperty", y, V[t](v))
+        elif v:
+            cagir("SetProperty", y, GLib.Variant("av", [V[tt](vv) for tt, vv in v]))
+
+
+def canli(ad):
+    simdi = durum()
+    if simdi != ad:
+        time.sleep(.3)                                  # xfconf dosyayı gecikmeli yazar
+        sakla(simdiki())
+        olcu = {y: xf("-c", "xfce4-panel", "-p", y) for y in OLCU}
+        k = hedef(ad)
+        olcu_ver(k, olcu)
+        subprocess.run(["xfce4-panel", "--quit"], capture_output=True)
+        for _ in range(30):
+            if subprocess.run(["pgrep", "-u", str(os.getuid()), "-x", "xfce4-panel"], capture_output=True).returncode:
+                break
+            time.sleep(.1)
+        yaz(duzle(k))
+    if xf("-c", "xsettings", "-p", "/Net/ThemeName") in TEMA.values():
+        xf("-c", "xsettings", "-p", "/Net/ThemeName", "-s", TEMA[ad])
+    for kanal, yol, _, _ in ESLIK:
+        if v := eslik_deger(ad, yol, xf("-c", kanal, "-p", yol)):
+            xf("-c", kanal, "-p", yol, "-n", "-t", "string", "-s", v)
+    eslik_boyut(ad)
+    bos = {"stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "stderr": subprocess.DEVNULL, "start_new_session": True}
+    if simdi != ad:
+        subprocess.Popen(["xfce4-panel"], **bos)
+    # klasik panelde ağ ve Bluetooth simgesini ayrı programlar koyar; yenide panelin kendisi gösterir
+    if ad == "yeni":
+        for p in ("nm-applet", "blueman-applet", "blueman-tray"):
+            subprocess.run(["pkill", "-u", str(os.getuid()), "-f", rf"(^|/){p}( |$)"], capture_output=True)
+    else:
+        subprocess.Popen(["nm-applet"], **bos); subprocess.Popen(["canos-bluetooth"], **bos)
+
+
+def main():
+    a = [x for x in sys.argv[1:] if x != "--dosya"]
+    if a == ["gorev"]:                                  # 3.13.0'dan yükseltince, oturum açılmadan
+        if os.path.exists(XF + "/xfce4-panel.xml"):
+            k = simdiki()
+            if gorev(k):
+                ET.ElementTree(k).write(XF + "/xfce4-panel.xml", encoding="UTF-8", xml_declaration=True)
+    elif a == ["cerceve"]:                              # 3.15'ten eskisinden gelince, oturum açılmadan: herkes kendi görünümünde kalır
+        eslik_dosya(turu(simdiki()))
+    elif a == ["durum"]:
+        print(durum())
+    elif len(a) == 1 and a[0] in TEMA:
+        (dosyada if "--dosya" in sys.argv else canli)(a[0])
+    else:
+        sys.exit("Kullanım: canos-gorunum yeni | klasik | durum")
+
+
+main()

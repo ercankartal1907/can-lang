@@ -1,0 +1,8 @@
+[Unit]
+Description=CAN OS: masaüstü geldi mi
+
+[Path]
+PathExists=/run/canos/oturum/masaustu
+
+[Install]
+WantedBy=paths.target

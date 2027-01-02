@@ -1,0 +1,3 @@
+#!/bin/sh
+# Masaüstündeki düğme bunu çağırır. Ayrı ad: görev çubuğu Düğmelerim penceresini düğmenin simgesiyle karıştırmasın.
+exec /usr/bin/python3 -B /opt/canos-dugme/isler.py calistir "$1"
